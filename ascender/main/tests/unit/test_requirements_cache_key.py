@@ -200,3 +200,48 @@ def test_mutable_ignores_a_kind_that_is_not_installed(tmp_path):
     write(tmp_path, 'requirements.yml', 'collections:\n  - name: https://git.example.com/ns/coll.git\n    type: git\n')
     assert requirements_cache_key.compute_mutable(str(tmp_path), FILES, kinds=('role',)) is None
     assert requirements_cache_key.compute_mutable(str(tmp_path), FILES, kinds=('collection',))
+
+
+@pytest.mark.parametrize(
+    'relpath, content, from_galaxy',
+    [
+        ('collections/requirements.yml', 'collections:\n  - community.general:8.0.0\n  - name: ansible.posix\n', True),
+        ('requirements.yml', 'roles:\n  - src: https://git.example.com/ns/role.git\n    scm: git\ncollections: [community.general]\n', True),
+        ('collections/requirements.yml', 'collections:\n  - name: ns.coll\n    type: git\n    source: https://git.example.com/ns/coll.git\n', False),
+        ('collections/requirements.yml', f'collections:\n  - git+https://git.example.com/ns/coll.git,{SHA}\n', False),
+        ('requirements.yml', 'collections:\n  - community.general\n  - name: vendor/ns-coll-1.0.0.tar.gz\n    type: file\n', False),
+    ],
+)
+def test_collections_from_galaxy(tmp_path, relpath, content, from_galaxy):
+    write(tmp_path, relpath, content)
+    assert requirements_cache_key.collections_from_galaxy(str(tmp_path), FILES) is from_galaxy
+
+
+def test_ee_collections_are_part_of_the_key(tmp_path):
+    project, ee = tmp_path / 'project', tmp_path / 'ee'
+    write(project, 'collections/requirements.yml', 'collections: [community.general]\n')
+
+    def ee_key():
+        return requirements_cache_key.compute_key(str(project), FILES, None, ['ansible.cfg'], str(ee))
+
+    without_ee = key(project)[0]
+    empty_ee = ee_key()
+    assert empty_ee[0] != without_ee
+    assert empty_ee[1] is True
+
+    write(ee, 'ansible_collections/community/general/MANIFEST.json', '{"collection_info": {"version": "13.4.0"}}')
+    with_general = ee_key()[0]
+    assert with_general != empty_ee[0]
+    assert ee_key()[0] == with_general
+
+    write(ee, 'ansible_collections/community/general/MANIFEST.json', '{"collection_info": {"version": "13.5.0"}}')
+    upgraded = ee_key()[0]
+    assert upgraded != with_general
+
+    write(ee, 'ansible_collections/my_namespace/my_collection/galaxy.yml', 'version: 1.0.0\n')
+    assert ee_key()[0] != upgraded
+
+    # files inside a collection other than its metadata do not change what Galaxy resolves
+    before = ee_key()[0]
+    write(ee, 'ansible_collections/community/general/README.md', 'docs\n')
+    assert ee_key()[0] == before
