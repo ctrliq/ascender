@@ -62,6 +62,10 @@ A claimable task:
 * is not blocked by an active task (see [Blocking rules](#blocking-rules));
 * was not found to lack capacity since the last time a task of this process
   finished, or in the last 15 seconds.
+* if a workflow node spawned it (`launch_type` `workflow`), is linked to its
+  node already, or was created over a minute ago: the node is linked in a
+  transaction after the job's own, and the policy check at start must see
+  the workflow the job runs in.
 
 The claimed task is then placed: its instance group, execution node and
 controller node are chosen (see [Capacity and placement](#capacity-and-placement)).
