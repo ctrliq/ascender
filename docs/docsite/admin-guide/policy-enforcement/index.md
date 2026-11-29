@@ -53,7 +53,7 @@ The other settings on this page:
 
 ## When jobs are checked
 
-A job is checked when it is about to start, after it has been placed on an instance group. A job that breaks a deny policy fails without running, and its **Explanation** lists the violations.
+A job is checked when it is about to start, after it has been placed on an instance group. A playbook job is checked once the project update and inventory syncs it starts for itself are done, so a policy sees the hosts and source control revision the playbook runs against. A job that breaks a deny policy fails without running, and its **Explanation** lists the violations.
 
 When **Check at launch** is on, a job a user launches is also checked when they launch it. A refused launch shows the violations straight away, and no job is created. Jobs that schedules, workflows, webhooks and callbacks start are checked when they start.
 

@@ -445,8 +445,10 @@ func (d *Dispatcher) claimNext(ctx context.Context, sem chan struct{}) bool {
 	}
 	// Policy enforcement, once the job could otherwise start. A refusal
 	// that could not be written returns the job to pending, unrun, and
-	// passes it over until the next pass checks it again.
-	if refused, err := d.policyRefused(ctx, id); refused {
+	// passes it over until the next pass checks it again. A playbook job
+	// is checked by its run instead (jobRun.policyCheck), once its
+	// dependencies and project sync are done.
+	if refused, err := d.claimPolicyRefused(ctx, id, ctype); refused {
 		if err != nil {
 			fctx, cancel := policyWriteContext(ctx)
 			_, uerr := d.DB.Pool.Exec(fctx, `UPDATE main_unifiedjob SET status = 'pending', modified = now() WHERE id = $1 AND status = 'waiting'`, id)

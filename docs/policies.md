@@ -54,11 +54,19 @@ the system administrator notice.
 ### At start (always)
 
 The task process evaluates every job as it is about to start, and fails a
-refused one before it shows as running:
+refused one before it runs:
 
-- `Dispatcher.claimNext` calls `policyRefused` after the pre-start check,
-  for jobs, project updates, inventory updates, ad hoc commands and system
-  jobs. By then the job is placed, so `instance_group` is in the input.
+- `Dispatcher.claimNext` calls `claimPolicyRefused` after the pre-start
+  check, for project updates, inventory updates, ad hoc commands and
+  system jobs, before they show as running. By then the job is placed, so
+  `instance_group` is in the input.
+- A playbook job is checked by its run instead (`jobRun.policyCheck`),
+  where the old application called `evaluate_policy`: after the project
+  update and inventory syncs it depends on and its own project sync, and
+  before its inventory is written. The document then has the hosts and
+  `scm_revision` the playbook runs with; checked at claim, a sync on
+  launch could change the inventory after the check. The job is running
+  by then, and a refusal fails it through the run's own finish.
 - `Dispatcher.runInline` checks the dependencies a run starts itself (a
   project update on launch, an inventory update on launch), which never
   pass through `claimNext`. A refused dependency fails its job with the

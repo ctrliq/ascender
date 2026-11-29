@@ -38,6 +38,18 @@ func (d *Dispatcher) policyRefused(ctx context.Context, id int64) (bool, error) 
 	return true, err
 }
 
+// claimPolicyRefused is policyRefused for a task the dispatcher has just
+// claimed, except a playbook job: as the old application evaluated it
+// (after pre_run_hook), its run checks it once the inventory syncs and
+// project update it depends on, and its own project sync, are done, so
+// that the policies see the inventory and revision it runs with.
+func (d *Dispatcher) claimPolicyRefused(ctx context.Context, id, ctype int64) (bool, error) {
+	if ctype == d.CT.ID("main.job") {
+		return false, nil
+	}
+	return d.policyRefused(ctx, id)
+}
+
 // policyWriteContext is the context a refusal is written in: detached
 // from the run's (a refusal is written even when the run is canceled or
 // the process is stopping) but bounded, so a blocked connection or row
