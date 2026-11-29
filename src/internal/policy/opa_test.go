@@ -77,6 +77,27 @@ func TestOPAQuery(t *testing.T) {
 	}
 }
 
+// A server error is retried whether or not it carries OPA's error body.
+func TestOPARetriesServerErrors(t *testing.T) {
+	calls := 0
+	cfg := opaServer(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"code":"internal_error","message":"busy"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"result":{"allowed":true,"violations":[]}}`))
+	})
+	c, err := newOPAClient(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := c.query(context.Background(), "aap/ok", map[string]any{}); err != nil || !res.Allowed || calls != 2 {
+		t.Fatalf("got %+v %v after %d calls", res, err, calls)
+	}
+}
+
 func TestOPAConfigChecks(t *testing.T) {
 	for _, cfg := range []OPAConfig{
 		{},

@@ -139,7 +139,7 @@ func (c *opaClient) once(ctx context.Context, url string, body []byte) (*opaResu
 	if resp.StatusCode != http.StatusOK {
 		var e struct{ Code, Message string }
 		if json.Unmarshal(raw, &e) == nil && (e.Code != "" || e.Message != "") {
-			return nil, false, fmt.Errorf("Call to OPA failed. Code: %s, Message: %s", e.Code, e.Message)
+			return nil, resp.StatusCode >= 500, fmt.Errorf("Call to OPA failed. Code: %s, Message: %s", e.Code, e.Message)
 		}
 		return nil, resp.StatusCode >= 500, fmt.Errorf("Call to OPA failed: HTTP %d", resp.StatusCode)
 	}
