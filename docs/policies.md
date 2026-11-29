@@ -138,7 +138,11 @@ job is evaluated, and recorded, again when it starts.
 Because the launch check runs inside the launch's transaction, which holds
 its row locks and a connection, the external engine gets one attempt per
 query path at launch, within three seconds in all (`launchOPABudget`).
-The start check uses `OPA_REQUEST_TIMEOUT` and `OPA_REQUEST_RETRIES`.
+The start check uses `OPA_REQUEST_TIMEOUT` and `OPA_REQUEST_RETRIES`,
+within sixty seconds for all its paths (`startOPABudget`): it holds the
+dispatcher's claim loop, or the workflow manager's pass for a workflow
+job, while it waits. Running out of time is an error, which
+`POLICY_ON_ERROR` settles.
 
 A launch allowed at launch is evaluated again at start: time windows and
 policies may have changed while it waited.

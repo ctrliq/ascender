@@ -58,9 +58,15 @@ type Engine struct {
 
 // launchOPABudget bounds the external engine at launch: the check runs in
 // the launch's transaction, which holds its locks and connection until
-// OPA answers. One attempt per path, within this time; the start check
-// has the configured timeout and retries.
+// OPA answers. One attempt per path, within this time.
 const launchOPABudget = 3 * time.Second
+
+// startOPABudget bounds the external engine when a job starts: the
+// configured timeout and retries, all paths together within this time.
+// The check holds the dispatcher's claim loop or the workflow manager's
+// pass, and the job is not yet running, so a slow OPA must not hold them
+// for the many minutes the settings would otherwise allow.
+const startOPABudget = 60 * time.Second
 
 // loadConfig reads the settings through q and remembers the mode.
 func (e *Engine) loadConfig(ctx context.Context, q db.Querier) (*Config, error) {
@@ -241,12 +247,14 @@ func (e *Engine) Evaluate(ctx context.Context, req Request) (*Decision, error) {
 			e.evaluateInternal(ctx, q, d, start)
 		} else {
 			opa, octx := cfg.OPA, ctx
+			budget := startOPABudget
 			if req.Stage == StageLaunch {
 				opa.Retries = 0
-				var cancel context.CancelFunc
-				octx, cancel = context.WithTimeout(ctx, launchOPABudget)
-				defer cancel()
+				budget = launchOPABudget
 			}
+			var cancel context.CancelFunc
+			octx, cancel = context.WithTimeout(ctx, budget)
+			defer cancel()
 			e.evaluateExternal(octx, q, d, opa)
 		}
 	}
