@@ -14,7 +14,8 @@ import (
 
 // A playbook job is checked by its run, after its dependencies, not when
 // it is claimed: an inventory sync on launch that adds hosts after the
-// claim is what the policies see.
+// claim, and the revision the project sync checked out, are what the
+// policies see.
 func TestPlaybookJobCheckedAfterDependencies(t *testing.T) {
 	r := newWFRig(t)
 	ctx, q := context.Background(), r.db.Pool
@@ -58,11 +59,17 @@ func TestPlaybookJobCheckedAfterDependencies(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := &jobRun{baseRun: r.d.newBaseRun(ctx, id, "job", "main.job"), job: job}
+	// The project sync checks out a revision, which the check sees.
+	if err := run.recordRevision("zz0123abcd"); err != nil {
+		t.Fatal(err)
+	}
 	if expl := run.policyCheck(); !strings.Contains(expl, "too many hosts") {
 		t.Fatalf("run's check: %q", expl)
 	}
 	var hosts int64
-	if err := q.QueryRow(ctx, `SELECT (input->'inventory'->>'total_hosts')::bigint FROM ascender_policy_decision WHERE unified_job_id = $1`, id).Scan(&hosts); err != nil || hosts != 5 {
-		t.Fatalf("decision saw %d hosts (%v), want 5", hosts, err)
+	var rev string
+	if err := q.QueryRow(ctx, `SELECT (input->'inventory'->>'total_hosts')::bigint, input->>'scm_revision' FROM ascender_policy_decision WHERE unified_job_id = $1`, id).Scan(&hosts, &rev); err != nil ||
+		hosts != 5 || rev != "zz0123abcd" {
+		t.Fatalf("decision saw %d hosts and revision %q (%v), want 5 and zz0123abcd", hosts, rev, err)
 	}
 }

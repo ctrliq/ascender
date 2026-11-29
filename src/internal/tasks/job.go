@@ -636,8 +636,22 @@ func (r *jobRun) syncAndCopyProject(jobCtx context.Context) (canceled bool, err 
 	if err != nil || canceled {
 		return canceled, err
 	}
+	return false, r.recordRevision(rev)
+}
+
+// recordRevision keeps the revision the project sync checked out on the
+// job, in the database too, as sync_and_copy saved it: the policy check
+// that follows reads the job's row, and must see the code about to run.
+// An empty revision keeps the one the job has.
+func (r *jobRun) recordRevision(rev string) error {
+	if rev == "" {
+		return nil
+	}
+	if _, err := r.d.DB.Pool.Exec(r.ctx, `UPDATE main_job SET scm_revision = $2 WHERE unifiedjob_ptr_id = $1`, r.job.ID, rev); err != nil {
+		return fmt.Errorf("record the project revision: %w", err)
+	}
 	r.job.SCMRevision = rev
-	return false, nil
+	return nil
 }
 
 func pathExists(p string) bool {
