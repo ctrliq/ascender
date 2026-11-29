@@ -25,17 +25,17 @@ import (
 
 func init() {
 	resourceRegistrars = append(resourceRegistrars, func(s *Server, mux *http.ServeMux) {
-		s.route(mux, "/api/v2/ad_hoc_commands/{$}", methodMap{"GET": s.adHocList, "POST": s.adHocCreate}, s.adHocOptions("ad_hoc_commands"))
+		s.route(mux, "/api/v2/ad_hoc_commands/{$}", methodMap{"GET": s.adHocList, "POST": policyLaunch(s.adHocCreate)}, s.adHocOptions("ad_hoc_commands"))
 		s.route(mux, "/api/v2/ad_hoc_commands/{id}/{$}", methodMap{"GET": s.adHocDetail, "DELETE": s.adHocDelete}, nil)
 		s.route(mux, "/api/v2/ad_hoc_commands/{id}/cancel/{$}", methodMap{"GET": s.adHocCancelView, "POST": s.adHocCancel}, nil)
-		s.route(mux, "/api/v2/ad_hoc_commands/{id}/relaunch/{$}", methodMap{"GET": s.adHocRelaunchView, "POST": s.adHocRelaunch}, nil)
+		s.route(mux, "/api/v2/ad_hoc_commands/{id}/relaunch/{$}", methodMap{"GET": s.adHocRelaunchView, "POST": policyLaunch(s.adHocRelaunch)}, nil)
 		s.route(mux, "/api/v2/ad_hoc_commands/{id}/events/{$}", methodMap{"GET": s.adHocEvents}, nil)
 		s.route(mux, "/api/v2/ad_hoc_commands/{id}/instance_groups/{$}", methodMap{"GET": s.adHocInstanceGroups}, nil)
 		s.route(mux, "/api/v2/ad_hoc_commands/{id}/stdout/{$}", methodMap{"GET": s.adHocStdout}, nil)
 		s.route(mux, "/api/v2/ad_hoc_command_events/{id}/{$}", methodMap{"GET": s.adHocEventDetail}, nil)
-		s.route(mux, "/api/v2/inventories/{id}/ad_hoc_commands/{$}", methodMap{"GET": s.adHocParentList("inventory"), "POST": s.adHocParentCreate("inventory")}, s.adHocOptions("routes/inventories__id__ad_hoc_commands"))
-		s.route(mux, "/api/v2/groups/{id}/ad_hoc_commands/{$}", methodMap{"GET": s.adHocParentList("group"), "POST": s.adHocParentCreate("group")}, s.adHocOptions("routes/groups__id__ad_hoc_commands"))
-		s.route(mux, "/api/v2/hosts/{id}/ad_hoc_commands/{$}", methodMap{"GET": s.adHocParentList("host"), "POST": s.adHocParentCreate("host")}, s.adHocOptions("routes/hosts__id__ad_hoc_commands"))
+		s.route(mux, "/api/v2/inventories/{id}/ad_hoc_commands/{$}", methodMap{"GET": s.adHocParentList("inventory"), "POST": policyLaunch(s.adHocParentCreate("inventory"))}, s.adHocOptions("routes/inventories__id__ad_hoc_commands"))
+		s.route(mux, "/api/v2/groups/{id}/ad_hoc_commands/{$}", methodMap{"GET": s.adHocParentList("group"), "POST": policyLaunch(s.adHocParentCreate("group"))}, s.adHocOptions("routes/groups__id__ad_hoc_commands"))
+		s.route(mux, "/api/v2/hosts/{id}/ad_hoc_commands/{$}", methodMap{"GET": s.adHocParentList("host"), "POST": policyLaunch(s.adHocParentCreate("host"))}, s.adHocOptions("routes/hosts__id__ad_hoc_commands"))
 		s.route(mux, "/api/v2/hosts/{id}/ad_hoc_command_events/{$}", methodMap{"GET": s.hostAdHocEvents}, nil)
 	})
 }
@@ -743,7 +743,7 @@ func (s *Server) CreateAdHocCommand(ctx context.Context, actorID *int64, in *adH
 				return err
 			}
 		}
-		return nil
+		return s.policyLaunchCheck(ctx, tx, a.ID)
 	})
 	if err != nil {
 		return nil, err

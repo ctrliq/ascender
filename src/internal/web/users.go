@@ -168,6 +168,9 @@ func (u *UI) userTab(w http.ResponseWriter, r *http.Request, uc *userContext) {
 		// UserRolesList: system administrators and auditors get every
 		// permission already, so roles are not added to them.
 		p.Data["canAddRoles"] = dig(user, "summary_fields", "user_capabilities", "edit") == true && user["is_superuser"] != true && user["is_system_auditor"] != true
+		if uc.User.IsSuperuser || uc.User.IsPolicyAdmin {
+			p.Data["policyRoles"] = u.policyRolesOf(r, uc, str(user["id"]))
+		}
 	}
 	u.render(w, r, "users_detail", p)
 }

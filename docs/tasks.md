@@ -300,6 +300,7 @@ Periodic tasks
 | Removal of deprovisioned instances | every minute | every task process | `runDeprovisionReaper` in `dispatcher.go` |
 | Cleanup of job folders and images | 2 minutes after start, then every 3 hours; not on Kubernetes | every task process for its node; one for the execution nodes | `runCleanupPaths` in `cleanup_paths.go`, `cleanup_images.go`, `cleanup_remote.go` |
 | Host metric cleanup and monthly summary | offered a minute after start, then every 3.5 and 4 hours | every task process | `runHostMetricTasks` in `host_metrics.go` |
+| Policy decision pruning (`POLICY_DECISION_RETENTION_DAYS`) | 2 minutes after start, then every 6 hours | every task process | `runPolicyPrune` in `policy.go` |
 | Receptor configuration | every 60 seconds, on Kubernetes only | every task process | `runReceptorConfig` in `receptor_config.go` |
 | Subsystem metrics | every 3 seconds | every task process | `publishMetrics` in `subsystem_metrics.go` |
 | Expired session purge | every 5 minutes | every task process | `src/cmd/ascender-task/main.go` |

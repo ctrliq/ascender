@@ -1,0 +1,223 @@
+{{define "content"}}
+{{$v := .Data.values}}
+{{$e := .Errors}}
+{{$pol := .Data.policy}}
+{{if $pol}}
+	{{template "screen_header" (dict "title" (t "Edit details") "crumbs" (list (dict "href" "/policies" "title" (t "Policies")) (dict "href" (printf "/policies/%s" (str $pol.id)) "title" (str $pol.name))))}}
+{{else}}
+	{{template "screen_header" (dict "title" (t "Create new policy") "crumbs" (list (dict "href" "/policies" "title" (t "Policies"))))}}
+{{end}}
+<section class="pf-v6-c-page__main-section">
+	<div id="" class="pf-v6-c-card">
+		<div class="pf-v6-c-card__body ascender-card-body__tabbed">
+			<form novalidate autocomplete="off" class="pf-v6-c-form" method="post" data-validate data-policy-form>
+				<input type="hidden" name="csrfmiddlewaretoken" value="{{.CSRF}}">
+				<div class="ascender-form-column-layout">
+					{{template "form_field" (dict "id" "policy-name" "name" "name" "label" (t "Name") "value" $v.name "required" true "errors" (index $e "name"))}}
+					{{template "form_field" (dict "id" "policy-description" "name" "description" "label" (t "Description") "value" $v.description "errors" (index $e "description"))}}
+					<div class="pf-v6-c-form__group">
+						<div class="pf-v6-c-form__group-label">
+							<label class="pf-v6-c-form__label" for="policy-enforcement">
+								<span class="pf-v6-c-form__label-text">{{t "Enforcement"}}</span>
+							</label>
+							&nbsp;&nbsp;
+							<span class="pf-v6-c-form__group-label-help">
+								{{template "help_button" (t "Deny refuses a job that violates the policy. Warn lets it run and records the violation. Audit only records what would have happened, to try a policy before enforcing it.")}}
+							</span>
+						</div>
+						<div class="pf-v6-c-form__group-control">
+							<span class="pf-v6-c-form-control{{if index $e "enforcement"}} pf-m-error{{end}}">
+								<select id="policy-enforcement" name="enforcement" aria-invalid="false">
+									{{range .Data.enforcements}}
+										<option value="{{.}}"{{if eq . (str $v.enforcement)}} selected{{end}}>
+											{{t (index $.Data.enforcementLabels .)}}
+										</option>
+									{{end}}
+								</select>
+								<span class="pf-v6-c-form-control__utilities">
+									<span class="pf-v6-c-form-control__toggle-icon">
+										{{icon "pf-caret-down"}}
+									</span>
+								</span>
+							</span>
+							{{template "field_error" (index $e "enforcement")}}
+						</div>
+					</div>
+					<div class="pf-v6-c-form__group">
+						<div class="pf-v6-c-form__group-label">
+							<label class="pf-v6-c-form__label" for="policy-scope-type">
+								<span class="pf-v6-c-form__label-text">{{t "Applies to"}}</span>
+							</label>
+						</div>
+						<div class="pf-v6-c-form__group-control">
+							<span class="pf-v6-c-form-control{{if index $e "scope_type"}} pf-m-error{{end}}">
+								<select id="policy-scope-type" name="scope_type" aria-invalid="false" data-policy-scope-type>
+									{{range .Data.scopeTypes}}
+										<option value="{{.}}" data-resource="{{index $.Data.scopeResources .}}"{{if eq . (str $v.scope_type)}} selected{{end}}>
+											{{t (index $.Data.scopeLabels .)}}
+										</option>
+									{{end}}
+								</select>
+								<span class="pf-v6-c-form-control__utilities">
+									<span class="pf-v6-c-form-control__toggle-icon">
+										{{icon "pf-caret-down"}}
+									</span>
+								</span>
+							</span>
+							{{template "field_error" (index $e "scope_type")}}
+						</div>
+					</div>
+					<div data-policy-scope-object{{if eq (str $v.scope_type) "global"}} hidden{{end}}>
+						{{template "lookup_field" (dict "id" "policy-scope" "name" "scope_id" "label" (t "Object") "value" $v.scope "required" true "errors" (index $e "scope_id") "resource" (index .Data.scopeResources (str $v.scope_type)) "title" (t "Select"))}}
+					</div>
+					<div class="pf-v6-c-form__group">
+						<div class="pf-v6-c-form__group-label">
+							<label class="pf-v6-c-form__label" for="policy-enabled">
+								<span class="pf-v6-c-form__label-text">{{t "Enabled"}}</span>
+							</label>
+						</div>
+						<div class="pf-v6-c-form__group-control">
+							{{template "checkbox" (dict "id" "policy-enabled" "name" "enabled" "label" (t "Evaluate this policy") "checked" $v.enabled)}}
+						</div>
+					</div>
+					<div class="pf-v6-c-form__group ascender-policy-full">
+						<div class="pf-v6-c-form__group-label">
+							<span class="pf-v6-c-form__label">
+								<span class="pf-v6-c-form__label-text">{{t "Job types"}}</span>
+							</span>
+							&nbsp;&nbsp;
+							<span class="pf-v6-c-form__group-label-help">
+								{{template "help_button" (t "The job types this policy checks. Check none to check every type.")}}
+							</span>
+						</div>
+						<div class="pf-v6-c-form__group-control pf-m-inline">
+							{{range .Data.jobTypes}}
+								{{$jt := .}}
+								{{$checked := false}}
+								{{range $v.job_types}}
+									{{if eq (str .) $jt}}{{$checked = true}}{{end}}
+								{{end}}
+								<div class="pf-v6-c-check">
+									<input class="pf-v6-c-check__input" type="checkbox" id="policy-job-type-{{$jt}}" name="job_types" value="{{$jt}}"{{if $checked}} checked{{end}} data-policy-job-type>
+									<label class="pf-v6-c-check__label" for="policy-job-type-{{$jt}}">
+										{{t (index $.Data.jobTypeLabels $jt)}}
+									</label>
+								</div>
+							{{end}}
+							{{template "field_error" (index $e "job_types")}}
+						</div>
+					</div>
+					<div class="pf-v6-c-form__group ascender-policy-full">
+						<div class="pf-v6-c-form__group-label">
+							<label class="pf-v6-c-form__label" for="policy-message">
+								<span class="pf-v6-c-form__label-text">
+									{{t "Violation message"}}
+								</span>
+							</label>
+							&nbsp;&nbsp;
+							<span class="pf-v6-c-form__group-label-help">
+								{{template "help_button" (t "Shown to the user, and recorded, when a job violates this policy.")}}
+							</span>
+						</div>
+						<div class="pf-v6-c-form__group-control">
+							<span class="pf-v6-c-form-control{{if index $e "message"}} pf-m-error{{end}}">
+								<input id="policy-message" type="text" name="message" value="{{$v.message}}" aria-invalid="false" placeholder="{{t "The job violates this policy."}}">
+							</span>
+							{{template "field_error" (index $e "message")}}
+						</div>
+					</div>
+					<div class="pf-v6-c-form__group ascender-policy-full">
+						<div class="pf-v6-c-form__group-label">
+							<span class="pf-v6-c-form__label">
+								<span class="pf-v6-c-form__label-text">{{t "Condition"}}</span>
+								<span class="pf-v6-c-form__label-required" aria-hidden="true">
+									&nbsp;*
+								</span>
+							</span>
+							&nbsp;&nbsp;
+							<span class="pf-v6-c-form__group-label-help">
+								{{template "help_button" (t "Describe the jobs that violate the policy: a job matching the condition is a violation.")}}
+							</span>
+						</div>
+						<div class="pf-v6-c-form__group-control">
+							<input type="hidden" name="editor" value="{{or $v.editor "builder"}}" data-policy-editor>
+							<input type="hidden" name="builder_json" value="{{$v.builder_json}}" data-policy-builder-json>
+							<div class="pf-v6-c-toggle-group pf-m-compact ascender-policy-editor-toggle" role="group">
+								<div class="pf-v6-c-toggle-group__item">
+									<button type="button" class="pf-v6-c-toggle-group__button{{if ne (str $v.editor) "expression"}} pf-m-selected{{end}}" data-policy-editor-choose="builder" aria-pressed="{{if ne (str $v.editor) "expression"}}true{{else}}false{{end}}">
+										<span class="pf-v6-c-toggle-group__text">
+											{{t "Builder"}}
+										</span>
+									</button>
+								</div>
+								<div class="pf-v6-c-toggle-group__item">
+									<button type="button" class="pf-v6-c-toggle-group__button{{if eq (str $v.editor) "expression"}} pf-m-selected{{end}}" data-policy-editor-choose="expression" aria-pressed="{{if eq (str $v.editor) "expression"}}true{{else}}false{{end}}">
+										<span class="pf-v6-c-toggle-group__text">
+											{{t "Expression (CEL)"}}
+										</span>
+									</button>
+								</div>
+							</div>
+							<template data-policy-caret>{{icon "pf-caret-down"}}</template>
+							<div class="ascender-policy-builder" data-policy-builder{{if eq (str $v.editor) "expression"}} hidden{{end}}>
+							</div>
+							<div data-policy-expression-pane{{if ne (str $v.editor) "expression"}} hidden{{end}}>
+								<span class="pf-v6-c-form-control pf-m-textarea{{if index $e "expression"}} pf-m-error{{end}}">
+									<textarea id="policy-expression" name="expression" rows="6" class="ascender-policy-code" aria-label="{{t "Expression (CEL)"}}" spellcheck="false" data-policy-expression>{{$v.expression}}</textarea>
+								</span>
+								<div class="pf-v6-c-form__helper-text">
+									<div class="pf-v6-c-helper-text">
+										<div class="pf-v6-c-helper-text__item">
+											<span class="pf-v6-c-helper-text__item-text">
+												{{t "A CEL expression over input (the job) and now (the time of the decision), true when the job violates the policy. Read optional fields with input.?inventory.?name.orValue(\"\")."}}
+											</span>
+										</div>
+									</div>
+								</div>
+							</div>
+							{{template "field_error" (index $e "builder")}}
+							{{template "field_error" (index $e "expression")}}
+							<div class="ascender-policy-preview" data-policy-preview hidden>
+								<div class="pf-v6-c-form__label-text">
+									{{t "Generated expression"}}
+								</div>
+								<pre class="ascender-policy-code" data-policy-preview-text></pre>
+							</div>
+						</div>
+					</div>
+					<div class="pf-v6-c-form__group ascender-policy-full">
+						<div class="pf-v6-c-form__group-label">
+							<label class="pf-v6-c-form__label" for="policy-test-job">
+								<span class="pf-v6-c-form__label-text">
+									{{t "Test against a job"}}
+								</span>
+							</label>
+							&nbsp;&nbsp;
+							<span class="pf-v6-c-form__group-label-help">
+								{{template "help_button" (t "Evaluate the condition on an existing job, by its ID, without saving or recording anything.")}}
+							</span>
+						</div>
+						<div class="pf-v6-c-form__group-control">
+							<div class="pf-v6-c-input-group">
+								<div class="pf-v6-c-input-group__item">
+									<span class="pf-v6-c-form-control">
+										<input id="policy-test-job" type="number" min="1" placeholder="{{t "Job ID"}}" aria-label="{{t "Job ID"}}" data-policy-test-job>
+									</span>
+								</div>
+								<div class="pf-v6-c-input-group__item">
+									<button type="button" class="pf-v6-c-button pf-m-secondary" data-policy-test>
+										<span class="pf-v6-c-button__text">{{t "Test"}}</span>
+									</button>
+								</div>
+							</div>
+							<div data-policy-test-result></div>
+						</div>
+					</div>
+					{{template "form_errors" $e}}
+					{{template "form_actions" (cond (has $pol) (printf "/policies/%s/details" (str $pol.id)) "/policies")}}
+				</div>
+			</form>
+		</div>
+	</div>
+</section>
+{{end}}

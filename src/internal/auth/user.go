@@ -29,6 +29,11 @@ type User struct {
 
 	// IsSystemAuditor is membership of the system_auditor singleton role.
 	IsSystemAuditor bool
+	// IsPolicyAdmin and IsPolicyAuditor are membership of the
+	// policy_administrator and policy_auditor singleton roles. Being a
+	// superuser implies neither.
+	IsPolicyAdmin   bool
+	IsPolicyAuditor bool
 
 	// AuthMethod is "session", "basic" or "token".
 	AuthMethod string
@@ -36,6 +41,12 @@ type User struct {
 	OAuthScopes []string
 	// SessionKey is set for session authentication.
 	SessionKey string
+}
+
+// CanReadPolicies reports whether the user may see the policy
+// configuration and decisions: a policy administrator or auditor.
+func (u *User) CanReadPolicies() bool {
+	return u != nil && (u.IsPolicyAdmin || u.IsPolicyAuditor)
 }
 
 // PasswordHash exposes the stored hash for verification only.
@@ -59,11 +70,13 @@ func (u *User) CanWrite() bool {
 }
 
 const userColumns = `u.id, u.username, u.first_name, u.last_name, u.email, u.is_superuser, u.is_staff, u.is_active, u.last_login, u.date_joined, u.password,
-	EXISTS (SELECT 1 FROM main_rbac_roles_members m JOIN main_rbac_roles r ON r.id = m.role_id WHERE m.user_id = u.id AND r.singleton_name = 'system_auditor') AS is_system_auditor`
+	EXISTS (SELECT 1 FROM main_rbac_roles_members m JOIN main_rbac_roles r ON r.id = m.role_id WHERE m.user_id = u.id AND r.singleton_name = 'system_auditor') AS is_system_auditor,
+	EXISTS (SELECT 1 FROM main_rbac_roles_members m JOIN main_rbac_roles r ON r.id = m.role_id WHERE m.user_id = u.id AND r.singleton_name = 'policy_administrator') AS is_policy_admin,
+	EXISTS (SELECT 1 FROM main_rbac_roles_members m JOIN main_rbac_roles r ON r.id = m.role_id WHERE m.user_id = u.id AND r.singleton_name = 'policy_auditor') AS is_policy_auditor`
 
 func scanUser(row pgx.Row) (*User, error) {
 	u := &User{}
-	err := row.Scan(&u.ID, &u.Username, &u.FirstName, &u.LastName, &u.Email, &u.IsSuperuser, &u.IsStaff, &u.IsActive, &u.LastLogin, &u.DateJoined, &u.password, &u.IsSystemAuditor)
+	err := row.Scan(&u.ID, &u.Username, &u.FirstName, &u.LastName, &u.Email, &u.IsSuperuser, &u.IsStaff, &u.IsActive, &u.LastLogin, &u.DateJoined, &u.password, &u.IsSystemAuditor, &u.IsPolicyAdmin, &u.IsPolicyAuditor)
 	if err != nil {
 		return nil, err
 	}

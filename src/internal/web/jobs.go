@@ -176,6 +176,14 @@ func (u *UI) jobDetails(w http.ResponseWriter, r *http.Request, uc *userContext)
 		return
 	}
 	p := u.jobPage(r, uc, job, coll, "details")
+	// Policy decisions are the policy roles' to read: the job's
+	// explanation already says why a refused job did not run.
+	if uc.User.CanReadPolicies() {
+		if list := u.listResults(r, "/api/v2/policy_decisions/?order_by=-id&page_size=10&unified_job="+str(job["id"])); len(list) > 0 {
+			p.Data["policyDecisions"] = list
+			p.Data["resultLabels"] = policyResultLabels
+		}
+	}
 	u.render(w, r, "job_detail", p)
 }
 

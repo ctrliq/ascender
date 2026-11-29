@@ -69,7 +69,7 @@ func init() {
 }
 
 func (s *Server) registerProjectUpdates(mux *http.ServeMux) {
-	s.route(mux, "/api/v2/projects/{id}/update/{$}", methodMap{"GET": s.projectUpdateView, "POST": s.projectUpdateLaunch}, nil)
+	s.route(mux, "/api/v2/projects/{id}/update/{$}", methodMap{"GET": s.projectUpdateView, "POST": policyLaunch(s.projectUpdateLaunch)}, nil)
 	s.route(mux, "/api/v2/projects/{id}/project_updates/{$}", methodMap{"GET": s.projectProjectUpdates}, nil)
 	s.route(mux, "/api/v2/project_updates/{$}", methodMap{"GET": s.projectUpdateList}, nil)
 	s.route(mux, "/api/v2/project_updates/{id}/{$}", methodMap{"GET": s.projectUpdateDetail, "DELETE": s.projectUpdateDelete}, nil)
@@ -130,7 +130,10 @@ func (s *Server) LaunchProjectUpdate(r *http.Request, p *models.Project, u *auth
 	pu := models.NewProjectUpdate(p, launchType, uid, "check")
 	ctx := r.Context()
 	err := s.DB.Tx(ctx, func(tx pgx.Tx) error {
-		return models.InsertProjectUpdate(ctx, tx, pu, s.CT)
+		if err := models.InsertProjectUpdate(ctx, tx, pu, s.CT); err != nil {
+			return err
+		}
+		return s.policyLaunchCheck(ctx, tx, pu.ID)
 	})
 	if err != nil {
 		return nil, err

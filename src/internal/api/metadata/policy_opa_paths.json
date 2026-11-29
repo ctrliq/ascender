@@ -1,0 +1,144 @@
+{
+    "name": "Policy OPA Paths",
+    "description": "# Policy OPA Paths\n\nThe OPA package/rule the external policy engine queries for the jobs of an object, besides the default query path.\n",
+    "renders": [
+        "application/json",
+        "text/html"
+    ],
+    "parses": [
+        "application/json"
+    ],
+    "actions": {
+        "POST": {
+            "resource_type": {
+                "type": "choice",
+                "required": true,
+                "label": "Resource type",
+                "help_text": "The kind of object whose jobs query this path.",
+                "filterable": true,
+                "choices": [
+                    ["organization", "Organization"],
+                    ["inventory", "Inventory"],
+                    ["project", "Project"],
+                    ["job_template", "Job Template"],
+                    ["workflow_job_template", "Workflow Job Template"],
+                    ["inventory_source", "Inventory Source"]
+                ]
+            },
+            "resource_id": {
+                "type": "integer",
+                "required": true,
+                "label": "Resource",
+                "help_text": "The object whose jobs query this path.",
+                "filterable": true
+            },
+            "query_path": {
+                "type": "string",
+                "required": true,
+                "label": "Query path",
+                "help_text": "The OPA package/rule to query.",
+                "filterable": true,
+                "max_length": 512
+            }
+        },
+        "GET": {
+            "id": {
+                "type": "integer",
+                "read_only": true,
+                "label": "ID",
+                "help_text": "Database ID for this OPA query path.",
+                "filterable": true
+            },
+            "type": {
+                "type": "choice",
+                "read_only": true,
+                "label": "Type",
+                "help_text": "Data type for this OPA query path.",
+                "filterable": true,
+                "choices": [
+                    ["policy_opa_path", "Policy OPA Path"]
+                ]
+            },
+            "url": {
+                "type": "string",
+                "read_only": true,
+                "label": "Url",
+                "help_text": "URL for this OPA query path.",
+                "filterable": false
+            },
+            "related": {
+                "type": "object",
+                "read_only": true,
+                "label": "Related",
+                "help_text": "Data structure with URLs of related resources.",
+                "filterable": false
+            },
+            "summary_fields": {
+                "type": "object",
+                "read_only": true,
+                "label": "Summary fields",
+                "help_text": "Data structure with name/description for related resources.  The output for some objects may be limited for performance reasons.",
+                "filterable": false
+            },
+            "created": {
+                "type": "datetime",
+                "read_only": true,
+                "label": "Created",
+                "help_text": "Timestamp when this OPA query path was created.",
+                "filterable": true
+            },
+            "modified": {
+                "type": "datetime",
+                "read_only": true,
+                "label": "Modified",
+                "help_text": "Timestamp when this OPA query path was last modified.",
+                "filterable": true
+            },
+            "resource_type": {
+                "type": "choice",
+                "required": false,
+                "label": "Resource type",
+                "help_text": "The kind of object whose jobs query this path.",
+                "filterable": true,
+                "choices": [
+                    ["organization", "Organization"],
+                    ["inventory", "Inventory"],
+                    ["project", "Project"],
+                    ["job_template", "Job Template"],
+                    ["workflow_job_template", "Workflow Job Template"],
+                    ["inventory_source", "Inventory Source"]
+                ]
+            },
+            "resource_id": {
+                "type": "integer",
+                "required": false,
+                "label": "Resource",
+                "help_text": "The object whose jobs query this path.",
+                "filterable": true
+            },
+            "resource_exists": {
+                "type": "boolean",
+                "read_only": true,
+                "label": "Resource exists",
+                "help_text": "False when the object was deleted.",
+                "filterable": false
+            },
+            "query_path": {
+                "type": "string",
+                "required": false,
+                "label": "Query path",
+                "help_text": "The OPA package/rule to query.",
+                "filterable": true,
+                "max_length": 512
+            }
+        }
+    },
+    "types": [
+        "policy_opa_path"
+    ],
+    "search_fields": [
+        "query_path"
+    ],
+    "related_search_fields": [],
+    "max_page_size": 200
+}

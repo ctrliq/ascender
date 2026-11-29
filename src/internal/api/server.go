@@ -21,6 +21,7 @@ import (
 	"github.com/ctrliq/ascender/internal/config"
 	"github.com/ctrliq/ascender/internal/db"
 	"github.com/ctrliq/ascender/internal/models"
+	"github.com/ctrliq/ascender/internal/policy"
 	"github.com/ctrliq/ascender/internal/settings"
 	"github.com/jackc/pgx/v5"
 	"runtime/debug"
@@ -48,6 +49,10 @@ type Server struct {
 	// trustedOrigins is the CSRF_TRUSTED_ORIGINS value last applied
 	// (syncTrustedOrigins).
 	trustedOrigins atomic.Pointer[string]
+
+	// policy is the policy engine (PolicyEngine).
+	policyOnce sync.Once
+	policy     *policy.Engine
 }
 
 // syncTrustedOrigins applies CSRF_TRUSTED_ORIGINS, the setting, with the

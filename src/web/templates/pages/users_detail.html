@@ -185,6 +185,9 @@
 				{{end}}
 			{{end}}
 		{{else if eq .Data.tab "roles"}}
+			{{if .Data.policyRoles}}
+				{{template "policy_roles_panel" (dict "page" . "user" $id)}}
+			{{end}}
 			{{if userIsSysAdmin .Data.results}}
 				<div class="pf-v6-c-card__body ascender-card-body__tabbed">
 					{{template "empty_state" (dict "title" (t "System Administrator") "body" (t "System administrators have unrestricted access to all resources."))}}

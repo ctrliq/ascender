@@ -204,13 +204,19 @@ func (s *Server) workflowJobRelaunch(w http.ResponseWriter, r *http.Request) err
 		}
 	}
 	var newJob *models.WorkflowJob
+	// With relaunch variables the policies see the run once they are
+	// written, after it is created.
+	createCtx := ctx
+	if len(extraVars) > 0 {
+		createCtx = withoutPolicyLaunchCheck(ctx)
+	}
 	switch {
 	case wj.IsSlicedJob && wj.JobTemplateID != nil:
-		newJob, err = s.relaunchSlicedWorkflow(ctx, u.ID, wj)
+		newJob, err = s.relaunchSlicedWorkflow(createCtx, u.ID, wj)
 	case wj.UnifiedJobTemplateID != nil && wj.WorkflowJobTemplateID != nil:
-		newJob, err = s.relaunchFromTemplate(ctx, u.ID, wj)
+		newJob, err = s.relaunchFromTemplate(createCtx, u.ID, wj)
 	default:
-		newJob, err = s.relaunchOrphanWorkflow(ctx, u.ID, wj, fromFailed)
+		newJob, err = s.relaunchOrphanWorkflow(createCtx, u.ID, wj, fromFailed)
 	}
 	if err != nil {
 		return err
@@ -226,6 +232,11 @@ func (s *Server) workflowJobRelaunch(w http.ResponseWriter, r *http.Request) err
 		}
 		if newJob, err = models.GetWorkflowJob(ctx, s.Q(), newJob.ID); err != nil {
 			return err
+		}
+		if policyLaunchChecked(ctx) {
+			if err := s.policyLaunchCheckCommitted(ctx, newJob.ID); err != nil {
+				return err
+			}
 		}
 	}
 	s.Notify(ctx, fmt.Sprintf(`{"type":"workflow_job","id":%d}`, newJob.ID))
@@ -321,9 +332,11 @@ func (s *Server) relaunchOrphanWorkflow(ctx context.Context, userID int64, wj *m
 			return err
 		}
 		if fromFailed {
-			return carryForwardByID(ctx, tx, idMap, nil, userID, "")
+			if err := carryForwardByID(ctx, tx, idMap, nil, userID, ""); err != nil {
+				return err
+			}
 		}
-		return nil
+		return s.policyLaunchCheck(ctx, tx, n.ID)
 	})
 	if err != nil {
 		return nil, err

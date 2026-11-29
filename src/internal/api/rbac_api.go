@@ -58,7 +58,13 @@ func scanRole(rows pgx.Rows) (any, error) {
 }
 
 func (rr *roleRow) isSingleton() bool {
-	return rr.SingletonName != nil && (*rr.SingletonName == "system_administrator" || *rr.SingletonName == "system_auditor")
+	return rr.SingletonName != nil && *rr.SingletonName != ""
+}
+
+// isPolicyRole reports whether the role is one of the two policy
+// singletons, which a system administrator grants but does not hold.
+func (rr *roleRow) isPolicyRole() bool {
+	return rr.SingletonName != nil && (*rr.SingletonName == rbac.PolicyAdministrator || *rr.SingletonName == rbac.PolicyAuditor)
 }
 
 func (s *Server) loadRole(ctx context.Context, id int64) (*roleRow, error) {
@@ -121,7 +127,13 @@ func visibleRolesClause(q *Query, u *auth.User, col string) string {
 	if u.IsSuperuser || u.IsSystemAuditor {
 		return ""
 	}
-	return col + ` IN (SELECT va.ancestor_id FROM main_rbac_role_ancestors va WHERE va.descendent_id IN (SELECT vb.descendent_id FROM main_rbac_role_ancestors vb WHERE vb.ancestor_id IN (SELECT vm.role_id FROM main_rbac_roles_members vm WHERE vm.user_id = ` + q.Arg(u.ID) + `)))`
+	clause := col + ` IN (SELECT va.ancestor_id FROM main_rbac_role_ancestors va WHERE va.descendent_id IN (SELECT vb.descendent_id FROM main_rbac_role_ancestors vb WHERE vb.ancestor_id IN (SELECT vm.role_id FROM main_rbac_roles_members vm WHERE vm.user_id = ` + q.Arg(u.ID) + `)))`
+	if u.IsPolicyAdmin {
+		// A policy administrator grants the policy auditor role, so sees
+		// both policy roles.
+		clause = "(" + clause + " OR " + col + ` IN (SELECT pr.id FROM main_rbac_roles pr WHERE pr.singleton_name IN ('policy_administrator', 'policy_auditor')))`
+	}
+	return clause
 }
 
 func (s *Server) roleSpec() ListSpec {
@@ -186,7 +198,7 @@ func (s *Server) roleVisible(ctx context.Context, u *auth.User, roleID int64) bo
 	// An orphaned user that is neither administrator nor auditor still sees
 	// the two system roles (RoleAccess.filtered_queryset).
 	rr, err := s.loadRole(ctx, roleID)
-	if err != nil || rr == nil || !rr.isSingleton() {
+	if err != nil || rr == nil || !rr.isSingleton() || rr.isPolicyRole() {
 		return false
 	}
 	return !s.userHasOrganizations(ctx, u.ID)
@@ -471,6 +483,12 @@ func (s *Server) canUnattachRole(ctx context.Context, viewer *auth.User, rr *rol
 	if viewer.IsSuperuser {
 		return true
 	}
+	if rr.isPolicyRole() {
+		// Besides a system administrator, a policy administrator grants
+		// and revokes policy auditor, to users they can see.
+		return viewer.IsPolicyAdmin && *rr.SingletonName == rbac.PolicyAuditor && sub.Team == nil &&
+			(skipRead || sub.New || s.canReadUser(ctx, viewer, sub.UserID))
+	}
 	if !skipRead && !sub.New {
 		if sub.Team != nil {
 			if !s.canReadTeam(ctx, viewer, sub.Team) {
@@ -537,6 +555,11 @@ func (s *Server) setRoleMember(ctx context.Context, actor *auth.User, rr *roleRo
 		}
 		if !sysAdmin || fromUser {
 			if err := s.recordRoleChange(ctx, tx, actor, rr, "user", userID, add, fromUser, "ascender.main.models.rbac.Role_members"); err != nil {
+				return err
+			}
+		}
+		if rr.isPolicyRole() && (add || exists) {
+			if err := s.auditPolicyRole(ctx, tx, actor, rr, userID, add); err != nil {
 				return err
 			}
 		}

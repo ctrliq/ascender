@@ -178,6 +178,7 @@ func (d *Dispatcher) Run(ctx context.Context) error {
 	go d.runMonitorSweep(ctx)
 	go d.runCancelPoll(ctx)
 	go d.runCleanupPaths(ctx)
+	go d.runPolicyPrune(ctx)
 	for {
 		d.safely("workflow manager", func() { d.processWorkflows(ctx) })
 		d.safely("task claim", func() { d.claimAndRun(ctx, sem) })
@@ -346,6 +347,19 @@ func (d *Dispatcher) pollCancels(ctx context.Context) {
 func (d *Dispatcher) runInline(jobCtx context.Context, id int64, run func(context.Context) error) error {
 	ctx, cancel := context.WithCancel(jobCtx)
 	defer cancel()
+	// A dependency run here never passed claimNext's policy check. When
+	// its refusal cannot be written, it is failed as an error would be,
+	// for the run waiting on it to see it finished.
+	if refused, err := d.policyRefused(ctx, id); refused {
+		if err != nil {
+			if _, uerr := d.DB.Pool.Exec(context.WithoutCancel(ctx), `UPDATE main_unifiedjob SET status = 'error', failed = true, finished = now(),
+				job_explanation = 'This job was refused by policy enforcement.', modified = now() WHERE id = $1 AND status IN ('pending', 'waiting')`, id); uerr != nil {
+				d.Log.ErrorContext(ctx, "mark refused dependency", "id", id, "err", uerr)
+			}
+			return err
+		}
+		return nil
+	}
 	d.mu.Lock()
 	if d.running == nil {
 		d.running = map[int64]context.CancelFunc{}
@@ -424,6 +438,19 @@ func (d *Dispatcher) claimNext(ctx context.Context, sem chan struct{}) bool {
 		}
 		release()
 		// A failed job may unblock another job or a workflow node.
+		d.poke()
+		return true
+	}
+	// Policy enforcement, once the job could otherwise start. A refusal
+	// that could not be written returns the job to pending, unrun, for
+	// the next claim to check again.
+	if refused, err := d.policyRefused(ctx, id); refused {
+		if err != nil {
+			if _, uerr := d.DB.Pool.Exec(context.WithoutCancel(ctx), `UPDATE main_unifiedjob SET status = 'pending', modified = now() WHERE id = $1 AND status = 'waiting'`, id); uerr != nil {
+				d.Log.ErrorContext(ctx, "return refused job to pending", "id", id, "err", uerr)
+			}
+		}
+		release()
 		d.poke()
 		return true
 	}

@@ -18,6 +18,8 @@ const (
 	JobLifecycleLogger       = AnalyticsPrefix + ".job_lifecycle"
 	BroadcastWebsocketLogger = AnalyticsPrefix + ".broadcast_websocket"
 	PerformanceLogger        = AnalyticsPrefix + ".performance"
+	// PolicyLogger carries policy enforcement decisions.
+	PolicyLogger = AnalyticsPrefix + ".policy"
 )
 
 // ServiceRecord is a service logger's record: the LogRecord attributes the

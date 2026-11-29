@@ -32,6 +32,7 @@ var pageScripts = map[string]struct{ markers, needs []string }{
 		"data-disassociate-instance", "data-container-group-form", "data-topology-chart"}},
 	"host-metrics":           {markers: []string{"data-host-metrics-delete"}},
 	"job-radar":              {markers: []string{"data-job-radar"}},
+	"policies":               {markers: []string{"data-policy-form", "data-policy-settings-form", "data-policy-role-toggle"}},
 	"settings":               {markers: []string{"data-settings-form"}},
 	"notification-templates": {markers: []string{"data-nt-test", "data-nt-form"}},
 }

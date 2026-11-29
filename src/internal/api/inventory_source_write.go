@@ -41,7 +41,7 @@ func init() {
 }
 
 func (s *Server) registerInventorySourceWrites(mux *http.ServeMux) {
-	s.route(mux, "/api/v2/inventory_sources/{id}/update/{$}", methodMap{"GET": s.inventorySourceUpdateView, "POST": s.inventorySourceUpdateLaunch}, s.optionsExact("inventory_source_update"))
+	s.route(mux, "/api/v2/inventory_sources/{id}/update/{$}", methodMap{"GET": s.inventorySourceUpdateView, "POST": policyLaunch(s.inventorySourceUpdateLaunch)}, s.optionsExact("inventory_source_update"))
 	s.route(mux, "/api/v2/inventory_sources/{id}/inventory_updates/{$}", methodMap{"GET": s.inventorySourceUpdates}, s.optionsFor("inventory_updates"))
 	s.route(mux, "/api/v2/inventory_sources/{id}/credentials/{$}", methodMap{"GET": s.inventorySourceCredentials, "POST": s.inventorySourceCredentialsAttach}, s.optionsFor("credentials"))
 	s.route(mux, "/api/v2/inventory_sources/{id}/instance_groups/{$}", methodMap{"GET": s.inventorySourceInstanceGroups, "POST": s.inventorySourceInstanceGroupsAttach}, nil)
@@ -55,7 +55,7 @@ func (s *Server) registerInventorySourceWrites(mux *http.ServeMux) {
 			return s.inventorySourceNotificationTemplatesAttach(w, r, kind)
 		}}, s.optionsFor("notification_templates"))
 	}
-	s.route(mux, "/api/v2/inventories/{id}/update_inventory_sources/{$}", methodMap{"GET": s.inventoryUpdateSourcesView, "POST": s.inventoryUpdateSources}, s.optionsExact("inventory_update_inventory_sources"))
+	s.route(mux, "/api/v2/inventories/{id}/update_inventory_sources/{$}", methodMap{"GET": s.inventoryUpdateSourcesView, "POST": policyLaunch(s.inventoryUpdateSources)}, s.optionsExact("inventory_update_inventory_sources"))
 	s.route(mux, "/api/v2/inventory_updates/{$}", methodMap{"GET": s.inventoryUpdateList}, s.optionsFor("inventory_updates"))
 	s.route(mux, "/api/v2/inventory_updates/{id}/{$}", methodMap{"GET": s.inventoryUpdateDetail, "DELETE": s.inventoryUpdateDelete}, s.optionsExact("inventory_update_detail"))
 	s.route(mux, "/api/v2/inventory_updates/{id}/events/{$}", methodMap{"GET": s.inventoryUpdateEvents}, nil)
@@ -612,7 +612,10 @@ func (s *Server) CreateInventoryUpdate(ctx context.Context, src *models.Inventor
 		eager(iu)
 	}
 	err := s.DB.Tx(ctx, func(tx pgx.Tx) error {
-		return models.InsertInventoryUpdate(ctx, tx, iu, s.CT)
+		if err := models.InsertInventoryUpdate(ctx, tx, iu, s.CT); err != nil {
+			return err
+		}
+		return s.policyLaunchCheck(ctx, tx, iu.ID)
 	})
 	if err != nil {
 		return nil, err
@@ -732,6 +735,15 @@ func (s *Server) inventoryUpdateSources(w http.ResponseWriter, r *http.Request) 
 		d := NewOMap().Set("inventory_source", src.ID).Set("status", nil)
 		if s.sourceCanUpdate(ctx, src) {
 			iu, err := s.CreateInventoryUpdate(ctx, src, &u.ID, "manual", nil)
+			if refusal := policyRefusalOf(err); refusal != nil {
+				// One source refused by policy fails like one that cannot
+				// update; the others still start.
+				d.Set("status", "Refused by policy enforcement").Set("policy_violations", refusal["policy_violations"]).
+					Set("policy_errors", refusal["policy_errors"]).Set("policy_decision", refusal["policy_decision"])
+				failures++
+				out = append(out, d)
+				continue
+			}
 			if err != nil {
 				return err
 			}

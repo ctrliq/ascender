@@ -1,0 +1,154 @@
+{{define "content"}}
+{{$p := .Data.policy}}
+{{$id := str $p.id}}
+{{$sf := $p.summary_fields}}
+{{$caps := dig $sf "user_capabilities"}}
+{{template "screen_header" (dict "title" .Title "crumbs" (list (dict "href" "/policies" "title" (t "Policies")) (dict "href" (printf "/policies/%s" $id) "title" (str $p.name))))}}
+<section class="pf-v6-c-page__main-section">
+	{{if ne .Data.policyMode "internal"}}{{template "policy_mode_alert" .}}{{end}}
+	<div id="" class="pf-v6-c-card">
+		{{template "routed_tabs" (dict "current" .Data.tab "back" (dict "href" "/policies" "label" "Back to Policies") "tabs" .Data.tabs)}}
+		{{if eq .Data.tab "details"}}
+			<div class="pf-v6-c-card__body ascender-card-body__tabbed">
+				<dl class="ascender-detail-list">
+					<div>
+						<dt class="ascender-detail-name">{{t "Name"}}</dt>
+						<dd class="ascender-detail-value">{{$p.name}}</dd>
+					</div>
+					{{if has $p.description}}
+						<div>
+							<dt class="ascender-detail-name">{{t "Description"}}</dt>
+							<dd class="ascender-detail-value">{{$p.description}}</dd>
+						</div>
+					{{end}}
+					<div>
+						<dt class="ascender-detail-name">{{t "Enabled"}}</dt>
+						<dd class="ascender-detail-value">
+							{{if $p.enabled}}{{t "On"}}{{else}}{{t "Off"}}{{end}}
+						</dd>
+					</div>
+					<div>
+						<dt class="ascender-detail-name">{{t "Enforcement"}}</dt>
+						<dd class="ascender-detail-value">
+							{{template "policy_enforcement_label" (dict "page" $ "value" (str $p.enforcement))}}
+						</dd>
+					</div>
+					<div>
+						<dt class="ascender-detail-name">{{t "Applies to"}}</dt>
+						<dd class="ascender-detail-value">
+							{{template "policy_scope" (dict "page" $ "type" (str $p.scope_type) "scope" (dig $sf "scope"))}}
+						</dd>
+					</div>
+					<div>
+						<dt class="ascender-detail-name">{{t "Job types"}}</dt>
+						<dd class="ascender-detail-value">
+							{{template "policy_job_types" (dict "page" $ "types" $p.job_types)}}
+						</dd>
+					</div>
+					<div>
+						<dt class="ascender-detail-name">{{t "Version"}}</dt>
+						<dd class="ascender-detail-value">{{str $p.version}}</dd>
+					</div>
+					{{if not $p.scope_exists}}
+						<div>
+							<dt class="ascender-detail-name">{{t "Warning"}}</dt>
+							<dd class="ascender-detail-value">
+								{{t "The object this policy applies to was deleted. The policy applies to nothing."}}
+							</dd>
+						</div>
+					{{end}}
+					{{template "user_date_detail" (dict "label" (t "Created") "date" $p.created "user" (dig $sf "created_by"))}}
+					{{template "user_date_detail" (dict "label" (t "Last Modified") "date" $p.modified "user" (dig $sf "modified_by"))}}
+					<div>
+						<dt class="ascender-detail-name ascender-detail-name--full-width">
+							{{t "Violation message"}}
+						</dt>
+						<dd class="ascender-detail-value ascender-detail-value--full-width">
+							{{if has $p.message}}
+								{{$p.message}}
+							{{else}}
+								<i>{{t "The job violates this policy."}}</i>
+							{{end}}
+						</dd>
+					</div>
+					<div>
+						<dt class="ascender-detail-name ascender-detail-name--full-width">
+							{{t "Condition (CEL)"}}
+							{{if not $p.builder}} <span class="pf-v6-c-label pf-m-compact">
+									<span class="pf-v6-c-label__content">
+										<span class="pf-v6-c-label__text">
+											{{t "hand-written"}}
+										</span>
+									</span>
+								</span>
+							{{end}}
+						</dt>
+						<dd class="ascender-detail-value ascender-detail-value--full-width">
+							<pre class="ascender-policy-code">{{$p.expression}}</pre>
+						</dd>
+					</div>
+				</dl>
+				{{if or (dig $caps "edit") (dig $caps "delete")}}
+					<div class="ascender-card-actions-row__wrapper">
+						{{if dig $caps "edit"}}
+							<a aria-label="{{t "edit"}}" class="pf-v6-c-button pf-m-primary" href="/policies/{{$id}}/edit">
+								<span class="pf-v6-c-button__text">{{t "Edit"}}</span>
+							</a>
+						{{end}}
+						{{if dig $caps "delete"}}
+							{{template "delete_button" (dict "name" (str $p.name) "title" (t "Delete Policy") "api" (printf "/api/v2/policies/%s/" $id) "redirect" "/policies")}}
+						{{end}}
+					</div>
+				{{end}}
+			</div>
+		{{else if eq .Data.tab "versions"}}
+			<div class="pf-v6-c-card__body ascender-card-body__tabbed">
+				{{if .Data.results}}
+					<table aria-label="{{t "Versions"}}" role="grid" class="pf-v6-c-table pf-m-grid-md pf-m-compact">
+						<thead class="pf-v6-c-table__thead">
+							<tr class="pf-v6-c-table__tr">
+								<th scope="col" class="pf-v6-c-table__th">{{t "Version"}}</th>
+								<th scope="col" class="pf-v6-c-table__th">{{t "Action"}}</th>
+								<th scope="col" class="pf-v6-c-table__th">{{t "Changed by"}}</th>
+								<th scope="col" class="pf-v6-c-table__th">{{t "When"}}</th>
+								<th scope="col" class="pf-v6-c-table__th">{{t "Changes"}}</th>
+							</tr>
+						</thead>
+						<tbody class="pf-v6-c-table__tbody">
+							{{range .Data.results}}
+								<tr class="pf-v6-c-table__tr">
+									<td class="pf-v6-c-table__td" data-label="{{t "Version"}}">
+										{{str .version}}
+									</td>
+									<td class="pf-v6-c-table__td" data-label="{{t "Action"}}">
+										{{t (titleCase (str .action))}}
+									</td>
+									<td class="pf-v6-c-table__td" data-label="{{t "Changed by"}}">
+										{{.actor_username}}
+									</td>
+									<td class="pf-v6-c-table__td" data-label="{{t "When"}}">
+										{{dt .created}}
+									</td>
+									<td class="pf-v6-c-table__td" data-label="{{t "Changes"}}">
+										<details>
+											<summary>
+												{{range $k, $v := .changes}}{{$k}} {{end}}
+											</summary>
+											<pre class="ascender-policy-code">{{prettyJSON .changes}}</pre>
+										</details>
+									</td>
+								</tr>
+							{{end}}
+						</tbody>
+					</table>
+					{{template "pagination_bottom" (dict "page" .)}}
+				{{else}}
+					{{template "empty_state" (dict "title" (t "No versions found") "body" "")}}
+				{{end}}
+			</div>
+		{{else}}
+			{{template "policy_decision_table" (dict "page" . "id" "policy-decisions")}}
+		{{end}}
+	</div>
+</section>
+{{end}}

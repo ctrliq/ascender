@@ -19,6 +19,7 @@ These guides cover configuring, securing, scaling, and maintaining Ascender. For
 - [Secret Handling and Connection Security](secret-handling): how Ascender protects secrets and connections.
 - [Security Best Practices](security-best-practices): hardening recommendations.
 - [Workload Identity](workload-identity): short-lived tokens that let jobs log in to HashiCorp Vault and cloud providers as themselves.
+- [Policy Enforcement](policy-enforcement): check every job against your rules before it runs, with policies defined in Ascender or an Open Policy Agent server.
 
 ## Capacity and Execution
 

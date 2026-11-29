@@ -204,9 +204,18 @@ func (u *UI) baseFuncs() template.FuncMap {
 		"attr": func(s string) template.HTMLAttr { return template.HTMLAttr(s) },
 		"safe": func(s string) template.HTML { return template.HTML(s) },
 		// esc escapes a value placed inside markup that safe then trusts.
-		"esc":       func(v any) string { return template.HTMLEscapeString(str(v)) },
-		"titleCase": toTitleCase,
-		"eePull":    eePullLabel,
+		"esc":             func(v any) string { return template.HTMLEscapeString(str(v)) },
+		"titleCase":       toTitleCase,
+		"policyScopeHref": policyScopeHref,
+		"jobUIPath":       jobUIPath,
+		"prettyJSON": func(v any) string {
+			b, err := json.MarshalIndent(v, "", "  ")
+			if err != nil {
+				return ""
+			}
+			return string(b)
+		},
+		"eePull": eePullLabel,
 		// sliderPct is Slider's --pf-v6-c-slider--value for a 0..1 value:
 		// ((value - min) * 100) / (max - min), printed as JavaScript does.
 		"sliderPct": func(v any) string {
@@ -770,6 +779,10 @@ type userContext struct {
 	IsNotificationAdmin bool
 	IsExecEnvAdmin      bool
 	Theme               string
+	// PolicyMode is the policy enforcement mode, read for policy
+	// administrators and auditors only (the pages it decides on are
+	// theirs); "" for everyone else.
+	PolicyMode string
 }
 
 func (u *UI) loadUserContext(r *http.Request, user *auth.User) *userContext {
@@ -782,6 +795,9 @@ func (u *UI) loadUserContext(r *http.Request, user *auth.User) *userContext {
 	}
 	if uc.Me != nil {
 		uc.Theme = str(uc.Me["preferred_theme"])
+	}
+	if user.CanReadPolicies() {
+		uc.PolicyMode = u.api.PolicyEngine().Mode(ctx)
 	}
 	if user.IsSuperuser || user.IsSystemAuditor {
 		uc.IsOrgAdmin, uc.IsNotificationAdmin, uc.IsExecEnvAdmin = true, true, true
@@ -903,6 +919,10 @@ func navigation(uc *userContext, current string) []navGroup {
 		{ID: "resources_group", Title: "Resources", Routes: []navRoute{{"Labels", "/labels", false}, {"Templates", "/templates", false}, {"Credentials", "/credentials", false}, {"Projects", "/projects", false}, {"Inventories", "/inventories", false}, {"Hosts", "/hosts", false}}},
 		{ID: "access_group", Title: "Access", Routes: []navRoute{{"Organizations", "/organizations", false}, {"Users", "/users", false}, {"Teams", "/teams", false}}},
 		{ID: "administration_group", Title: "Administration", Routes: []navRoute{{"Credential Types", "/credential_types", false}, {"Notifications", "/notification_templates", false}, {"Management Jobs", "/management_jobs", false}, {"Instance Groups", "/instance_groups", false}, {"Instances", "/instances", false}, {"Applications", "/applications", false}, {"Execution Environments", "/execution_environments", false}, {"Topology View", "/topology_view", false}}},
+		// Policy enforcement's own group, outside Administration and
+		// Settings: its pages belong to the policy roles, not to system
+		// administrators (docs/policies.md).
+		{ID: "policies_group", Title: "Policies", Routes: []navRoute{{"Policies", "/policies", false}, {"Decisions", "/policy_decisions", false}, {"Settings", "/policy_settings", false}}},
 		{ID: "settings", Title: "Settings", Routes: []navRoute{{"Settings", "/settings", false}}},
 	}
 	drop := func(name string) {
@@ -924,6 +944,32 @@ func navigation(uc *userContext, current string) []navGroup {
 			}
 		}
 		groups = keep
+	}
+	// Policy enforcement's pages are the policy roles', whatever else the
+	// user is: Policies in internal mode, the decisions in either mode,
+	// the settings always.
+	dropPath := func(path string) {
+		for gi := range groups {
+			var keep []navRoute
+			for _, rt := range groups[gi].Routes {
+				if rt.Path != path {
+					keep = append(keep, rt)
+				}
+			}
+			groups[gi].Routes = keep
+		}
+	}
+	if !uc.User.CanReadPolicies() {
+		dropPath("/policies")
+		dropPath("/policy_decisions")
+		dropPath("/policy_settings")
+	} else {
+		if uc.PolicyMode != "internal" {
+			dropPath("/policies")
+		}
+		if uc.PolicyMode != "internal" && uc.PolicyMode != "external" {
+			dropPath("/policy_decisions")
+		}
 	}
 	if !(uc.User.IsSuperuser || uc.User.IsSystemAuditor) {
 		drop("host_metrics")
@@ -1155,6 +1201,7 @@ func (u *UI) Routes() http.Handler {
 	u.registerInstanceGroups(mux)
 	u.registerTopology(mux)
 	u.registerJobRadar(mux)
+	u.registerPolicies(mux)
 	u.registerLabelsAndHostMetrics(mux)
 	u.registerSettings(mux)
 	u.registerNotificationTemplates(mux)

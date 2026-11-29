@@ -1,0 +1,160 @@
+{{define "content"}}
+{{template "screen_header" (dict "title" .Title)}}
+<section class="pf-v6-c-page__main-section">
+	<div id="" class="pf-v6-c-card">
+		<div class="pf-v6-c-tabs pf-m-animate-current ascender-routed-tabs__tabs" role="region">
+			<ul class="pf-v6-c-tabs__list" role="tablist">
+				{{range .Data.tabs}}
+					<li class="pf-v6-c-tabs__item{{if eq .key $.Data.tab}} pf-m-current{{end}}" role="presentation">
+						<a class="pf-v6-c-tabs__link" href="{{.href}}" role="tab" aria-selected="{{if eq .key $.Data.tab}}true{{else}}false{{end}}">
+							<span class="pf-v6-c-tabs__item-text">{{t .label}}</span>
+						</a>
+					</li>
+				{{end}}
+			</ul>
+		</div>
+		{{if eq .Data.tab "details"}}
+			<div class="pf-v6-c-card__body ascender-card-body__tabbed">
+				{{template "policy_settings_list" (dict "page" . "title" (t "Policy enforcement") "rows" (index .Data.settings "general"))}}
+				{{if index .Data.settings "opa"}}
+					{{template "policy_settings_list" (dict "page" . "title" (t "Open Policy Agent") "rows" (index .Data.settings "opa"))}}
+				{{end}}
+				{{if .Data.canEdit}}
+					<div class="ascender-card-actions-row__wrapper">
+						<a aria-label="{{t "edit"}}" class="pf-v6-c-button pf-m-primary" href="/policy_settings/edit">
+							<span class="pf-v6-c-button__text">{{t "Edit"}}</span>
+						</a>
+					</div>
+				{{end}}
+			</div>
+		{{else if eq .Data.tab "opa_paths"}}
+			{{if ne .Data.policyMode "external"}}
+				<div class="pf-v6-c-card__body">
+					<div class="pf-v6-c-alert pf-m-inline pf-m-info" aria-label="{{t "Info Alert"}}">
+						<div class="pf-v6-c-alert__icon">{{icon "info-circle"}}</div>
+						<p class="pf-v6-c-alert__title">
+							{{t "OPA query paths are used only when policy enforcement is External."}}
+						</p>
+					</div>
+				</div>
+			{{end}}
+			{{template "search_toolbar" (dict "page" . "id" "opa-paths-list" "searchKeys" .Data.searchKeys "ns" "opa_paths" "addHref" (cond .Data.canEdit "/policy_settings/opa_paths/add" "") "kind" "OPA query path" "api" "/api/v2/policy_opa_paths/" "noSelect" (not .Data.canEdit) "noDelete" (not .Data.canEdit) "filters" .Data.filters)}}
+			{{if .Data.results}}
+				<table aria-label="{{t "OPA Query Paths"}}" role="grid" class="pf-v6-c-table pf-m-grid-md pf-m-compact" data-list-table>
+					<thead class="pf-v6-c-table__thead">
+						<tr class="pf-v6-c-table__tr">
+							{{if .Data.canEdit}}
+								<th scope="col" class="pf-v6-c-table__th">
+									<span class="pf-v6-u-screen-reader">{{t "Row select"}}</span>
+								</th>
+							{{end}}
+							<th scope="col" class="pf-v6-c-table__th">{{t "Applies to"}}</th>
+							{{template "sort_th" (dict "page" . "key" "query_path" "label" (t "Query path") "id" "opa-paths-sort-path")}}
+							<th scope="col" class="pf-v6-c-table__th ascender-header-row__th--align-right">
+								{{t "Actions"}}
+							</th>
+						</tr>
+					</thead>
+					<tbody class="pf-v6-c-table__tbody">
+						{{range $i, $o := .Data.results}}
+							{{$id := str $o.id}}
+							<tr class="pf-v6-c-table__tr" data-row data-id="{{$id}}" data-name="{{$o.query_path}}">
+								{{if $.Data.canEdit}}
+									<td class="pf-v6-c-table__td pf-v6-c-table__check">
+										<div class="pf-v6-c-check pf-m-standalone">
+											<input id="select-{{$i}}" class="pf-v6-c-check__input" aria-label="Select row {{$i}}" type="checkbox" data-select-row>
+										</div>
+									</td>
+								{{end}}
+								<td class="pf-v6-c-table__td" data-label="{{t "Applies to"}}">
+									{{template "policy_scope" (dict "page" $ "type" (str $o.resource_type) "scope" (dig $o "summary_fields" "resource"))}}
+								</td>
+								<td class="pf-v6-c-table__td" data-label="{{t "Query path"}}">
+									<code>{{$o.query_path}}</code>
+								</td>
+								<td class="pf-v6-c-table__td ascender-actions-td__cell" data-label="{{t "Actions"}}">
+									{{if $.Data.canEdit}}
+										<div class="ascender-actions-td__grid">
+											<div>
+												<a aria-label="{{t "Edit"}}" class="pf-v6-c-button pf-m-plain" href="/policy_settings/opa_paths/{{$id}}/edit" data-tooltip="{{t "Edit"}}" data-tooltip-pos="top">
+													<span class="pf-v6-c-button__icon">
+														{{icon "pencil-alt"}}
+													</span>
+												</a>
+											</div>
+										</div>
+									{{end}}
+								</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table>
+				{{template "pagination_bottom" (dict "page" .)}}
+			{{else}}
+				{{template "empty_state" (dict "title" (t "No OPA query paths") "body" (t "Jobs query only the default query path."))}}
+			{{end}}
+		{{else}}
+			{{template "search_toolbar" (dict "page" . "id" "policy-audit-list" "searchKeys" .Data.searchKeys "ns" "audit" "noSelect" true "noDelete" true "filters" .Data.filters)}}
+			{{if .Data.results}}
+				<table aria-label="{{t "Audit Log"}}" role="grid" class="pf-v6-c-table pf-m-grid-md pf-m-compact">
+					<thead class="pf-v6-c-table__thead">
+						<tr class="pf-v6-c-table__tr">
+							{{template "sort_th" (dict "page" . "key" "created" "label" (t "When") "id" "audit-sort-created")}}
+							{{template "sort_th" (dict "page" . "key" "actor_username" "label" (t "Changed by") "id" "audit-sort-actor")}}
+							{{template "sort_th" (dict "page" . "key" "action" "label" (t "Action") "id" "audit-sort-action")}}
+							{{template "sort_th" (dict "page" . "key" "object_type" "label" (t "Object type") "id" "audit-sort-type")}}
+							{{template "sort_th" (dict "page" . "key" "object_name" "label" (t "Object") "id" "audit-sort-name")}}
+							<th scope="col" class="pf-v6-c-table__th">{{t "Changes"}}</th>
+						</tr>
+					</thead>
+					<tbody class="pf-v6-c-table__tbody">
+						{{range .Data.results}}
+							<tr class="pf-v6-c-table__tr">
+								<td class="pf-v6-c-table__td" data-label="{{t "When"}}">
+									{{dt .created}}
+								</td>
+								<td class="pf-v6-c-table__td" data-label="{{t "Changed by"}}">
+									{{if .actor}}
+										<a href="/users/{{str .actor}}/details">
+											{{.actor_username}}
+										</a>
+									{{else}}
+										{{.actor_username}}
+									{{end}}
+								</td>
+								<td class="pf-v6-c-table__td" data-label="{{t "Action"}}">
+									{{t (titleCase (str .action))}}
+								</td>
+								<td class="pf-v6-c-table__td" data-label="{{t "Object type"}}">
+									{{str .object_type}}
+								</td>
+								<td class="pf-v6-c-table__td ascender-td-break-word__td" data-label="{{t "Object"}}">
+									{{if dig . "related" "policy"}}
+										<a href="/policies/{{str .object_id}}/details">
+											{{.object_name}}
+										</a>
+									{{else}}
+										{{.object_name}}
+									{{end}}
+									{{if .version}} <small>v{{str .version}}</small>{{end}}
+								</td>
+								<td class="pf-v6-c-table__td" data-label="{{t "Changes"}}">
+									<details>
+										<summary>
+											{{range $k, $v := .changes}}{{$k}} {{end}}
+										</summary>
+										<pre class="ascender-policy-code">{{prettyJSON .changes}}</pre>
+									</details>
+								</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table>
+				{{template "pagination_bottom" (dict "page" .)}}
+			{{else}}
+				{{template "empty_state" (dict "title" (t "No results found") "body" "")}}
+			{{end}}
+		{{end}}
+	</div>
+</section>
+{{end}}

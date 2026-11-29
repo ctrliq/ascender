@@ -52,6 +52,8 @@ and user guides are the documentation site in `docsite/`, which
 - [Authentication](auth/README.md): LDAP, SAML, OIDC, Entra ID, sessions and
   OAuth2 tokens
 - [Role-based access control](rbac.md)
+- [Policy enforcement](policies.md): internal CEL policies or an Open
+  Policy Agent server, checked before every job runs
 - [Settings](settings.md), [CORS](cors.md)
 - [Notifications](notification_system.md) and
   [external logging](logging_integration.md)

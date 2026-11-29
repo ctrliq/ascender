@@ -552,6 +552,16 @@ func startWorkflowJob(ctx context.Context, q db.Querier, id int64) (bool, error)
 	return tag.RowsAffected() > 0, nil
 }
 
+// workflowStartable is startWorkflowJob's condition, read: pending, and
+// not held back by another job of its template.
+func workflowStartable(ctx context.Context, q db.Querier, id int64) (bool, error) {
+	var ok bool
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM main_unifiedjob uj WHERE uj.id = $1 AND uj.status = 'pending'
+		AND NOT EXISTS (SELECT 1 FROM main_workflowjob w JOIN main_unifiedjob o ON o.unified_job_template_id = uj.unified_job_template_id AND o.id <> uj.id
+			WHERE w.unifiedjob_ptr_id = uj.id AND w.allow_simultaneous = false AND o.status IN ('waiting', 'running')))`, id).Scan(&ok)
+	return ok, err
+}
+
 func (d *Dispatcher) processWorkflow(ctx context.Context, id int64) error {
 	q := d.DB.Pool
 	wj, err := models.GetWorkflowJob(ctx, q, id)
@@ -559,6 +569,17 @@ func (d *Dispatcher) processWorkflow(ctx context.Context, id int64) error {
 		return err
 	}
 	if wj.Status == "pending" {
+		// Policy enforcement, before the job leaves pending, when it
+		// could start (blocked, it waits unchecked, without a decision
+		// every pass).
+		if startable, err := workflowStartable(ctx, q, id); err != nil {
+			return err
+		} else if startable && d.API != nil {
+			if expl := d.API.PolicyStartCheck(ctx, id); expl != "" {
+				d.Log.WarnContext(ctx, "workflow job refused by policy enforcement", "id", id)
+				return d.finishWorkflow(ctx, wj, "failed", expl)
+			}
+		}
 		started, err := startWorkflowJob(ctx, q, id)
 		if err != nil {
 			return err

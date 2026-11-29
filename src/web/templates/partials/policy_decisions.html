@@ -1,0 +1,69 @@
+{{define "policy_decision_table"}}
+{{/* .page (Data.results, filters, searchKeys) .id */}}
+{{$pg := .page}}
+{{template "search_toolbar" (dict "page" $pg "id" .id "searchKeys" $pg.Data.searchKeys "ns" "decisions" "noSelect" true "noDelete" true "filters" $pg.Data.filters)}}
+{{if $pg.Data.results}}
+	<div class="ascender-paginated-table__overflow-auto">
+		<table aria-label="{{t "Policy Decisions"}}" role="grid" class="pf-v6-c-table pf-m-grid-md pf-m-compact">
+			<thead class="pf-v6-c-table__thead">
+				<tr class="pf-v6-c-table__tr">
+					{{template "sort_th" (dict "page" $pg "key" "id" "label" (t "ID") "id" "decisions-sort-id")}}
+					{{template "sort_th" (dict "page" $pg "key" "result" "label" (t "Result") "id" "decisions-sort-result")}}
+					{{template "sort_th" (dict "page" $pg "key" "job_name" "label" (t "Job") "id" "decisions-sort-job")}}
+					{{template "sort_th" (dict "page" $pg "key" "job_type" "label" (t "Type") "id" "decisions-sort-type")}}
+					{{template "sort_th" (dict "page" $pg "key" "stage" "label" (t "Stage") "id" "decisions-sort-stage")}}
+					{{template "sort_th" (dict "page" $pg "key" "username" "label" (t "User") "id" "decisions-sort-user")}}
+					{{template "sort_th" (dict "page" $pg "key" "created" "label" (t "When") "id" "decisions-sort-created")}}
+					<th scope="col" class="pf-v6-c-table__th">{{t "Messages"}}</th>
+				</tr>
+			</thead>
+			<tbody class="pf-v6-c-table__tbody">
+				{{range $pg.Data.results}}
+					{{$id := str .id}}
+					<tr class="pf-v6-c-table__tr" id="decision-row-{{$id}}">
+						<td class="pf-v6-c-table__td" data-label="{{t "ID"}}">
+							<a href="/policy_decisions/{{$id}}"><b>{{$id}}</b></a>
+						</td>
+						<td class="pf-v6-c-table__td" data-label="{{t "Result"}}">
+							{{template "policy_result_label" (dict "page" $pg "value" (str .result) "failOpen" .fail_open)}}
+						</td>
+						<td class="pf-v6-c-table__td ascender-td-break-word__td" data-label="{{t "Job"}}">
+							{{$href := jobUIPath (str .job_type) (str .unified_job)}}
+							{{if and $href (dig . "related" "unified_job")}}
+								<a href="{{$href}}">{{.job_name}}</a>
+							{{else}}
+								{{.job_name}}
+							{{end}}
+							{{if .unified_job}} (#{{str .unified_job}}){{end}}
+						</td>
+						<td class="pf-v6-c-table__td" data-label="{{t "Type"}}">
+							{{t (index $pg.Data.jobTypeLabels (str .job_type))}}
+						</td>
+						<td class="pf-v6-c-table__td" data-label="{{t "Stage"}}">
+							{{if eq (str .stage) "launch"}}
+								{{t "Launch"}}
+							{{else}}
+								{{t "Start"}}
+							{{end}}
+						</td>
+						<td class="pf-v6-c-table__td" data-label="{{t "User"}}">{{.username}}</td>
+						<td class="pf-v6-c-table__td" data-label="{{t "When"}}">{{dt .created}}</td>
+						<td class="pf-v6-c-table__td ascender-td-break-word__td" data-label="{{t "Messages"}}">
+							{{range .violations}}<div>{{.}}</div>{{end}}
+							{{range .errors}}<div>{{.}}</div>{{end}}
+							{{range .warnings}}<div><i>{{.}}</i></div>{{end}}
+						</td>
+					</tr>
+				{{end}}
+			</tbody>
+		</table>
+	</div>
+	{{template "pagination_bottom" (dict "page" $pg)}}
+{{else}}
+	{{if $pg.Data.filters}}
+		{{template "empty_state" (dict "title" (t "No results found") "body" (t "No results match the search criteria. Try changing your search."))}}
+	{{else}}
+		{{template "empty_state" (dict "title" (t "No policy decisions yet") "body" (t "A decision is recorded each time a job is checked."))}}
+	{{end}}
+{{end}}
+{{end}}

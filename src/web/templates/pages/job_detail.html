@@ -29,6 +29,33 @@
 							</div>
 						</dd>
 					</div>
+					{{if .Data.policyDecisions}}
+						<div>
+							<dt class="ascender-detail-name ascender-detail-name--full-width">
+								{{t "Policy decisions"}}
+							</dt>
+							<dd class="ascender-detail-value ascender-detail-value--full-width">
+								{{range .Data.policyDecisions}}
+									<div>
+										<a href="/policy_decisions/{{str .id}}">
+											{{t "Decision"}} {{str .id}}
+										</a>
+										&nbsp;
+										{{template "policy_result_label" (dict "page" $ "value" (str .result) "failOpen" .fail_open)}}
+										&nbsp;
+										{{if eq (str .stage) "launch"}}
+											{{t "at launch"}}
+										{{else}}
+											{{t "at start"}}
+										{{end}}
+										{{range .violations}}<div>{{.}}</div>{{end}}
+										{{range .warnings}}<div><i>{{.}}</i></div>{{end}}
+										{{range .errors}}<div>{{.}}</div>{{end}}
+									</div>
+								{{end}}
+							</dd>
+						</div>
+					{{end}}
 					{{if has $j.started}}
 						{{template "detail" (dict "label" (t "Started") "value" (dt $j.started) "cy" "job-started-date")}}
 					{{else}}

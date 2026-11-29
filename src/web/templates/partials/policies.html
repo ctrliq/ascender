@@ -1,0 +1,108 @@
+{{define "policy_mode_alert"}}
+{{/* The page's .Data.policyMode, when it is not the one the page's objects are used in. */}}
+<div class="pf-v6-c-alert pf-m-inline pf-m-info" style="margin-bottom: var(--pf-t--global--spacer--md);" aria-label="{{t "Info Alert"}}">
+	<div class="pf-v6-c-alert__icon">{{icon "info-circle"}}</div>
+	<p class="pf-v6-c-alert__title">
+		{{if eq .Data.policyMode "external"}}
+			{{t "Policy enforcement uses an external Open Policy Agent server. These policies are not evaluated."}}
+		{{else}}
+			{{t "Policy enforcement is disabled. Jobs are not checked."}}
+		{{end}}
+	</p>
+</div>
+{{end}}
+{{define "policy_enforcement_label"}}
+{{/* .page .value */}}
+{{$color := "red"}}
+{{if eq .value "warn"}}{{$color = "orange"}}{{else if eq .value "audit"}}{{$color = "blue"}}{{end}}
+<span class="pf-v6-c-label pf-m-{{$color}} pf-m-filled ascender-status-label">
+	<span class="pf-v6-c-label__content">
+		<span class="pf-v6-c-label__text">{{t (index .page.Data.enforcementLabels .value)}}</span>
+	</span>
+</span>
+{{end}}
+{{define "policy_result_label"}}
+{{/* .page .value .failOpen */}}
+{{$color := "green"}}
+{{if eq .value "denied"}}
+	{{$color = "red"}}
+{{else if eq .value "warned"}}
+	{{$color = "orange"}}
+{{else if eq .value "error"}}
+	{{$color = "red"}}
+{{end}}
+<span class="pf-v6-c-label pf-m-{{$color}} pf-m-filled ascender-status-label">
+	<span class="pf-v6-c-label__content">
+		<span class="pf-v6-c-label__text">
+			{{t (index .page.Data.resultLabels .value)}}
+			{{if .failOpen}} ({{t "fail open"}}){{end}}
+		</span>
+	</span>
+</span>
+{{end}}
+{{define "policy_scope"}}
+{{/* .page .type .scope (summary map or nil) */}}
+{{if eq .type "global"}}
+	{{t "Global"}}
+{{else}}
+	{{t (index .page.Data.scopeLabels .type)}}:&nbsp;
+	{{if .scope}}
+		{{if dig .scope "deleted"}}
+			<i>{{t "deleted"}} (#{{str (dig .scope "id")}})</i>
+		{{else}}
+			{{$href := policyScopeHref .type (dig .scope "id")}}
+			{{if $href}}
+				<a href="{{$href}}">{{dig .scope "name"}}</a>
+			{{else}}
+				{{dig .scope "name"}}
+			{{end}}
+		{{end}}
+	{{end}}
+{{end}}
+{{end}}
+{{define "policy_job_types"}}
+{{/* .page .types (list) */}}
+{{if .types}}
+	{{range $i, $t := .types}}
+		{{if $i}}, {{end}}
+		{{t (index $.page.Data.jobTypeLabels (str $t))}}
+	{{end}}
+{{else}}
+	{{t "All"}}
+{{end}}
+{{end}}
+{{define "policy_roles_panel"}}
+{{/* .page (Data.policyRoles) .user (the user's id) */}}
+<div class="pf-v6-c-card__body ascender-card-body__tabbed">
+	<h3 class="pf-v6-c-title pf-m-md ascender-policy-section-title">
+		{{t "Policy enforcement roles"}}
+	</h3>
+	<table aria-label="{{t "Policy enforcement roles"}}" role="grid" class="pf-v6-c-table pf-m-grid-md pf-m-compact">
+		<tbody class="pf-v6-c-table__tbody">
+			{{range .page.Data.policyRoles}}
+				<tr class="pf-v6-c-table__tr">
+					<td class="pf-v6-c-table__td" data-label="{{t "Role"}}"><b>{{t .name}}</b></td>
+					<td class="pf-v6-c-table__td" data-label="{{t "Description"}}">
+						{{t .description}}
+					</td>
+					<td class="pf-v6-c-table__td" data-label="{{t "Status"}}">
+						{{if .granted}}{{t "Granted"}}{{else}}{{t "Not granted"}}{{end}}
+					</td>
+					<td class="pf-v6-c-table__td ascender-actions-td__cell" data-label="{{t "Actions"}}">
+						{{if .canChange}}
+							<button type="button" class="pf-v6-c-button pf-m-secondary{{if .granted}} pf-m-danger{{end}}" data-policy-role-toggle="/api/v2/roles/{{.id}}/users/" data-user="{{$.user}}"{{if .granted}} data-revoke{{end}} data-role-name="{{t .name}}">
+								<span class="pf-v6-c-button__text">
+									{{if .granted}}{{t "Revoke"}}{{else}}{{t "Grant"}}{{end}}
+								</span>
+							</button>
+						{{end}}
+					</td>
+				</tr>
+			{{end}}
+		</tbody>
+	</table>
+	<p class="pf-v6-c-helper-text__item-text">
+		{{t "Policy roles are separate from System Administrator: a system administrator does not manage policies unless granted Policy Administrator."}}
+	</p>
+</div>
+{{end}}

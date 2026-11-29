@@ -1,0 +1,131 @@
+{
+    "name": "Policy Audit",
+    "description": "# Policy Audit\n\nEvery change to the policy configuration: policies, OPA query paths, policy settings and the policy roles.\n",
+    "renders": [
+        "application/json",
+        "text/html"
+    ],
+    "parses": [
+        "application/json"
+    ],
+    "actions": {
+        "GET": {
+            "id": {
+                "type": "integer",
+                "read_only": true,
+                "label": "ID",
+                "help_text": "Database ID for this policy audit entry.",
+                "filterable": true
+            },
+            "type": {
+                "type": "choice",
+                "read_only": true,
+                "label": "Type",
+                "help_text": "Data type for this policy audit entry.",
+                "filterable": true,
+                "choices": [
+                    ["policy_audit_entry", "Policy Audit Entry"]
+                ]
+            },
+            "related": {
+                "type": "object",
+                "read_only": true,
+                "label": "Related",
+                "help_text": "Data structure with URLs of related resources.",
+                "filterable": false
+            },
+            "created": {
+                "type": "datetime",
+                "read_only": true,
+                "label": "Created",
+                "help_text": "Timestamp when this policy audit entry was created.",
+                "filterable": true
+            },
+            "actor": {
+                "type": "id",
+                "read_only": true,
+                "label": "Actor",
+                "help_text": "The user who made the change.",
+                "filterable": true
+            },
+            "actor_username": {
+                "type": "string",
+                "read_only": true,
+                "label": "Actor username",
+                "help_text": "The user's name when the change was made.",
+                "filterable": true
+            },
+            "action": {
+                "type": "choice",
+                "read_only": true,
+                "label": "Action",
+                "help_text": "What was done.",
+                "filterable": true,
+                "choices": [
+                    ["create", "Create"],
+                    ["update", "Update"],
+                    ["delete", "Delete"],
+                    ["grant", "Grant"],
+                    ["revoke", "Revoke"]
+                ]
+            },
+            "object_type": {
+                "type": "choice",
+                "read_only": true,
+                "label": "Object type",
+                "help_text": "What was changed.",
+                "filterable": true,
+                "choices": [
+                    ["policy", "Policy"],
+                    ["opa_path", "OPA query path"],
+                    ["setting", "Setting"],
+                    ["role", "Role"]
+                ]
+            },
+            "object_id": {
+                "type": "integer",
+                "read_only": true,
+                "label": "Object",
+                "help_text": "The id of what was changed.",
+                "filterable": true
+            },
+            "object_name": {
+                "type": "string",
+                "read_only": true,
+                "label": "Object name",
+                "help_text": "The name of what was changed.",
+                "filterable": true
+            },
+            "version": {
+                "type": "integer",
+                "read_only": true,
+                "label": "Version",
+                "help_text": "The policy version saved.",
+                "filterable": true
+            },
+            "changes": {
+                "type": "object",
+                "read_only": true,
+                "label": "Changes",
+                "help_text": "The fields that changed, as [before, after].",
+                "filterable": false
+            },
+            "snapshot": {
+                "type": "object",
+                "read_only": true,
+                "label": "Snapshot",
+                "help_text": "The whole policy as saved.",
+                "filterable": false
+            }
+        }
+    },
+    "types": [
+        "policy_audit_entry"
+    ],
+    "search_fields": [
+        "object_name",
+        "actor_username"
+    ],
+    "related_search_fields": [],
+    "max_page_size": 200
+}

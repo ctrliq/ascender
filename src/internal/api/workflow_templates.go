@@ -21,7 +21,7 @@ import (
 // (WorkflowJobTemplateSerializer and the views around it).
 
 func (s *Server) registerWorkflowTemplateWrites(mux *http.ServeMux) {
-	s.route(mux, "/api/v2/workflow_job_templates/{id}/launch/{$}", methodMap{"GET": s.workflowJobTemplateLaunchView, "POST": s.workflowJobTemplateLaunch}, s.optionsExact("workflow_job_template_launch"))
+	s.route(mux, "/api/v2/workflow_job_templates/{id}/launch/{$}", methodMap{"GET": s.workflowJobTemplateLaunchView, "POST": policyLaunch(s.workflowJobTemplateLaunch)}, s.optionsExact("workflow_job_template_launch"))
 	s.route(mux, "/api/v2/workflow_job_templates/{id}/copy/{$}", methodMap{"GET": s.workflowJobTemplateCopyView, "POST": s.workflowJobTemplateCopy}, s.optionsExact("workflow_job_template_copy"))
 	s.route(mux, "/api/v2/workflow_job_templates/{id}/survey_spec/{$}", methodMap{"GET": s.workflowJobTemplateSurveySpec, "POST": s.workflowJobTemplateSurveySpecSave, "DELETE": s.workflowJobTemplateSurveySpecDelete}, s.optionsExact("workflow_job_template_survey_spec"))
 	s.route(mux, "/api/v2/workflow_job_templates/{id}/webhook_key/{$}", methodMap{"GET": s.workflowJobTemplateWebhookKey, "POST": s.workflowJobTemplateWebhookKey}, nil)
@@ -1152,7 +1152,10 @@ func (s *Server) CreateWorkflowJobFromTemplate(ctx context.Context, actorID *int
 		if err := s.copyTemplateNodesToJob(ctx, tx, t.ID, wj.ID); err != nil {
 			return err
 		}
-		return s.Activity.Record(ctx, tx, activity.Entry{Operation: "create", Object1: "workflow_job", Changes: map[string]any{"name": wj.Name, "id": wj.ID, "status": wj.Status, "launch_type": wj.LaunchType}, ActorID: actorID, Links: map[string]int64{"workflow_job": wj.ID, "unified_job": wj.ID}})
+		if err := s.Activity.Record(ctx, tx, activity.Entry{Operation: "create", Object1: "workflow_job", Changes: map[string]any{"name": wj.Name, "id": wj.ID, "status": wj.Status, "launch_type": wj.LaunchType}, ActorID: actorID, Links: map[string]int64{"workflow_job": wj.ID, "unified_job": wj.ID}}); err != nil {
+			return err
+		}
+		return s.policyLaunchCheck(ctx, tx, wj.ID)
 	})
 	if err != nil {
 		return nil, err

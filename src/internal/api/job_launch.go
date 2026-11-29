@@ -1242,7 +1242,10 @@ func (s *Server) createJobFromTemplate(ctx context.Context, actorID *int64, t *m
 			if err := models.InsertWorkflowJob(ctx, tx, w, s.CT, nodes, credentialIDs(launchCreds), labelIDs, cfg, cfgCreds, cfgLabels); err != nil {
 				return err
 			}
-			return s.Activity.Record(ctx, tx, activity.Entry{Operation: "create", Object1: "workflow_job", Changes: map[string]any{"name": w.Name, "id": w.ID, "job_template": activity.Ref(t.Name, t.ID), "status": w.Status, "is_sliced_job": true}, ActorID: actorID, Links: map[string]int64{"workflow_job": w.ID, "unified_job": w.ID}})
+			if err := s.Activity.Record(ctx, tx, activity.Entry{Operation: "create", Object1: "workflow_job", Changes: map[string]any{"name": w.Name, "id": w.ID, "job_template": activity.Ref(t.Name, t.ID), "status": w.Status, "is_sliced_job": true}, ActorID: actorID, Links: map[string]int64{"workflow_job": w.ID, "unified_job": w.ID}}); err != nil {
+				return err
+			}
+			return s.policyLaunchCheck(ctx, tx, w.ID)
 		})
 		if err != nil {
 			return nil, err
@@ -1383,7 +1386,7 @@ func (s *Server) createJobFromTemplate(ctx context.Context, actorID *int64, t *m
 			return err
 		}
 		if cannotStart == "" {
-			return nil
+			return s.policyLaunchCheck(ctx, tx, jb.ID)
 		}
 		jb.Status = "failed"
 		if _, err := tx.Exec(ctx, `UPDATE main_unifiedjob SET status = 'failed', failed = true, finished = now(), job_explanation = $2, modified = now() WHERE id = $1`, jb.ID, cannotStart); err != nil {

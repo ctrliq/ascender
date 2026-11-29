@@ -1,0 +1,293 @@
+{
+    "name": "Policies",
+    "description": "# Policies\n\nPolicies of the internal policy engine. A job violating an enabled policy that applies to it is refused (deny), recorded with a warning (warn) or only recorded (audit).\n\nPolicy administrators manage policies; policy auditors read them.\n",
+    "renders": [
+        "application/json",
+        "text/html"
+    ],
+    "parses": [
+        "application/json"
+    ],
+    "actions": {
+        "POST": {
+            "name": {
+                "type": "string",
+                "required": true,
+                "label": "Name",
+                "help_text": "Name of this policy.",
+                "filterable": true,
+                "max_length": 512
+            },
+            "description": {
+                "type": "string",
+                "required": false,
+                "label": "Description",
+                "help_text": "Optional description of this policy.",
+                "filterable": true,
+                "default": ""
+            },
+            "enabled": {
+                "type": "boolean",
+                "required": false,
+                "label": "Enabled",
+                "help_text": "Disabled policies are not evaluated.",
+                "filterable": true,
+                "default": true
+            },
+            "enforcement": {
+                "type": "choice",
+                "required": false,
+                "label": "Enforcement",
+                "help_text": "What a violation does: deny refuses the job, warn records it and lets the job run, audit only records it.",
+                "filterable": true,
+                "choices": [
+                    ["deny", "Deny"],
+                    ["warn", "Warn"],
+                    ["audit", "Audit only"]
+                ],
+                "default": "deny"
+            },
+            "scope_type": {
+                "type": "choice",
+                "required": false,
+                "label": "Scope type",
+                "help_text": "What the policy applies to.",
+                "filterable": true,
+                "choices": [
+                    ["global", "Global"],
+                    ["organization", "Organization"],
+                    ["inventory", "Inventory"],
+                    ["project", "Project"],
+                    ["job_template", "Job Template"],
+                    ["workflow_job_template", "Workflow Job Template"],
+                    ["inventory_source", "Inventory Source"]
+                ],
+                "default": "global"
+            },
+            "scope_id": {
+                "type": "integer",
+                "required": false,
+                "label": "Scope",
+                "help_text": "The object the policy applies to, unless the scope is global.",
+                "filterable": true
+            },
+            "job_types": {
+                "type": "list",
+                "required": false,
+                "label": "Job types",
+                "help_text": "Job types the policy applies to; empty for every type.",
+                "filterable": false,
+                "child": {
+                    "type": "choice",
+                    "choices": [
+                        ["job", "Job"],
+                        ["workflow_job", "Workflow Job"],
+                        ["project_update", "Project Update"],
+                        ["inventory_update", "Inventory Update"],
+                        ["ad_hoc_command", "Ad Hoc Command"],
+                        ["system_job", "System Job"]
+                    ]
+                },
+                "default": []
+            },
+            "expression": {
+                "type": "string",
+                "required": true,
+                "label": "Expression",
+                "help_text": "CEL expression that is true when a job violates the policy. Generated from the builder when one is given.",
+                "filterable": true
+            },
+            "builder": {
+                "type": "json",
+                "required": false,
+                "label": "Builder",
+                "help_text": "Condition tree the expression is generated from; null for a hand-written expression.",
+                "filterable": false
+            },
+            "message": {
+                "type": "string",
+                "required": false,
+                "label": "Message",
+                "help_text": "Message shown for a violation.",
+                "filterable": true,
+                "max_length": 2048,
+                "default": ""
+            }
+        },
+        "GET": {
+            "id": {
+                "type": "integer",
+                "read_only": true,
+                "label": "ID",
+                "help_text": "Database ID for this policy.",
+                "filterable": true
+            },
+            "type": {
+                "type": "choice",
+                "read_only": true,
+                "label": "Type",
+                "help_text": "Data type for this policy.",
+                "filterable": true,
+                "choices": [
+                    ["policy", "Policy"]
+                ]
+            },
+            "url": {
+                "type": "string",
+                "read_only": true,
+                "label": "Url",
+                "help_text": "URL for this policy.",
+                "filterable": false
+            },
+            "related": {
+                "type": "object",
+                "read_only": true,
+                "label": "Related",
+                "help_text": "Data structure with URLs of related resources.",
+                "filterable": false
+            },
+            "summary_fields": {
+                "type": "object",
+                "read_only": true,
+                "label": "Summary fields",
+                "help_text": "Data structure with name/description for related resources.  The output for some objects may be limited for performance reasons.",
+                "filterable": false
+            },
+            "created": {
+                "type": "datetime",
+                "read_only": true,
+                "label": "Created",
+                "help_text": "Timestamp when this policy was created.",
+                "filterable": true
+            },
+            "modified": {
+                "type": "datetime",
+                "read_only": true,
+                "label": "Modified",
+                "help_text": "Timestamp when this policy was last modified.",
+                "filterable": true
+            },
+            "name": {
+                "type": "string",
+                "required": false,
+                "label": "Name",
+                "help_text": "Name of this policy.",
+                "filterable": true,
+                "max_length": 512
+            },
+            "description": {
+                "type": "string",
+                "required": false,
+                "label": "Description",
+                "help_text": "Optional description of this policy.",
+                "filterable": true
+            },
+            "enabled": {
+                "type": "boolean",
+                "required": false,
+                "label": "Enabled",
+                "help_text": "Disabled policies are not evaluated.",
+                "filterable": true
+            },
+            "enforcement": {
+                "type": "choice",
+                "required": false,
+                "label": "Enforcement",
+                "help_text": "What a violation does: deny refuses the job, warn records it and lets the job run, audit only records it.",
+                "filterable": true,
+                "choices": [
+                    ["deny", "Deny"],
+                    ["warn", "Warn"],
+                    ["audit", "Audit only"]
+                ]
+            },
+            "scope_type": {
+                "type": "choice",
+                "required": false,
+                "label": "Scope type",
+                "help_text": "What the policy applies to.",
+                "filterable": true,
+                "choices": [
+                    ["global", "Global"],
+                    ["organization", "Organization"],
+                    ["inventory", "Inventory"],
+                    ["project", "Project"],
+                    ["job_template", "Job Template"],
+                    ["workflow_job_template", "Workflow Job Template"],
+                    ["inventory_source", "Inventory Source"]
+                ]
+            },
+            "scope_id": {
+                "type": "integer",
+                "required": false,
+                "label": "Scope",
+                "help_text": "The object the policy applies to, unless the scope is global.",
+                "filterable": true
+            },
+            "scope_exists": {
+                "type": "boolean",
+                "read_only": true,
+                "label": "Scope exists",
+                "help_text": "False when the policy's object was deleted: the policy then applies to nothing.",
+                "filterable": false
+            },
+            "job_types": {
+                "type": "list",
+                "required": false,
+                "label": "Job types",
+                "help_text": "Job types the policy applies to; empty for every type.",
+                "filterable": false,
+                "child": {
+                    "type": "choice",
+                    "choices": [
+                        ["job", "Job"],
+                        ["workflow_job", "Workflow Job"],
+                        ["project_update", "Project Update"],
+                        ["inventory_update", "Inventory Update"],
+                        ["ad_hoc_command", "Ad Hoc Command"],
+                        ["system_job", "System Job"]
+                    ]
+                }
+            },
+            "expression": {
+                "type": "string",
+                "required": false,
+                "label": "Expression",
+                "help_text": "CEL expression that is true when a job violates the policy. Generated from the builder when one is given.",
+                "filterable": true
+            },
+            "builder": {
+                "type": "json",
+                "required": false,
+                "label": "Builder",
+                "help_text": "Condition tree the expression is generated from; null for a hand-written expression.",
+                "filterable": false
+            },
+            "message": {
+                "type": "string",
+                "required": false,
+                "label": "Message",
+                "help_text": "Message shown for a violation.",
+                "filterable": true,
+                "max_length": 2048
+            },
+            "version": {
+                "type": "integer",
+                "read_only": true,
+                "label": "Version",
+                "help_text": "Incremented each time the policy is saved.",
+                "filterable": true
+            }
+        }
+    },
+    "types": [
+        "policy"
+    ],
+    "search_fields": [
+        "name",
+        "description",
+        "message"
+    ],
+    "related_search_fields": [],
+    "max_page_size": 200
+}

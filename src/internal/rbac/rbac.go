@@ -23,12 +23,18 @@ import (
 const (
 	SystemAdministrator = "system_administrator"
 	SystemAuditor       = "system_auditor"
+	// PolicyAdministrator manages policy enforcement and PolicyAuditor
+	// reads it. Neither is implied by SystemAdministrator.
+	PolicyAdministrator = "policy_administrator"
+	PolicyAuditor       = "policy_auditor"
 )
 
 // RoleNames mirrors role_names in the old models.
 var RoleNames = map[string]string{
 	"system_administrator":             "System Administrator",
 	"system_auditor":                   "System Auditor",
+	"policy_administrator":             "Policy Administrator",
+	"policy_auditor":                   "Policy Auditor",
 	"adhoc_role":                       "Ad Hoc",
 	"admin_role":                       "Admin",
 	"project_admin_role":               "Project Admin",
@@ -50,6 +56,8 @@ var RoleNames = map[string]string{
 var roleDescriptions = map[string]string{
 	"system_administrator":             "Can manage all aspects of the system",
 	"system_auditor":                   "Can view all aspects of the system",
+	"policy_administrator":             "Can manage policy enforcement",
+	"policy_auditor":                   "Can view policies and policy decisions",
 	"adhoc_role":                       "May run ad hoc commands on the %s",
 	"admin_role":                       "Can manage all aspects of the %s",
 	"project_admin_role":               "Can manage all projects of the %s",

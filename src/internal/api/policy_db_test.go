@@ -1,0 +1,163 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/ctrliq/ascender/internal/auth"
+	"github.com/ctrliq/ascender/internal/policy"
+)
+
+// TestPolicyEnforcement drives the policy resources and the start check
+// against a real database: a superuser without the role is refused, a
+// policy administrator configures internal mode and a policy, and the
+// start check of an existing job is refused, allowed, and settled by the
+// failure mode when the policy errors. Nothing is changed but what the
+// test adds, which it removes; the job itself is only evaluated.
+func TestPolicyEnforcement(t *testing.T) {
+	d := newDBServer(t, "zz-policy-admin")
+	ctx := context.Background()
+	q := d.DB.Pool
+
+	var jobID int64
+	if err := q.QueryRow(ctx, `SELECT uj.id FROM main_unifiedjob uj JOIN main_job j ON j.unifiedjob_ptr_id = uj.id ORDER BY uj.id DESC LIMIT 1`).Scan(&jobID); err != nil {
+		t.Skip("no job to evaluate")
+	}
+
+	// The settings as they were, restored afterwards.
+	saved := map[string][]byte{}
+	rows, err := q.Query(ctx, `SELECT key, value FROM ascender_policy_setting`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var k string
+		var v []byte
+		if err := rows.Scan(&k, &v); err != nil {
+			t.Fatal(err)
+		}
+		saved[k] = v
+	}
+	rows.Close()
+	// Policies the database already has are switched off for the test,
+	// and back on afterwards.
+	var others []int64
+	orows, err := q.Query(ctx, `UPDATE ascender_policy SET enabled = false WHERE enabled AND name NOT LIKE 'zz-test-%' RETURNING id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for orows.Next() {
+		var id int64
+		_ = orows.Scan(&id)
+		others = append(others, id)
+	}
+	orows.Close()
+	t.Cleanup(func() { _, _ = q.Exec(ctx, `UPDATE ascender_policy SET enabled = true WHERE id = ANY($1)`, others) })
+	var firstDecision, firstAudit int64
+	_ = q.QueryRow(ctx, `SELECT COALESCE(max(id), 0) FROM ascender_policy_decision`).Scan(&firstDecision)
+	_ = q.QueryRow(ctx, `SELECT COALESCE(max(id), 0) FROM ascender_policy_audit`).Scan(&firstAudit)
+	t.Cleanup(func() {
+		_, _ = q.Exec(ctx, `DELETE FROM ascender_policy WHERE name LIKE 'zz-test-%'`)
+		_, _ = q.Exec(ctx, `DELETE FROM ascender_policy_decision WHERE id > $1 AND unified_job_id = $2`, firstDecision, jobID)
+		_, _ = q.Exec(ctx, `DELETE FROM ascender_policy_audit WHERE id > $1 AND actor_id = $2`, firstAudit, d.user.ID)
+		// Only the two settings the test changes, in place: a secret's
+		// encryption is tied to its row.
+		for _, k := range []string{"POLICY_MODE", "POLICY_ON_ERROR"} {
+			if v, ok := saved[k]; ok {
+				_, _ = q.Exec(ctx, `UPDATE ascender_policy_setting SET value = $2::jsonb WHERE key = $1`, k, string(v))
+			} else {
+				_, _ = q.Exec(ctx, `DELETE FROM ascender_policy_setting WHERE key = $1`, k)
+			}
+		}
+		_, _ = q.Exec(ctx, `DELETE FROM main_activitystream WHERE actor_id = $1`, d.user.ID)
+	})
+
+	// A superuser without the role is refused everything.
+	if code, _ := d.do("GET", "/api/v2/policies/", nil); code != 403 {
+		t.Fatalf("superuser without the role: %d", code)
+	}
+	if code, _ := d.do("GET", "/api/v2/policy_settings/", nil); code != 403 {
+		t.Fatalf("superuser settings without the role: %d", code)
+	}
+
+	// A superuser may grant the role to themselves.
+	var roleID int64
+	if err := q.QueryRow(ctx, `SELECT id FROM main_rbac_roles WHERE singleton_name = 'policy_administrator'`).Scan(&roleID); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := d.do("POST", fmt.Sprintf("/api/v2/roles/%d/users/", roleID), map[string]any{"id": d.user.ID}); code != 204 {
+		t.Fatalf("grant: %d %s", code, body)
+	}
+	if d.user, err = auth.UserByID(ctx, q, d.user.ID); err != nil || !d.user.IsPolicyAdmin {
+		t.Fatalf("not a policy administrator after the grant: %v", err)
+	}
+	var granted bool
+	_ = q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ascender_policy_audit WHERE id > $1 AND action = 'grant' AND object_type = 'role')`, firstAudit).Scan(&granted)
+	if !granted {
+		t.Error("the grant was not audited")
+	}
+
+	if code, body := d.do("PATCH", "/api/v2/policy_settings/", map[string]any{"POLICY_MODE": "internal", "POLICY_ON_ERROR": "fail_closed"}); code != 200 {
+		t.Fatalf("settings: %d %s", code, body)
+	}
+
+	create := func(name, expr string) int64 {
+		t.Helper()
+		code, body := d.do("POST", "/api/v2/policies/", map[string]any{"name": name, "expression": expr, "message": "refused by " + name, "job_types": []string{"job"}})
+		if code != 201 {
+			t.Fatalf("create %s: %d %s", name, code, body)
+		}
+		var p struct{ ID int64 }
+		_ = json.Unmarshal([]byte(body), &p)
+		return p.ID
+	}
+
+	// A deny policy matching the job refuses it at start.
+	id := create("zz-test-deny", fmt.Sprintf("input.id == %d", jobID))
+	expl := d.PolicyStartCheck(ctx, jobID)
+	if !strings.Contains(expl, "refused by zz-test-deny") {
+		t.Fatalf("start check: %q", expl)
+	}
+	var stage, result string
+	if err := q.QueryRow(ctx, `SELECT stage, result FROM ascender_policy_decision WHERE unified_job_id = $1 AND id > $2 ORDER BY id DESC LIMIT 1`, jobID, firstDecision).Scan(&stage, &result); err != nil {
+		t.Fatal(err)
+	}
+	if stage != policy.StageStart || result != policy.ResultDenied {
+		t.Fatalf("decision: %s %s", stage, result)
+	}
+
+	// Disabled, the policy no longer refuses.
+	if code, body := d.do("PATCH", fmt.Sprintf("/api/v2/policies/%d/", id), map[string]any{"enabled": false}); code != 200 {
+		t.Fatalf("disable: %d %s", code, body)
+	}
+	if expl := d.PolicyStartCheck(ctx, jobID); expl != "" {
+		t.Fatalf("disabled policy refused: %q", expl)
+	}
+
+	// A policy failing at run time: refused when failing closed, allowed
+	// when failing open.
+	create("zz-test-error", `input.no_such_field == 1`)
+	if expl := d.PolicyStartCheck(ctx, jobID); !strings.Contains(expl, "could not be evaluated") {
+		t.Fatalf("fail closed: %q", expl)
+	}
+	if code, body := d.do("PATCH", "/api/v2/policy_settings/", map[string]any{"POLICY_ON_ERROR": "fail_open"}); code != 200 {
+		t.Fatalf("fail open: %d %s", code, body)
+	}
+	if expl := d.PolicyStartCheck(ctx, jobID); expl != "" {
+		t.Fatalf("fail open refused: %q", expl)
+	}
+
+	// Revoking leaves the superuser without access again.
+	if code, body := d.do("POST", fmt.Sprintf("/api/v2/roles/%d/users/", roleID), map[string]any{"id": d.user.ID, "disassociate": true}); code != 204 {
+		t.Fatalf("revoke: %d %s", code, body)
+	}
+	if d.user, err = auth.UserByID(ctx, q, d.user.ID); err != nil || d.user.IsPolicyAdmin {
+		t.Fatalf("still a policy administrator: %v", err)
+	}
+	if code, _ := d.do("GET", "/api/v2/policies/", nil); code != 403 {
+		t.Fatalf("after revoke: %d", code)
+	}
+}

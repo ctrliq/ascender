@@ -157,6 +157,7 @@ everything below except `performance`:
 | `job_events` | `ascender.analytics.job_events` | INFO | Every event of a job, a project update or an ad hoc command, as the task process takes it in. Inventory updates and system jobs send no events. |
 | `job_lifecycle` | `ascender.analytics.job_lifecycle` | INFO | The steps a unified job goes through (below). |
 | `broadcast_websocket` | `ascender.analytics.broadcast_websocket` | WARNING | Websocket messages that could not be passed to the other processes. |
+| `policy` | `ascender.analytics.policy` | INFO, WARNING | Every [policy enforcement](policies.md#external-logging) decision: allowed and warned at INFO, denied and error at WARNING. Not in the default; add `policy` to select it. |
 | `performance` | `ascender.analytics.performance` | DEBUG | One record per API request, with its timing. Needs `LOG_AGGREGATOR_LEVEL` set to `DEBUG`. |
 | `system_tracking` | `ascender.analytics.system_tracking` | | Nothing is logged on this logger. Facts gathered by jobs are sent by the service logger instead (`ascender.main.tasks.facts`, selected by `ascender`). |
 
@@ -247,7 +248,9 @@ written.
 
 One record for each step of a unified job: `created`, `acknowledged`,
 `blocked`, `waiting`, `needs_capacity`, `controller_node_chosen`,
-`execution_node_chosen`, `pre_run`, `preparing_playbook`,
+`execution_node_chosen`, `policy_allowed`, `policy_denied` (see
+[policy enforcement](policies.md#at-start-always)), `pre_run`,
+`preparing_playbook`,
 `running_playbook`, `work_unit_id_received`, `work_unit_id_assigned`,
 `pod_recorded`, `start_job_fact_cache`, `finish_job_fact_cache`, `post_run`,
 `finalize_run`, `stats_wrapup_finished`, `notifications_sent`, and the

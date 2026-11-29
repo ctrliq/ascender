@@ -20,7 +20,7 @@ import (
 
 func init() {
 	resourceRegistrars = append(resourceRegistrars, func(s *Server, mux *http.ServeMux) {
-		s.route(mux, "/api/v2/system_job_templates/{id}/launch/{$}", methodMap{"GET": s.systemJobTemplateLaunchView, "POST": s.systemJobTemplateLaunch}, s.optionsFor("system_job_templates"))
+		s.route(mux, "/api/v2/system_job_templates/{id}/launch/{$}", methodMap{"GET": s.systemJobTemplateLaunchView, "POST": policyLaunch(s.systemJobTemplateLaunch)}, s.optionsFor("system_job_templates"))
 		s.route(mux, "/api/v2/system_job_templates/{id}/jobs/{$}", methodMap{"GET": s.systemJobTemplateJobs}, s.optionsFor("system_jobs"))
 		for _, kind := range []string{"started", "success", "error"} {
 			kind := kind
@@ -99,8 +99,10 @@ func (s *Server) CreateSystemJob(ctx context.Context, t *systemJobTemplateRow, u
 		if _, err := tx.Exec(ctx, `INSERT INTO main_systemjob (unifiedjob_ptr_id, job_type, extra_vars, system_job_template_id) VALUES ($1, $2, $3, $4)`, id, t.JobType, extra, t.ID); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `UPDATE main_unifiedjobtemplate SET current_job_id = $2, status = 'pending', modified = now() WHERE id = $1`, t.ID, id)
-		return err
+		if _, err := tx.Exec(ctx, `UPDATE main_unifiedjobtemplate SET current_job_id = $2, status = 'pending', modified = now() WHERE id = $1`, t.ID, id); err != nil {
+			return err
+		}
+		return s.policyLaunchCheck(ctx, tx, id)
 	})
 	if err != nil {
 		return 0, err
