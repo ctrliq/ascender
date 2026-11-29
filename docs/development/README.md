@@ -52,7 +52,7 @@ Linux 9 ubi-micro and the task image on Rocky Linux 9 minimal. See
 ## Prerequisites
 
 - **Go**, the version `src/go.mod` names (`go 1.27.0`, toolchain
-  `go1.27.3`). The Go module, `github.com/ctrliq/ascender`, is in `src/`.
+  `go43`). The Go module, `github.com/ctrliq/ascender`, is in `src/`.
 - **make** and **python3**: the top-level `Makefile` drives everything
   (`make help` lists the targets), and a few targets run scripts from
   `scripts/`.

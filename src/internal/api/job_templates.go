@@ -77,7 +77,7 @@ func init() {
 func (s *Server) registerJobTemplates(mux *http.ServeMux) {
 	s.route(mux, "/api/v2/job_templates/{$}", methodMap{"GET": s.jobTemplateList, "POST": s.jobTemplateCreate}, s.optionsFor("job_templates"))
 	s.route(mux, "/api/v2/job_templates/{id}/{$}", methodMap{"GET": s.jobTemplateDetail, "PUT": s.jobTemplateUpdate, "PATCH": s.jobTemplateUpdate, "DELETE": s.jobTemplateDelete}, s.optionsFor("job_templates"))
-	s.route(mux, "/api/v2/job_templates/{id}/launch/{$}", methodMap{"GET": s.jobTemplateLaunchView, "POST": s.jobTemplateLaunch}, nil)
+	s.route(mux, "/api/v2/job_templates/{id}/launch/{$}", methodMap{"GET": s.jobTemplateLaunchView, "POST": s.policyLaunch(s.jobTemplateLaunch)}, nil)
 	s.route(mux, "/api/v2/job_templates/{id}/callback/{$}", methodMap{"GET": s.jobTemplateCallbackGet, "POST": s.jobTemplateCallbackPost}, s.optionsFor("job_templates"))
 	s.route(mux, "/api/v2/job_templates/{id}/jobs/{$}", methodMap{"GET": s.jobTemplateJobs}, s.optionsFor("jobs"))
 	s.route(mux, "/api/v2/job_templates/{id}/slice_workflow_jobs/{$}", methodMap{"GET": s.jobTemplateSliceWorkflowJobs}, nil)

@@ -40,7 +40,7 @@ func (s *Server) registerBulk(mux *http.ServeMux) {
 	}
 	s.route(mux, "/api/v2/bulk/host_create/{$}", methodMap{"GET": detail("Bulk create hosts with this endpoint"), "POST": s.bulkHostCreate}, s.optionsFor("bulk_host_create"))
 	s.route(mux, "/api/v2/bulk/host_delete/{$}", methodMap{"GET": detail("Bulk delete hosts with this endpoint"), "POST": s.bulkHostDelete}, s.optionsFor("bulk_host_delete"))
-	s.route(mux, "/api/v2/bulk/job_launch/{$}", methodMap{"GET": detail("Specify a list of unified job templates to launch alongside their launchtime parameters"), "POST": s.bulkJobLaunch}, s.optionsFor("bulk_job_launch"))
+	s.route(mux, "/api/v2/bulk/job_launch/{$}", methodMap{"GET": detail("Specify a list of unified job templates to launch alongside their launchtime parameters"), "POST": s.policyLaunch(s.bulkJobLaunch)}, s.optionsFor("bulk_job_launch"))
 }
 
 func badBody(v any) error { return &APIError{Status: http.StatusBadRequest, Body: v} }
@@ -1055,7 +1055,10 @@ func (s *Server) insertBulkJob(ctx context.Context, u *auth.User, wj *models.Wor
 				}
 			}
 		}
-		return s.Activity.Record(ctx, tx, activity.Entry{Operation: "create", Object1: "workflow_job", Changes: map[string]any{"name": wj.Name, "id": wj.ID, "status": wj.Status, "launch_type": wj.LaunchType}, ActorID: &u.ID, Links: map[string]int64{"workflow_job": wj.ID, "unified_job": wj.ID}})
+		if err := s.Activity.Record(ctx, tx, activity.Entry{Operation: "create", Object1: "workflow_job", Changes: map[string]any{"name": wj.Name, "id": wj.ID, "status": wj.Status, "launch_type": wj.LaunchType}, ActorID: &u.ID, Links: map[string]int64{"workflow_job": wj.ID, "unified_job": wj.ID}}); err != nil {
+			return err
+		}
+		return s.policyLaunchCheck(ctx, tx, wj.ID)
 	})
 }
 

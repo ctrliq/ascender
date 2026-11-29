@@ -1,0 +1,189 @@
+{
+    "name": "Policy Decisions",
+    "description": "# Policy Decisions\n\nEvery policy evaluation of a job. Filter with `?policy=<id>` for the decisions that evaluated a policy. The detail view adds `input`, the document the policies saw.\n",
+    "renders": [
+        "application/json",
+        "text/html"
+    ],
+    "parses": [
+        "application/json"
+    ],
+    "actions": {
+        "GET": {
+            "id": {
+                "type": "integer",
+                "read_only": true,
+                "label": "ID",
+                "help_text": "Database ID for this policy decision.",
+                "filterable": true
+            },
+            "type": {
+                "type": "choice",
+                "read_only": true,
+                "label": "Type",
+                "help_text": "Data type for this policy decision.",
+                "filterable": true,
+                "choices": [
+                    ["policy_decision", "Policy Decision"]
+                ]
+            },
+            "url": {
+                "type": "string",
+                "read_only": true,
+                "label": "Url",
+                "help_text": "URL for this policy decision.",
+                "filterable": false
+            },
+            "related": {
+                "type": "object",
+                "read_only": true,
+                "label": "Related",
+                "help_text": "Data structure with URLs of related resources.",
+                "filterable": false
+            },
+            "created": {
+                "type": "datetime",
+                "read_only": true,
+                "label": "Created",
+                "help_text": "Timestamp when this policy decision was created.",
+                "filterable": true
+            },
+            "stage": {
+                "type": "choice",
+                "read_only": true,
+                "label": "Stage",
+                "help_text": "launch: when the launch was requested; start: when the job was about to start.",
+                "filterable": true,
+                "choices": [
+                    ["launch", "Launch"],
+                    ["start", "Start"]
+                ]
+            },
+            "mode": {
+                "type": "choice",
+                "read_only": true,
+                "label": "Mode",
+                "help_text": "The policy engine that decided.",
+                "filterable": true,
+                "choices": [
+                    ["internal", "Internal"],
+                    ["external", "External"]
+                ]
+            },
+            "result": {
+                "type": "choice",
+                "read_only": true,
+                "label": "Result",
+                "help_text": "The decision.",
+                "filterable": true,
+                "choices": [
+                    ["allowed", "Allowed"],
+                    ["warned", "Warned"],
+                    ["denied", "Denied"],
+                    ["error", "Error"]
+                ]
+            },
+            "fail_open": {
+                "type": "boolean",
+                "read_only": true,
+                "label": "Fail open",
+                "help_text": "True when an error let the job run.",
+                "filterable": true
+            },
+            "unified_job": {
+                "type": "id",
+                "read_only": true,
+                "label": "Job",
+                "help_text": "The job decided on; null for a launch refused before its job was kept.",
+                "filterable": true
+            },
+            "job_type": {
+                "type": "choice",
+                "read_only": true,
+                "label": "Job type",
+                "help_text": "The job's type.",
+                "filterable": true,
+                "choices": [
+                    ["job", "Job"],
+                    ["workflow_job", "Workflow Job"],
+                    ["project_update", "Project Update"],
+                    ["inventory_update", "Inventory Update"],
+                    ["ad_hoc_command", "Ad Hoc Command"],
+                    ["system_job", "System Job"]
+                ]
+            },
+            "job_name": {
+                "type": "string",
+                "read_only": true,
+                "label": "Job name",
+                "help_text": "The job's name.",
+                "filterable": true
+            },
+            "unified_job_template": {
+                "type": "id",
+                "read_only": true,
+                "label": "Template",
+                "help_text": "The job's template.",
+                "filterable": true
+            },
+            "user": {
+                "type": "id",
+                "read_only": true,
+                "label": "User",
+                "help_text": "The user who launched the job.",
+                "filterable": true
+            },
+            "username": {
+                "type": "string",
+                "read_only": true,
+                "label": "Username",
+                "help_text": "The launching user's name when the decision was made.",
+                "filterable": true
+            },
+            "duration_ms": {
+                "type": "integer",
+                "read_only": true,
+                "label": "Duration",
+                "help_text": "Milliseconds the decision took.",
+                "filterable": true
+            },
+            "violations": {
+                "type": "list",
+                "read_only": true,
+                "label": "Violations",
+                "help_text": "Violations of deny policies.",
+                "filterable": false
+            },
+            "warnings": {
+                "type": "list",
+                "read_only": true,
+                "label": "Warnings",
+                "help_text": "Violations of warn policies.",
+                "filterable": false
+            },
+            "errors": {
+                "type": "list",
+                "read_only": true,
+                "label": "Errors",
+                "help_text": "Policies or paths that could not be evaluated.",
+                "filterable": false
+            },
+            "evaluations": {
+                "type": "list",
+                "read_only": true,
+                "label": "Evaluations",
+                "help_text": "Each policy or OPA path evaluated, with its outcome.",
+                "filterable": false
+            }
+        }
+    },
+    "types": [
+        "policy_decision"
+    ],
+    "search_fields": [
+        "job_name",
+        "username"
+    ],
+    "related_search_fields": [],
+    "max_page_size": 200
+}

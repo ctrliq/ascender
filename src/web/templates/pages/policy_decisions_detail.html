@@ -1,0 +1,166 @@
+{{define "content"}}
+{{$d := .Data.decision}}
+{{$id := str $d.id}}
+{{template "screen_header" (dict "title" .Title "crumbs" (list (dict "href" "/policy_decisions" "title" (t "Policy Decisions")) (dict "href" (printf "/policy_decisions/%s" $id) "title" (printf "%s %s" (t "Decision") $id))))}}
+<section class="pf-v6-c-page__main-section">
+	<div id="" class="pf-v6-c-card">
+		<div class="pf-v6-c-card__body">
+			<dl class="ascender-detail-list">
+				<div>
+					<dt class="ascender-detail-name">{{t "Result"}}</dt>
+					<dd class="ascender-detail-value">
+						{{template "policy_result_label" (dict "page" $ "value" (str $d.result) "failOpen" $d.fail_open)}}
+					</dd>
+				</div>
+				<div>
+					<dt class="ascender-detail-name">{{t "Job"}}</dt>
+					<dd class="ascender-detail-value">
+						{{if .Data.jobHref}}
+							<a href="{{.Data.jobHref}}">{{$d.job_name}}</a>
+						{{else}}
+							{{$d.job_name}}
+						{{end}}
+						{{if $d.unified_job}} (#{{str $d.unified_job}})
+						{{else if eq (str $d.stage) "launch"}} <i>
+								({{t "launch refused; no job was kept"}})
+							</i>
+						{{end}}
+					</dd>
+				</div>
+				<div>
+					<dt class="ascender-detail-name">{{t "Job type"}}</dt>
+					<dd class="ascender-detail-value">
+						{{t (index .Data.jobTypeLabels (str $d.job_type))}}
+					</dd>
+				</div>
+				<div>
+					<dt class="ascender-detail-name">{{t "Stage"}}</dt>
+					<dd class="ascender-detail-value">
+						{{if eq (str $d.stage) "launch"}}{{t "Launch"}}{{else}}{{t "Start"}}{{end}}
+					</dd>
+				</div>
+				<div>
+					<dt class="ascender-detail-name">{{t "Engine"}}</dt>
+					<dd class="ascender-detail-value">
+						{{if eq (str $d.mode) "internal"}}
+							{{t "Internal policies"}}
+						{{else}}
+							{{t "External (Open Policy Agent)"}}
+						{{end}}
+					</dd>
+				</div>
+				<div>
+					<dt class="ascender-detail-name">{{t "User"}}</dt>
+					<dd class="ascender-detail-value">
+						{{if $d.user}}
+							<a href="/users/{{str $d.user}}/details">{{$d.username}}</a>
+						{{else}}
+							{{$d.username}}
+						{{end}}
+					</dd>
+				</div>
+				<div>
+					<dt class="ascender-detail-name">{{t "When"}}</dt>
+					<dd class="ascender-detail-value">{{dt $d.created}}</dd>
+				</div>
+				<div>
+					<dt class="ascender-detail-name">{{t "Duration"}}</dt>
+					<dd class="ascender-detail-value">{{str $d.duration_ms}} ms</dd>
+				</div>
+				{{if $d.violations}}
+					<div>
+						<dt class="ascender-detail-name ascender-detail-name--full-width">
+							{{t "Violations"}}
+						</dt>
+						<dd class="ascender-detail-value ascender-detail-value--full-width">
+							{{range $d.violations}}<div>{{.}}</div>{{end}}
+						</dd>
+					</div>
+				{{end}}
+				{{if $d.warnings}}
+					<div>
+						<dt class="ascender-detail-name ascender-detail-name--full-width">
+							{{t "Warnings"}}
+						</dt>
+						<dd class="ascender-detail-value ascender-detail-value--full-width">
+							{{range $d.warnings}}<div>{{.}}</div>{{end}}
+						</dd>
+					</div>
+				{{end}}
+				{{if $d.errors}}
+					<div>
+						<dt class="ascender-detail-name ascender-detail-name--full-width">
+							{{t "Errors"}}
+						</dt>
+						<dd class="ascender-detail-value ascender-detail-value--full-width">
+							{{range $d.errors}}<div>{{.}}</div>{{end}}
+						</dd>
+					</div>
+				{{end}}
+			</dl>
+			<h3 class="pf-v6-c-title pf-m-md ascender-policy-section-title">{{t "Evaluations"}}</h3>
+			{{if $d.evaluations}}
+				<table aria-label="{{t "Evaluations"}}" role="grid" class="pf-v6-c-table pf-m-grid-md pf-m-compact">
+					<thead class="pf-v6-c-table__thead">
+						<tr class="pf-v6-c-table__tr">
+							<th scope="col" class="pf-v6-c-table__th">
+								{{if eq (str $d.mode) "internal"}}
+									{{t "Policy"}}
+								{{else}}
+									{{t "Query path"}}
+								{{end}}
+							</th>
+							<th scope="col" class="pf-v6-c-table__th">{{t "Outcome"}}</th>
+							<th scope="col" class="pf-v6-c-table__th">{{t "Applies to"}}</th>
+							<th scope="col" class="pf-v6-c-table__th">{{t "Messages"}}</th>
+							<th scope="col" class="pf-v6-c-table__th">{{t "Duration"}}</th>
+						</tr>
+					</thead>
+					<tbody class="pf-v6-c-table__tbody">
+						{{range $d.evaluations}}
+							<tr class="pf-v6-c-table__tr">
+								<td class="pf-v6-c-table__td" data-label="{{t "Policy"}}">
+									{{if .policy_id}}
+										<a href="/policies/{{str .policy_id}}/details">
+											{{.policy_name}}
+										</a> <small>v{{str .version}}</small> {{template "policy_enforcement_label" (dict "page" $ "value" (str .enforcement))}}
+									{{else}}
+										<code>{{.path}}</code>
+									{{end}}
+								</td>
+								<td class="pf-v6-c-table__td" data-label="{{t "Outcome"}}">
+									{{if eq (str .outcome) "pass"}}
+										{{t "Pass"}}
+									{{else if eq (str .outcome) "violation"}}
+										<b>{{t "Violation"}}</b>
+									{{else}}
+										<b>{{t "Error"}}</b>
+									{{end}}
+								</td>
+								<td class="pf-v6-c-table__td" data-label="{{t "Applies to"}}">
+									{{t (index $.Data.scopeLabels (str .scope_type))}}
+									{{if .scope_id}} #{{str .scope_id}}{{end}}
+								</td>
+								<td class="pf-v6-c-table__td ascender-td-break-word__td" data-label="{{t "Messages"}}">
+									{{range .messages}}<div>{{.}}</div>{{end}}
+									{{if .error}}<div>{{.error}}</div>{{end}}
+								</td>
+								<td class="pf-v6-c-table__td" data-label="{{t "Duration"}}">
+									{{str .duration_ms}} ms
+								</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table>
+			{{else}}
+				<p>{{t "No policy applied to this job."}}</p>
+			{{end}}
+			<h3 class="pf-v6-c-title pf-m-md ascender-policy-section-title">{{t "Input"}}</h3>
+			<p class="pf-v6-c-helper-text__item-text">
+				{{t "The document the policies evaluated."}}
+			</p>
+			<pre class="ascender-policy-code ascender-policy-input">{{.Data.inputJSON}}</pre>
+		</div>
+	</div>
+</section>
+{{end}}

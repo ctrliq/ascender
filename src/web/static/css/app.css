@@ -72,3 +72,22 @@ a.pf-v6-c-table__button { display: inline-block; }
 .ascender-add-dropdown > .ascender-dropdown__menu { top: 100%; }
 /* The search key select's menu sat directly under its toggle (Select's popper). */
 [data-search-form] .ascender-dropdown > .ascender-dropdown__menu { top: 100%; }
+/* Policy enforcement: the policy form's condition builder and the code blocks of its pages. */
+.ascender-policy-full { grid-column: 1 / -1; }
+.ascender-policy-section-title { margin: var(--pf-t--global--spacer--lg) 0 var(--pf-t--global--spacer--sm); }
+.ascender-policy-section-title:first-child { margin-top: 0; }
+.ascender-policy-code { font-family: var(--pf-t--global--font--family--mono); font-size: var(--pf-t--global--font--size--sm); white-space: pre-wrap; word-break: break-word; margin: 0; }
+.ascender-policy-code--error { color: var(--pf-t--global--text--color--status--danger--default); }
+.ascender-policy-input { max-height: 32rem; overflow: auto; padding: var(--pf-t--global--spacer--sm); background: var(--pf-t--global--background--color--secondary--default); border-radius: var(--pf-t--global--border--radius--small); }
+.ascender-policy-editor-toggle { margin-bottom: var(--pf-t--global--spacer--sm); }
+.ascender-policy-group { border: 1px solid var(--pf-t--global--border--color--default); border-radius: var(--pf-t--global--border--radius--small); padding: var(--pf-t--global--spacer--sm); display: grid; gap: var(--pf-t--global--spacer--sm); }
+.ascender-policy-group--nested { background: var(--pf-t--global--background--color--secondary--default); }
+.ascender-policy-group__head, .ascender-policy-cond { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-t--global--spacer--sm); }
+.ascender-policy-group__head > .pf-v6-c-form-control, .ascender-policy-cond > .pf-v6-c-form-control { width: auto; min-width: 10rem; flex: 0 1 auto; }
+.ascender-policy-group__body { display: grid; gap: var(--pf-t--global--spacer--sm); }
+.ascender-policy-cond > .pf-v6-c-form-control:has(input[data-b-value]) { flex: 1 1 14rem; }
+.ascender-policy-days { display: inline-flex; flex-wrap: wrap; gap: var(--pf-t--global--spacer--xs); }
+.ascender-policy-tz { max-width: 12rem; }
+.ascender-policy-empty { color: var(--pf-t--global--text--color--subtle); font-style: italic; }
+.ascender-policy-preview { margin-top: var(--pf-t--global--spacer--sm); }
+[data-policy-show][hidden] { display: none !important; }

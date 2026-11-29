@@ -1,0 +1,49 @@
+{{define "content"}}
+{{$e := .Errors}}
+{{$mode := ""}}
+{{range index .Data.settings "general"}}
+	{{if eq .Key "POLICY_MODE"}}{{$mode = str .Value}}{{end}}
+{{end}}
+{{template "screen_header" (dict "title" (t "Edit Policy Settings") "crumbs" (list (dict "href" "/policy_settings/details" "title" (t "Policy Settings"))))}}
+<section class="pf-v6-c-page__main-section">
+	<div id="" class="pf-v6-c-card">
+		<div class="pf-v6-c-card__body">
+			<form novalidate autocomplete="off" class="pf-v6-c-form" method="post" data-validate data-policy-settings-form>
+				<input type="hidden" name="csrfmiddlewaretoken" value="{{.CSRF}}">
+				<h3 class="pf-v6-c-title pf-m-md ascender-policy-section-title">
+					{{t "Policy enforcement"}}
+				</h3>
+				<div class="ascender-form-column-layout">
+					{{range index .Data.settings "general"}}
+						{{template "policy_setting_field" (dict "page" $ "row" . "value" .Value "errors" (index $e .Key) "mode" $mode)}}
+					{{end}}
+				</div>
+				<div data-policy-show="external"{{if ne $mode "external"}} hidden{{end}}>
+					<h3 class="pf-v6-c-title pf-m-md ascender-policy-section-title">
+						{{t "Open Policy Agent"}}
+					</h3>
+					<div class="ascender-form-column-layout">
+						{{range index .Data.settings "opa"}}
+							{{template "policy_setting_field" (dict "page" $ "row" . "value" .Value "errors" (index $e .Key) "mode" $mode)}}
+						{{end}}
+						<div class="pf-v6-c-form__group ascender-policy-full">
+							<div class="pf-v6-c-form__group-control">
+								<button type="button" class="pf-v6-c-button pf-m-secondary" data-policy-test-opa>
+									<span class="pf-v6-c-button__text">
+										{{t "Test connection"}}
+									</span>
+								</button>
+								<div data-policy-test-opa-result></div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="ascender-form-column-layout">
+					{{template "form_errors" $e}}
+					{{template "form_actions" "/policy_settings/details"}}
+				</div>
+			</form>
+		</div>
+	</div>
+</section>
+{{end}}

@@ -178,6 +178,7 @@ func (d *Dispatcher) Run(ctx context.Context) error {
 	go d.runMonitorSweep(ctx)
 	go d.runCancelPoll(ctx)
 	go d.runCleanupPaths(ctx)
+	go d.runPolicyPrune(ctx)
 	for {
 		d.safely("workflow manager", func() { d.processWorkflows(ctx) })
 		d.safely("task claim", func() { d.claimAndRun(ctx, sem) })
@@ -346,6 +347,21 @@ func (d *Dispatcher) pollCancels(ctx context.Context) {
 func (d *Dispatcher) runInline(jobCtx context.Context, id int64, run func(context.Context) error) error {
 	ctx, cancel := context.WithCancel(jobCtx)
 	defer cancel()
+	// A dependency run here never passed claimNext's policy check. When
+	// its refusal cannot be written, it is failed as an error would be,
+	// for the run waiting on it to see it finished.
+	if refused, err := d.policyRefused(ctx, id); refused {
+		if err != nil {
+			fctx, cancel := policyWriteContext(ctx)
+			defer cancel()
+			if _, uerr := d.DB.Pool.Exec(fctx, `UPDATE main_unifiedjob SET status = 'error', failed = true, finished = now(),
+				job_explanation = 'This job was refused by policy enforcement.', modified = now() WHERE id = $1 AND status IN ('pending', 'waiting')`, id); uerr != nil {
+				d.Log.ErrorContext(ctx, "mark refused dependency", "id", id, "err", uerr)
+			}
+			return err
+		}
+		return nil
+	}
 	d.mu.Lock()
 	if d.running == nil {
 		d.running = map[int64]context.CancelFunc{}
@@ -424,6 +440,27 @@ func (d *Dispatcher) claimNext(ctx context.Context, sem chan struct{}) bool {
 		}
 		release()
 		// A failed job may unblock another job or a workflow node.
+		d.poke()
+		return true
+	}
+	// Policy enforcement, once the job could otherwise start. A refusal
+	// that could not be written returns the job to pending, unrun, and
+	// passes it over until the next pass checks it again. A playbook job
+	// is checked by its run instead (jobRun.policyCheck), once its
+	// dependencies and project sync are done.
+	if refused, err := d.claimPolicyRefused(ctx, id, ctype); refused {
+		if err != nil {
+			fctx, cancel := policyWriteContext(ctx)
+			_, uerr := d.DB.Pool.Exec(fctx, `UPDATE main_unifiedjob SET status = 'pending', modified = now() WHERE id = $1 AND status = 'waiting'`, id)
+			cancel()
+			if uerr != nil {
+				d.Log.ErrorContext(ctx, "return refused job to pending", "id", id, "err", uerr)
+			}
+			d.mu.Lock()
+			d.blocked[id] = true
+			d.mu.Unlock()
+		}
+		release()
 		d.poke()
 		return true
 	}
@@ -563,14 +600,26 @@ const inventoryBlockerSQL = `COALESCE(
 			AND NOT EXISTS (SELECT 1 FROM main_inventory i WHERE i.id = c.inventory_id AND i.allow_jobs_while_syncing)
 			ORDER BY o.created, o.id LIMIT 1))`
 
+// awaitingNodeSQL is true of a task (alias) that a workflow node spawned
+// and that the node does not link yet: spawnNode creates the task, then
+// links it in a second transaction. Until it is linked, its policy check
+// would not see the workflow it runs in, so nothing starts it; one whose
+// link failed is withdrawn, or failed by failUnlinkedWorkflowChildren.
+func awaitingNodeSQL(alias string) string {
+	return `(` + alias + `.launch_type = 'workflow' AND NOT EXISTS (SELECT 1 FROM main_workflowjobnode wn WHERE wn.job_id = ` + alias + `.id))`
+}
+
 // claimAndPlace moves one pending task to waiting and chooses its instance
 // group and nodes. Call it through claimLocked.
 func (d *Dispatcher) claimAndPlace(ctx context.Context, skip []int64) (id, ctype int64, outcome claimOutcome) {
 	// The oldest pending task that nothing blocks (blockerSQL). Tasks with
-	// launch type "sync" were never the task manager's to start.
+	// launch type "sync" were never the task manager's to start, and a
+	// task a workflow node spawned waits for the node to link it
+	// (awaitingNodeSQL).
 	err := d.DB.Pool.QueryRow(ctx, `UPDATE main_unifiedjob SET status = 'waiting', modified = now()
 		WHERE id = (SELECT uj.id FROM main_unifiedjob uj
 			WHERE uj.status = 'pending' AND uj.polymorphic_ctype_id IN ($1, $2, $3, $4, $5) AND uj.launch_type <> 'sync' AND NOT (uj.id = ANY($6::bigint[]))
+			AND NOT `+awaitingNodeSQL("uj")+`
 			AND (`+blockerSQL+`) IS NULL
 			ORDER BY uj.id FOR UPDATE SKIP LOCKED LIMIT 1)
 		RETURNING id, polymorphic_ctype_id`, d.claimTypes(skip)...).Scan(&id, &ctype)

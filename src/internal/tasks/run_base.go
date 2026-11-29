@@ -707,8 +707,8 @@ func templateJobStatus(failed bool) string {
 // with every worker held by runs waiting on pending dependencies, nothing
 // would ever start them.
 func (d *Dispatcher) claimPendingDependency(ctx context.Context, id int64) bool {
-	tag, err := d.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob SET status = 'waiting', execution_node = $2, controller_node = $2, job_explanation = '', modified = now()
-		WHERE id = $1 AND status = 'pending'`, id, d.Cfg.ClusterHostID)
+	tag, err := d.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob uj SET status = 'waiting', execution_node = $2, controller_node = $2, job_explanation = '', modified = now()
+		WHERE uj.id = $1 AND uj.status = 'pending' AND NOT `+awaitingNodeSQL("uj"), id, d.Cfg.ClusterHostID)
 	return err == nil && tag.RowsAffected() == 1
 }
 
@@ -724,7 +724,7 @@ func (d *Dispatcher) claimPendingDependency(ctx context.Context, id int64) bool 
 func (d *Dispatcher) claimPlacedDependency(ctx context.Context, depID, ctype, parentID int64) bool {
 	claimed := false
 	d.advisoryLocked(ctx, taskManagerLockID, "dependency claim", true, func() {
-		tag, err := d.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob SET status = 'waiting', modified = now() WHERE id = $1 AND status = 'pending'`, depID)
+		tag, err := d.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob uj SET status = 'waiting', modified = now() WHERE uj.id = $1 AND uj.status = 'pending' AND NOT `+awaitingNodeSQL("uj"), depID)
 		if err != nil || tag.RowsAffected() == 0 {
 			return
 		}

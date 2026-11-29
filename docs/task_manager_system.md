@@ -62,6 +62,11 @@ A claimable task:
 * is not blocked by an active task (see [Blocking rules](#blocking-rules));
 * was not found to lack capacity since the last time a task of this process
   finished, or in the last 15 seconds.
+* if a workflow node spawned it (`launch_type` `workflow`), is linked to its
+  node already: the node is linked in a transaction after the job's own,
+  and the policy check at start must see the workflow the job runs in. The
+  same rule holds for a run claiming a pending dependency, and for the
+  workflow manager starting a nested workflow job.
 
 The claimed task is then placed: its instance group, execution node and
 controller node are chosen (see [Capacity and placement](#capacity-and-placement)).
@@ -275,9 +280,14 @@ that cannot get it skips the pass. On each pass it:
 1. settles workflow approvals whose timeout has expired, approving or
    failing them according to their `on_timeout` (`timeoutApprovals` in
    `src/internal/tasks/workflow_approvals.go`);
-2. moves every `pending` workflow job to `running`; workflow jobs consume no
+2. fails, with "Its workflow node was never linked to it, so it was not
+   run.", every `pending` task a workflow node spawned that no node has
+   linked for a minute (`failUnlinkedWorkflowChildren`); a node whose link
+   fails withdraws its job right away, so this catches only a job whose
+   withdrawal failed too;
+3. moves every `pending` workflow job to `running`; workflow jobs consume no
    capacity and have no execution node;
-3. for every `running` workflow job, builds its graph from its nodes, their
+4. for every `running` workflow job, builds its graph from its nodes, their
    edges and the state of their jobs, then:
    * if the workflow job is being canceled, marks its unstarted nodes as do
      not run, cancels its nodes' jobs, and finishes it as `canceled` once

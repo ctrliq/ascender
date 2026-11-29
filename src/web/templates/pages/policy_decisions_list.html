@@ -1,0 +1,8 @@
+{{define "content"}}
+{{template "screen_header" (dict "title" (t "Policy Decisions"))}}
+<section class="pf-v6-c-page__main-section">
+	<div id="" class="pf-v6-c-card">
+		{{template "policy_decision_table" (dict "page" . "id" "policy-decisions-list")}}
+	</div>
+</section>
+{{end}}

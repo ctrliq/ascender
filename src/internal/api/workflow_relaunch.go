@@ -204,27 +204,64 @@ func (s *Server) workflowJobRelaunch(w http.ResponseWriter, r *http.Request) err
 		}
 	}
 	var newJob *models.WorkflowJob
+	// With relaunch variables the run is created held (status new, which
+	// the workflow manager does not start), the variables are written,
+	// the policies see the run as it will run, and only then is it
+	// released to pending.
+	createCtx := ctx
+	held := len(extraVars) > 0
+	if held {
+		createCtx = withHeldCreation(withoutPolicyLaunchCheck(ctx))
+	}
 	switch {
 	case wj.IsSlicedJob && wj.JobTemplateID != nil:
-		newJob, err = s.relaunchSlicedWorkflow(ctx, u.ID, wj)
+		newJob, err = s.relaunchSlicedWorkflow(createCtx, u.ID, wj)
 	case wj.UnifiedJobTemplateID != nil && wj.WorkflowJobTemplateID != nil:
-		newJob, err = s.relaunchFromTemplate(ctx, u.ID, wj)
+		newJob, err = s.relaunchFromTemplate(createCtx, u.ID, wj)
 	default:
-		newJob, err = s.relaunchOrphanWorkflow(ctx, u.ID, wj, fromFailed)
+		newJob, err = s.relaunchOrphanWorkflow(createCtx, u.ID, wj, fromFailed)
 	}
 	if err != nil {
 		return err
 	}
-	if fromFailed && wj.WorkflowJobTemplateID != nil && wj.UnifiedJobTemplateID != nil {
-		if err := s.markPriorSucceeded(ctx, wj, newJob, forced, u.ID, reason); err != nil {
-			return err
+	if held {
+		// A held run that is not released (an error below) fails, rather
+		// than staying new for good.
+		released := false
+		heldID := newJob.ID
+		defer func() {
+			if !released {
+				fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refusalTimeout)
+				defer cancel()
+				_, _ = s.DB.Pool.Exec(fctx, `UPDATE main_unifiedjob SET status = 'failed', failed = true, finished = now(),
+					job_explanation = 'The relaunch did not complete.', start_args = '', modified = now() WHERE id = $1 AND status = 'new'`, heldID)
+			}
+		}()
+		if fromFailed && wj.WorkflowJobTemplateID != nil && wj.UnifiedJobTemplateID != nil {
+			if err := s.markPriorSucceeded(ctx, wj, newJob, forced, u.ID, reason); err != nil {
+				return err
+			}
 		}
-	}
-	if len(extraVars) > 0 {
 		if err := s.applyRelaunchExtraVars(ctx, newJob, extraVars); err != nil {
 			return err
 		}
+		if policyLaunchChecked(ctx) {
+			if err := s.policyLaunchCheckCommitted(ctx, newJob.ID); err != nil {
+				// A refusal has failed the run (FailRefusedJob), which the
+				// cleanup's status guard leaves alone; a refusal that
+				// could not be written leaves the run new, for the cleanup.
+				return err
+			}
+		}
+		if _, err := s.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob SET status = 'pending', modified = now() WHERE id = $1 AND status = 'new'`, newJob.ID); err != nil {
+			return err
+		}
+		released = true
 		if newJob, err = models.GetWorkflowJob(ctx, s.Q(), newJob.ID); err != nil {
+			return err
+		}
+	} else if fromFailed && wj.WorkflowJobTemplateID != nil && wj.UnifiedJobTemplateID != nil {
+		if err := s.markPriorSucceeded(ctx, wj, newJob, forced, u.ID, reason); err != nil {
 			return err
 		}
 	}
@@ -304,7 +341,7 @@ func (s *Server) relaunchOrphanWorkflow(ctx context.Context, userID int64, wj *m
 	n := *wj
 	n.ID = 0
 	n.LaunchType = "relaunch"
-	n.Status = "pending"
+	n.Status = createdStatus(ctx)
 	n.CreatedByID, n.ModifiedByID = &userID, &userID
 	n.Started, n.Finished, n.CanceledOn = nil, nil, nil
 	n.StartArgs = ""
@@ -321,9 +358,11 @@ func (s *Server) relaunchOrphanWorkflow(ctx context.Context, userID int64, wj *m
 			return err
 		}
 		if fromFailed {
-			return carryForwardByID(ctx, tx, idMap, nil, userID, "")
+			if err := carryForwardByID(ctx, tx, idMap, nil, userID, ""); err != nil {
+				return err
+			}
 		}
-		return nil
+		return s.policyLaunchCheck(ctx, tx, n.ID)
 	})
 	if err != nil {
 		return nil, err

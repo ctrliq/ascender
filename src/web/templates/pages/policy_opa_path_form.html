@@ -1,0 +1,49 @@
+{{define "content"}}
+{{$v := .Data.values}}
+{{$e := .Errors}}
+{{template "screen_header" (dict "title" .Title "crumbs" (list (dict "href" "/policy_settings/opa_paths" "title" (t "OPA Query Paths"))))}}
+<section class="pf-v6-c-page__main-section">
+	<div id="" class="pf-v6-c-card">
+		<div class="pf-v6-c-card__body">
+			<form novalidate autocomplete="off" class="pf-v6-c-form" method="post" data-validate data-policy-form>
+				<input type="hidden" name="csrfmiddlewaretoken" value="{{.CSRF}}">
+				<div class="ascender-form-column-layout">
+					<div class="pf-v6-c-form__group">
+						<div class="pf-v6-c-form__group-label">
+							<label class="pf-v6-c-form__label" for="opa-resource-type">
+								<span class="pf-v6-c-form__label-text">{{t "Applies to"}}</span>
+								<span class="pf-v6-c-form__label-required" aria-hidden="true">
+									&nbsp;*
+								</span>
+							</label>
+						</div>
+						<div class="pf-v6-c-form__group-control">
+							<span class="pf-v6-c-form-control{{if index $e "resource_type"}} pf-m-error{{end}}">
+								<select id="opa-resource-type" name="resource_type" data-policy-scope-type>
+									{{range .Data.scopeTypes}}
+										<option value="{{.}}" data-resource="{{index $.Data.scopeResources .}}"{{if eq . (str $v.resource_type)}} selected{{end}}>
+											{{t (index $.Data.scopeLabels .)}}
+										</option>
+									{{end}}
+								</select>
+								<span class="pf-v6-c-form-control__utilities">
+									<span class="pf-v6-c-form-control__toggle-icon">
+										{{icon "pf-caret-down"}}
+									</span>
+								</span>
+							</span>
+							{{template "field_error" (index $e "resource_type")}}
+						</div>
+					</div>
+					<div data-policy-scope-object>
+						{{template "lookup_field" (dict "id" "opa-resource" "name" "resource_id" "label" (t "Object") "value" $v.resource "required" true "errors" (index $e "resource_id") "resource" (index .Data.scopeResources (str $v.resource_type)) "title" (t "Select"))}}
+					</div>
+					{{template "form_field" (dict "id" "opa-query-path" "name" "query_path" "label" (t "Query path") "value" $v.query_path "required" true "placeholder" "package/rule" "help" (t "The OPA package and rule to query for this object's jobs, as package/rule, for example aap_policy_examples/allowed.") "errors" (index $e "query_path"))}}
+					{{template "form_errors" $e}}
+					{{template "form_actions" "/policy_settings/opa_paths"}}
+				</div>
+			</form>
+		</div>
+	</div>
+</section>
+{{end}}

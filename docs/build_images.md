@@ -59,10 +59,9 @@ linux/amd64,linux/arm64` runs only the package installs of the other
 platform under emulation.
 
 Base images are pinned by digest, with the tag kept beside it for reading;
-Dependabot (`.github/dependabot.yml`) moves both. They are named in full
-and none comes from Docker Hub, which rate-limits anonymous pulls: Rocky
-Linux from `quay.io/rockylinux/rockylinux`, Go from AWS's copy of the
-Docker official images, `public.ecr.aws/docker/library/golang`.
+Dependabot (`.github/dependabot.yml`) moves both. They are named in full:
+Rocky Linux from `quay.io/rockylinux/rockylinux`, Go from the Docker
+official image, `docker.io/library/golang`.
 
 
 ## What the images contain

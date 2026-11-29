@@ -92,17 +92,32 @@ func UpdateExecutionEnvironment(ctx context.Context, tx pgx.Tx, e *ExecutionEnvi
 // global unmanaged one (the model's ordering, -created). nil when there is
 // none.
 func DefaultExecutionEnvironmentID(ctx context.Context, q db.Querier, images []string) *int64 {
+	id, _ := LookupDefaultExecutionEnvironment(ctx, q, images)
+	return id
+}
+
+// LookupDefaultExecutionEnvironment is DefaultExecutionEnvironmentID that
+// tells a failed read from there being none.
+func LookupDefaultExecutionEnvironment(ctx context.Context, q db.Querier, images []string) (*int64, error) {
 	var id int64
 	if len(images) > 0 {
-		if err := q.QueryRow(ctx, `SELECT id FROM main_executionenvironment WHERE organization_id IS NULL AND managed = false AND image = ANY($1)
-			ORDER BY created DESC, id DESC LIMIT 1`, images).Scan(&id); err == nil {
-			return &id
+		err := q.QueryRow(ctx, `SELECT id FROM main_executionenvironment WHERE organization_id IS NULL AND managed = false AND image = ANY($1)
+			ORDER BY created DESC, id DESC LIMIT 1`, images).Scan(&id)
+		if err == nil {
+			return &id, nil
+		}
+		if !db.IsNoRows(err) {
+			return nil, err
 		}
 	}
-	if err := q.QueryRow(ctx, `SELECT id FROM main_executionenvironment WHERE organization_id IS NULL AND managed = false ORDER BY created DESC, id DESC LIMIT 1`).Scan(&id); err == nil {
-		return &id
+	err := q.QueryRow(ctx, `SELECT id FROM main_executionenvironment WHERE organization_id IS NULL AND managed = false ORDER BY created DESC, id DESC LIMIT 1`).Scan(&id)
+	if err == nil {
+		return &id, nil
 	}
-	return nil
+	if db.IsNoRows(err) {
+		return nil, nil
+	}
+	return nil, err
 }
 
 // ControlPlaneExecutionEnvironmentID is
@@ -110,9 +125,21 @@ func DefaultExecutionEnvironmentID(ctx context.Context, q db.Querier, images []s
 // execution environment, which project updates and constructed inventory
 // updates run in. nil when there is none.
 func ControlPlaneExecutionEnvironmentID(ctx context.Context, q db.Querier) *int64 {
+	id, _ := LookupControlPlaneExecutionEnvironment(ctx, q)
+	return id
+}
+
+// LookupControlPlaneExecutionEnvironment is
+// ControlPlaneExecutionEnvironmentID that tells a failed read from there
+// being none.
+func LookupControlPlaneExecutionEnvironment(ctx context.Context, q db.Querier) (*int64, error) {
 	var id int64
-	if err := q.QueryRow(ctx, `SELECT id FROM main_executionenvironment WHERE organization_id IS NULL AND managed = true ORDER BY created DESC, id DESC LIMIT 1`).Scan(&id); err == nil {
-		return &id
+	err := q.QueryRow(ctx, `SELECT id FROM main_executionenvironment WHERE organization_id IS NULL AND managed = true ORDER BY created DESC, id DESC LIMIT 1`).Scan(&id)
+	if err == nil {
+		return &id, nil
 	}
-	return nil
+	if db.IsNoRows(err) {
+		return nil, nil
+	}
+	return nil, err
 }

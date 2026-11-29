@@ -93,7 +93,7 @@ func (s *Server) registerWorkflows(mux *http.ServeMux) {
 	s.route(mux, "/api/v2/workflow_jobs/{id}/workflow_nodes/{$}", methodMap{"GET": s.workflowJobNodes}, nil)
 	s.route(mux, "/api/v2/workflow_jobs/{id}/labels/{$}", methodMap{"GET": s.workflowJobLabels}, nil)
 	s.route(mux, "/api/v2/workflow_jobs/{id}/cancel/{$}", methodMap{"GET": s.workflowJobCancelView, "POST": s.workflowJobCancel}, nil)
-	s.route(mux, "/api/v2/workflow_jobs/{id}/relaunch/{$}", methodMap{"GET": s.workflowJobRelaunchView, "POST": s.workflowJobRelaunch}, s.optionsExact("workflow_job_relaunch"))
+	s.route(mux, "/api/v2/workflow_jobs/{id}/relaunch/{$}", methodMap{"GET": s.workflowJobRelaunchView, "POST": s.policyLaunch(s.workflowJobRelaunch)}, s.optionsExact("workflow_job_relaunch"))
 	s.route(mux, "/api/v2/organizations/{id}/workflow_job_templates/{$}", methodMap{"GET": s.organizationWorkflowJobTemplates}, s.optionsFor("workflow_job_templates"))
 }
 

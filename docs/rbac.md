@@ -66,6 +66,21 @@ with the database (`src/internal/db/baseline/first_run.sql`):
   membership of this role, and setting it through `/api/v2/users/` changes
   the membership.
 
+Two more singletons, added by the Go migration `0006_policy.sql`, own
+[policy enforcement](policies.md#roles):
+
+* `policy_administrator` ("Policy Administrator") manages policies, OPA
+  query paths and policy settings.
+* `policy_auditor` ("Policy Auditor") reads them, the decisions and the
+  policy audit log.
+
+They neither inherit from nor are inherited by any role, so a superuser
+holds neither unless granted it, and no superuser bypass applies to the
+policy resources. A superuser grants and revokes both, to anyone,
+themselves included; a policy administrator grants and revokes
+`policy_auditor`. Neither can be given to a team. Only the two system
+roles are listed to an orphaned user.
+
 
 ## Inheritance
 

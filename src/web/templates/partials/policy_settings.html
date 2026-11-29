@@ -1,0 +1,80 @@
+{{define "policy_settings_list"}}
+{{/* .page .title .rows (policySettingRow) */}}
+<h3 class="pf-v6-c-title pf-m-md ascender-policy-section-title">{{.title}}</h3>
+<dl class="ascender-detail-list">
+	{{range .rows}}
+		<div>
+			<dt class="ascender-detail-name{{if or (eq .Type "text") (eq .Type "object")}} ascender-detail-name--full-width{{end}}">
+				{{t .Label}}
+				{{if .Help}}{{template "help_button" (t .Help)}}{{end}}
+			</dt>
+			<dd class="ascender-detail-value{{if or (eq .Type "text") (eq .Type "object")}} ascender-detail-value--full-width{{end}}">
+				{{if eq .Display ""}}
+					<i>{{t "Not set"}}</i>
+				{{else if eq .Display "$encrypted$"}}
+					{{t "Encrypted"}}
+				{{else if or (eq .Type "text") (eq .Type "object")}}
+					<pre class="ascender-policy-code">{{.Display}}</pre>
+				{{else if or (eq .Type "choice") (eq .Type "boolean")}}
+					{{t .Display}}
+				{{else}}
+					{{.Display}}
+				{{end}}
+			</dd>
+		</div>
+	{{end}}
+</dl>
+{{end}}
+{{define "policy_setting_field"}}
+{{/* .page .row (policySettingRow) .value .errors .mode (the form's current POLICY_MODE): the OPA settings show in external mode, the other settings but the mode in either enabled mode */}}
+{{$r := .row}}
+{{$id := printf "policy-setting-%s" $r.Key}}
+{{$show := ""}}
+{{if eq $r.Group "opa"}}
+	{{$show = "external"}}
+{{else if ne $r.Key "POLICY_MODE"}}
+	{{$show = "enabled"}}
+{{end}}
+{{$hide := or (and (eq $show "external") (ne .mode "external")) (and (eq $show "enabled") (ne .mode "internal") (ne .mode "external"))}}
+<div class="pf-v6-c-form__group{{if or (eq $r.Type "text") (eq $r.Type "object")}} ascender-policy-full{{end}}"{{if $show}} data-policy-show="{{$show}}"{{end}}{{if $hide}} hidden{{end}}>
+	<div class="pf-v6-c-form__group-label">
+		<label class="pf-v6-c-form__label" for="{{$id}}">
+			<span class="pf-v6-c-form__label-text">{{t $r.Label}}</span>
+		</label>
+		&nbsp;&nbsp;
+		{{if $r.Help}}
+			<span class="pf-v6-c-form__group-label-help">
+				{{template "help_button" (t $r.Help)}}
+			</span>
+		{{end}}
+	</div>
+	<div class="pf-v6-c-form__group-control">
+		{{if eq $r.Type "boolean"}}
+			{{template "checkbox" (dict "id" $id "name" $r.Key "label" (t $r.Label) "checked" (eq (str .value) "true"))}}
+		{{else if eq $r.Type "choice"}}
+			<span class="pf-v6-c-form-control{{if .errors}} pf-m-error{{end}}">
+				<select id="{{$id}}" name="{{$r.Key}}" data-policy-setting="{{$r.Key}}">
+					{{$cur := str .value}}
+					{{range $r.Choices}}
+						<option value="{{index . 0}}"{{if eq (index . 0) $cur}} selected{{end}}>
+							{{t (index . 1)}}
+						</option>
+					{{end}}
+				</select>
+				<span class="pf-v6-c-form-control__utilities">
+					<span class="pf-v6-c-form-control__toggle-icon">{{icon "pf-caret-down"}}</span>
+				</span>
+			</span>
+		{{else if or (eq $r.Type "text") (eq $r.Type "object")}}
+			<span class="pf-v6-c-form-control pf-m-textarea{{if .errors}} pf-m-error{{end}}">
+				<textarea id="{{$id}}" name="{{$r.Key}}" rows="{{if eq $r.Type "object"}}3{{else}}5{{end}}" class="ascender-policy-code" spellcheck="false"{{if $r.Secret}} placeholder="{{t "Leave as $encrypted$ to keep the stored value"}}"{{end}}>{{str .value}}</textarea>
+			</span>
+		{{else}}
+			<span class="pf-v6-c-form-control{{if .errors}} pf-m-error{{end}}">
+				<input id="{{$id}}" name="{{$r.Key}}" type="{{if $r.Secret}}password{{else if or (eq $r.Type "integer") (eq $r.Type "float")}}number{{else}}text{{end}}"{{if eq $r.Type "float"}} step="0.1"{{end}} value="{{str .value}}" autocomplete="off">
+			</span>
+		{{end}}
+		{{template "field_error" .errors}}
+	</div>
+</div>
+{{end}}

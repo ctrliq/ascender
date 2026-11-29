@@ -125,7 +125,7 @@ install_docker() {
 # Fedora's set GOTOOLCHAIN=local, so it would not fetch the newer one.
 go_profile=/etc/profile.d/ascender-golang.sh
 
-# go_version prints the version of the go command given (1.27.3), without
+# go_version prints the version of the go command given (1.27.4), without
 # switching toolchains.
 go_version() {
 	v=$(cd / && GOTOOLCHAIN=local "$1" env GOVERSION 2>/dev/null) || return 1

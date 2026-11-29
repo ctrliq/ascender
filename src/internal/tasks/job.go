@@ -288,6 +288,23 @@ func (r *jobRun) resolveExecutionEnvironment() *int64 {
 	return models.DefaultExecutionEnvironmentID(r.ctx, r.d.DB.Pool, nil)
 }
 
+// policyCheck evaluates a playbook job against the policies before its
+// inventory is written, and returns the explanation of a refusal ("" when
+// allowed). The job is running by then, so a refusal fails it through the
+// run's own finish rather than api.Server.FailRefusedJob.
+func (r *jobRun) policyCheck() string {
+	d := r.d
+	if d.API == nil {
+		return ""
+	}
+	expl := d.API.PolicyStartCheck(r.ctx, r.job.ID)
+	if expl != "" {
+		d.Log.WarnContext(r.ctx, "job refused by policy enforcement", "id", r.job.ID)
+		d.lifecycle(r.ctx, r.job.ID, "policy_denied")
+	}
+	return expl
+}
+
 // execute runs the job and returns its final status.
 func (r *jobRun) execute(jobCtx context.Context) (string, error) {
 	d, job := r.d, r.job
@@ -334,6 +351,16 @@ func (r *jobRun) execute(jobCtx context.Context) (string, error) {
 	}
 	if jobCtx.Err() != nil {
 		return r.preRunInterrupted(), nil
+	}
+	// Policy enforcement for a playbook job (claimPolicyRefused), as the
+	// old application's evaluate_policy after pre_run_hook: its
+	// dependencies have run, so the document has the inventory and
+	// revision the playbook runs with.
+	if r.adHoc == nil {
+		if expl := r.policyCheck(); expl != "" {
+			r.explain(expl)
+			return "failed", nil
+		}
 	}
 	d.lifecycle(ctx, job.ID, "preparing_playbook")
 
@@ -609,8 +636,22 @@ func (r *jobRun) syncAndCopyProject(jobCtx context.Context) (canceled bool, err 
 	if err != nil || canceled {
 		return canceled, err
 	}
+	return false, r.recordRevision(rev)
+}
+
+// recordRevision keeps the revision the project sync checked out on the
+// job, in the database too, as sync_and_copy saved it: the policy check
+// that follows reads the job's row, and must see the code about to run.
+// An empty revision keeps the one the job has.
+func (r *jobRun) recordRevision(rev string) error {
+	if rev == "" {
+		return nil
+	}
+	if _, err := r.d.DB.Pool.Exec(r.ctx, `UPDATE main_job SET scm_revision = $2 WHERE unifiedjob_ptr_id = $1`, r.job.ID, rev); err != nil {
+		return fmt.Errorf("record the project revision: %w", err)
+	}
 	r.job.SCMRevision = rev
-	return false, nil
+	return nil
 }
 
 func pathExists(p string) bool {

@@ -102,7 +102,7 @@ func (s *Server) registerJobs(mux *http.ServeMux) {
 	s.route(mux, "/api/v2/jobs/{id}/job_host_summaries/{$}", methodMap{"GET": s.jobHostSummaries}, nil)
 	s.route(mux, "/api/v2/jobs/{id}/stdout/{$}", methodMap{"GET": s.jobStdoutView}, nil)
 	s.route(mux, "/api/v2/jobs/{id}/cancel/{$}", methodMap{"GET": s.jobCancelView, "POST": s.jobCancel}, nil)
-	s.route(mux, "/api/v2/jobs/{id}/relaunch/{$}", methodMap{"GET": s.jobRelaunchView, "POST": s.jobRelaunch}, nil)
+	s.route(mux, "/api/v2/jobs/{id}/relaunch/{$}", methodMap{"GET": s.jobRelaunchView, "POST": s.policyLaunch(s.jobRelaunch)}, nil)
 	s.route(mux, "/api/v2/jobs/{id}/create_schedule/{$}", methodMap{"GET": s.jobCreateScheduleView, "POST": s.jobCreateSchedulePost}, s.optionsFor("jobs"))
 	s.route(mux, "/api/v2/jobs/{id}/credentials/{$}", methodMap{"GET": s.jobCredentials}, s.optionsFor("credentials"))
 	s.route(mux, "/api/v2/jobs/{id}/labels/{$}", methodMap{"GET": s.jobLabels}, s.optionsFor("labels"))
@@ -1951,8 +1951,10 @@ func (s *Server) copyJob(r *http.Request, u *auth.User, jb *models.Job, limit *s
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE main_unifiedjob SET start_args = $2 WHERE id = $1`, n.ID, enc)
-		return err
+		if _, err = tx.Exec(ctx, `UPDATE main_unifiedjob SET start_args = $2 WHERE id = $1`, n.ID, enc); err != nil {
+			return err
+		}
+		return s.policyLaunchCheck(ctx, tx, n.ID)
 	})
 	if err != nil {
 		return nil, err

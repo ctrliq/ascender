@@ -520,7 +520,11 @@ func (d *Dispatcher) processWorkflows(ctx context.Context) {
 	// Whoever holds it does the pass; the others skip it.
 	d.withAdvisoryLock(ctx, workflowLockID, "workflow manager", func() {
 		d.safely("workflow approval timeouts", func() { d.timeoutApprovals(ctx) })
-		ids, err := models.ScanIDs(ctx, d.DB.Pool, `SELECT id FROM main_unifiedjob WHERE polymorphic_ctype_id = $1 AND status IN ('pending', 'running') ORDER BY id`, d.CT.ID("main.workflowjob"))
+		d.safely("unlinked workflow children", func() { d.failUnlinkedWorkflowChildren(ctx) })
+		// A nested workflow job its node does not link yet waits
+		// (awaitingNodeSQL).
+		ids, err := models.ScanIDs(ctx, d.DB.Pool, `SELECT uj.id FROM main_unifiedjob uj WHERE uj.polymorphic_ctype_id = $1 AND uj.status IN ('pending', 'running')
+			AND NOT (uj.status = 'pending' AND `+awaitingNodeSQL("uj")+`) ORDER BY uj.id`, d.CT.ID("main.workflowjob"))
 		if err != nil {
 			d.Log.ErrorContext(ctx, "workflow jobs", "err", err)
 			return
@@ -544,12 +548,24 @@ func (d *Dispatcher) processWorkflows(ctx context.Context) {
 // Starting drops the explanation of why it waited (pre_start).
 func startWorkflowJob(ctx context.Context, q db.Querier, id int64) (bool, error) {
 	tag, err := q.Exec(ctx, `UPDATE main_unifiedjob uj SET status = 'running', started = now(), job_explanation = '', modified = now() WHERE uj.id = $1 AND uj.status = 'pending'
+		AND NOT `+awaitingNodeSQL("uj")+`
 		AND NOT EXISTS (SELECT 1 FROM main_workflowjob w JOIN main_unifiedjob o ON o.unified_job_template_id = uj.unified_job_template_id AND o.id <> uj.id
 			WHERE w.unifiedjob_ptr_id = uj.id AND w.allow_simultaneous = false AND o.status IN ('waiting', 'running'))`, id)
 	if err != nil {
 		return false, err
 	}
 	return tag.RowsAffected() > 0, nil
+}
+
+// workflowStartable is startWorkflowJob's condition, read: pending, and
+// not held back by another job of its template.
+func workflowStartable(ctx context.Context, q db.Querier, id int64) (bool, error) {
+	var ok bool
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM main_unifiedjob uj WHERE uj.id = $1 AND uj.status = 'pending'
+		AND NOT `+awaitingNodeSQL("uj")+`
+		AND NOT EXISTS (SELECT 1 FROM main_workflowjob w JOIN main_unifiedjob o ON o.unified_job_template_id = uj.unified_job_template_id AND o.id <> uj.id
+			WHERE w.unifiedjob_ptr_id = uj.id AND w.allow_simultaneous = false AND o.status IN ('waiting', 'running')))`, id).Scan(&ok)
+	return ok, err
 }
 
 func (d *Dispatcher) processWorkflow(ctx context.Context, id int64) error {
@@ -559,6 +575,23 @@ func (d *Dispatcher) processWorkflow(ctx context.Context, id int64) error {
 		return err
 	}
 	if wj.Status == "pending" {
+		// Policy enforcement, before the job leaves pending, when it
+		// could start. A blocked job waits for a later pass, without a
+		// decision every pass, and is never started by this one: its
+		// blocker may finish before startWorkflowJob, which would then
+		// start it unchecked.
+		startable, err := workflowStartable(ctx, q, id)
+		if err != nil {
+			return err
+		}
+		if !startable {
+			return explainBlockedWorkflow(ctx, q, id, d.CT.ID("main.workflowjob"))
+		}
+		if d.API != nil {
+			if refused, err := d.policyRefused(ctx, id); refused || err != nil {
+				return err
+			}
+		}
 		started, err := startWorkflowJob(ctx, q, id)
 		if err != nil {
 			return err
@@ -660,8 +693,7 @@ var errNodeTaken = errors.New("workflow node already has a job")
 
 // withdrawJob cancels a job spawned for a node that turned out to have
 // one; one already claimed somewhere is canceled through its cancel flag.
-func (d *Dispatcher) withdrawJob(ctx context.Context, id int64) {
-	const explanation = "Canceled: its workflow node was given another job."
+func (d *Dispatcher) withdrawJob(ctx context.Context, id int64, explanation string) {
 	tag, err := d.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob SET status = 'canceled', cancel_flag = true, failed = true, finished = now(), canceled_on = now(), start_args = '',
 		job_explanation = $2, modified = now() WHERE id = $1 AND status IN ('new', 'pending')`, id, explanation)
 	if err == nil && tag.RowsAffected() > 0 {
@@ -669,6 +701,31 @@ func (d *Dispatcher) withdrawJob(ctx context.Context, id int64) {
 	}
 	_, _ = d.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob SET cancel_flag = true, modified = now() WHERE id = $1 AND status IN ('waiting', 'running')`, id)
 	d.cancelEverywhere(ctx, id)
+}
+
+// unlinkedChildGrace is how long a task a workflow node spawned may stay
+// pending without the node linking it before failUnlinkedWorkflowChildren
+// fails it. spawnNode links it within the same workflow manager pass, so
+// any longer means the link was lost.
+const unlinkedChildGrace = time.Minute
+
+// failUnlinkedWorkflowChildren fails the pending tasks a workflow node
+// spawned that no node has linked for unlinkedChildGrace: their link and
+// their withdrawal both failed, and they may not start outside their
+// workflow. It runs under the workflow manager's lock, so no spawn is
+// between its two transactions meanwhile.
+func (d *Dispatcher) failUnlinkedWorkflowChildren(ctx context.Context) {
+	ids, err := models.ScanIDs(ctx, d.DB.Pool, `UPDATE main_unifiedjob uj SET status = 'failed', failed = true, finished = now(),
+		job_explanation = 'Its workflow node was never linked to it, so it was not run.', modified = now()
+		WHERE uj.status = 'pending' AND uj.created < now() - make_interval(secs => $1) AND `+awaitingNodeSQL("uj")+` RETURNING uj.id`, unlinkedChildGrace.Seconds())
+	if err != nil {
+		d.Log.ErrorContext(ctx, "fail unlinked workflow children", "err", err)
+		return
+	}
+	for _, id := range ids {
+		d.Log.WarnContext(ctx, "workflow child never linked to its node; failed", "id", id)
+		d.notify(id, "failed")
+	}
 }
 
 // spawnNode creates the job of a node that is ready to run.
@@ -781,8 +838,16 @@ func (d *Dispatcher) spawnNode(ctx context.Context, wj *models.WorkflowJob, dag 
 		// not take the workflow lock): the job made here is withdrawn
 		// rather than run twice.
 		d.Log.WarnContext(ctx, fmt.Sprintf("workflow node %d already has a job; canceling the duplicate %d", n.ID, newID))
-		d.withdrawJob(ctx, newID)
+		d.withdrawJob(ctx, newID, "Canceled: its workflow node was given another job.")
 		return nil
+	}
+	if err != nil {
+		// The node could not be linked to the job: the job is withdrawn,
+		// as it may not start outside its workflow (awaitingNodeSQL).
+		// One the withdrawal misses too is failed by
+		// failUnlinkedWorkflowChildren.
+		d.withdrawJob(ctx, newID, "Canceled: its workflow node could not be linked to it.")
+		return err
 	}
 	if err == nil && cannotStart {
 		_, _ = d.DB.Pool.Exec(ctx, `UPDATE main_workflowjobnode SET retry_attempts = GREATEST(retry_attempts, max_retries) WHERE id = $1`, n.ID)
