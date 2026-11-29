@@ -444,8 +444,8 @@ func (d *Dispatcher) claimNext(ctx context.Context, sem chan struct{}) bool {
 		return true
 	}
 	// Policy enforcement, once the job could otherwise start. A refusal
-	// that could not be written returns the job to pending, unrun, for
-	// the next claim to check again.
+	// that could not be written returns the job to pending, unrun, and
+	// passes it over until the next pass checks it again.
 	if refused, err := d.policyRefused(ctx, id); refused {
 		if err != nil {
 			fctx, cancel := policyWriteContext(ctx)
@@ -454,6 +454,9 @@ func (d *Dispatcher) claimNext(ctx context.Context, sem chan struct{}) bool {
 			if uerr != nil {
 				d.Log.ErrorContext(ctx, "return refused job to pending", "id", id, "err", uerr)
 			}
+			d.mu.Lock()
+			d.blocked[id] = true
+			d.mu.Unlock()
 		}
 		release()
 		d.poke()
