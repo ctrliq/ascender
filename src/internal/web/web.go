@@ -899,7 +899,7 @@ type navRoute struct {
 // kind of user sees.
 func navigation(uc *userContext, current string) []navGroup {
 	groups := []navGroup{
-		{ID: "views_group", Title: "Views", Routes: []navRoute{{"Dashboard", "/home", false}, {"Jobs", "/jobs", false}, {"Schedules", "/schedules", false}, {"Activity Stream", "/activity_stream", false}, {"Workflow Approvals", "/workflow_approvals", false}, {"Host Metrics", "/host_metrics", false}}},
+		{ID: "views_group", Title: "Views", Routes: []navRoute{{"Dashboard", "/home", false}, {"Job Radar", "/job_radar", false}, {"Jobs", "/jobs", false}, {"Schedules", "/schedules", false}, {"Activity Stream", "/activity_stream", false}, {"Workflow Approvals", "/workflow_approvals", false}, {"Host Metrics", "/host_metrics", false}}},
 		{ID: "resources_group", Title: "Resources", Routes: []navRoute{{"Labels", "/labels", false}, {"Templates", "/templates", false}, {"Credentials", "/credentials", false}, {"Projects", "/projects", false}, {"Inventories", "/inventories", false}, {"Hosts", "/hosts", false}}},
 		{ID: "access_group", Title: "Access", Routes: []navRoute{{"Organizations", "/organizations", false}, {"Users", "/users", false}, {"Teams", "/teams", false}}},
 		{ID: "administration_group", Title: "Administration", Routes: []navRoute{{"Credential Types", "/credential_types", false}, {"Notifications", "/notification_templates", false}, {"Management Jobs", "/management_jobs", false}, {"Instance Groups", "/instance_groups", false}, {"Instances", "/instances", false}, {"Applications", "/applications", false}, {"Execution Environments", "/execution_environments", false}, {"Topology View", "/topology_view", false}}},
@@ -930,6 +930,7 @@ func navigation(uc *userContext, current string) []navGroup {
 		dropGroup("settings")
 		drop("management_jobs")
 		drop("topology_view")
+		drop("job_radar")
 		drop("instances")
 		if !uc.IsOrgAdmin && !uc.IsNotificationAdmin {
 			drop("notification_templates")
@@ -1153,6 +1154,7 @@ func (u *UI) Routes() http.Handler {
 	u.registerExecutionEnvironments(mux)
 	u.registerInstanceGroups(mux)
 	u.registerTopology(mux)
+	u.registerJobRadar(mux)
 	u.registerLabelsAndHostMetrics(mux)
 	u.registerSettings(mux)
 	u.registerNotificationTemplates(mux)

@@ -1,0 +1,173 @@
+{{define "content"}}
+<section class="pf-v6-c-page__main-section">
+	<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+		<div style="min-height: 31px; display: flex; align-items: center; gap: 12px;">
+			<h2 data-cy="screen-title" class="pf-v6-c-title pf-m-2xl">{{t "Job Radar"}}</h2>
+			<span class="ascender-radar__live" data-radar-live title="{{t "Connecting..."}}">
+				<span class="ascender-radar__live-dot"></span>
+				<span data-radar-live-text>{{t "Connecting..."}}</span>
+			</span>
+		</div>
+		<div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+			<span class="pf-v6-c-form-control pf-m-select" style="width: auto;">
+				<select aria-label="{{t "Time window"}}" data-radar-window>
+					<option value="0" selected>{{t "Now"}}</option>
+					<option value="15">{{t "Last 15 minutes"}}</option>
+					<option value="60">{{t "Last hour"}}</option>
+					<option value="240">{{t "Last 4 hours"}}</option>
+					<option value="1440">{{t "Last 24 hours"}}</option>
+				</select>
+				<span class="pf-v6-c-form-control__utilities">
+					<span class="pf-v6-c-form-control__toggle-icon">{{icon "pf-caret-down"}}</span>
+				</span>
+			</span>
+			<label class="pf-v6-c-switch" for="radar-groups-switch">
+				<input id="radar-groups-switch" class="pf-v6-c-switch__input" role="switch" type="checkbox" data-radar-groups>
+				<span class="pf-v6-c-switch__toggle"></span>
+				<span class="pf-v6-c-switch__label">{{t "Instance groups"}}</span>
+			</label>
+			<label class="pf-v6-c-switch" for="radar-idle-switch">
+				<input id="radar-idle-switch" class="pf-v6-c-switch__input" role="switch" type="checkbox" data-radar-idle>
+				<span class="pf-v6-c-switch__toggle"></span>
+				<span class="pf-v6-c-switch__label">{{t "Idle inventories"}}</span>
+			</label>
+			<label class="pf-v6-c-switch" for="radar-legend-switch">
+				<input id="radar-legend-switch" class="pf-v6-c-switch__input" role="switch" type="checkbox" checked data-radar-legend-toggle>
+				<span class="pf-v6-c-switch__toggle"></span>
+				<span class="pf-v6-c-switch__label">{{t "Legend"}}</span>
+			</label>
+			<button aria-label="{{t "Fit to screen"}}" class="pf-v6-c-button pf-m-plain" type="button" data-tooltip="{{t "Fit to screen"}}" data-tooltip-pos="top" data-radar-fit>
+				<span class="pf-v6-c-button__icon">{{icon "expand-arrows-alt"}}</span>
+			</button>
+		</div>
+	</div>
+</section>
+<section class="pf-v6-c-page__main-section pf-m-fill" style="display: flex; flex-direction: column;">
+	<div class="pf-v6-c-card ascender-radar__card" style="flex: 1 1 0%; display: flex; flex-direction: column;">
+		<div class="ascender-radar__stats" data-radar-stats>
+			<div><span data-radar-stat="running">0</span><small>{{t "Running"}}</small></div>
+			<div><span data-radar-stat="pending">0</span><small>{{t "Pending"}}</small></div>
+			<div><span data-radar-stat="successful">0</span><small>{{t "Successful"}}</small></div>
+			<div><span data-radar-stat="failed">0</span><small>{{t "Failed"}}</small></div>
+			<div>
+				<span data-radar-stat="capacity">0%</span>
+				<small>{{t "Capacity used"}}</small>
+			</div>
+		</div>
+		<div class="ascender-radar__chart" data-job-radar>
+			<svg class="ascender-radar__svg" data-radar-svg></svg>
+			<div class="ascender-radar__legend" data-radar-legend>
+				<strong>{{t "Legend"}}</strong>
+				<div class="ascender-radar__legend-row">
+					<svg width="20" height="20">
+						<circle cx="10" cy="10" r="8" class="ascender-radar__legend-instance">
+						</circle>
+					</svg>
+					{{t "Instance"}}
+				</div>
+				<div class="ascender-radar__legend-row">
+					<svg width="20" height="20">
+						<path d="M17.8,14.5L10,19L2.2,14.5L2.2,5.5L10,1L17.8,5.5Z" class="ascender-radar__legend-instance">
+						</path>
+					</svg>
+					{{t "Instance group"}}
+				</div>
+				<div class="ascender-radar__legend-row">
+					<svg width="20" height="20">
+						<path d="M3,3H17V17H3Z" class="ascender-radar__legend-inventory"></path>
+					</svg>
+					{{t "Inventory"}}
+				</div>
+				<div class="ascender-radar__legend-row">
+					<svg width="20" height="20">
+						<path d="M10,2L18,16H2Z" class="ascender-radar__legend-inventory"></path>
+					</svg>
+					{{t "Smart inventory"}}
+				</div>
+				<div class="ascender-radar__legend-row">
+					<svg width="20" height="20">
+						<path d="M10,1L19,10L10,19L1,10Z" class="ascender-radar__legend-inventory">
+						</path>
+					</svg>
+					{{t "Constructed inventory"}}
+				</div>
+				<small>{{t "Capacity used"}}</small>
+				<div class="ascender-radar__legend-scale ascender-radar__legend-scale--capacity">
+				</div>
+				<div class="ascender-radar__legend-ticks">
+					<span>0%</span>
+					<span>50%</span>
+					<span>100%</span>
+				</div>
+				<small data-radar-jobs-label>{{t "Jobs in window"}}</small>
+				<div class="ascender-radar__legend-scale ascender-radar__legend-scale--jobs"></div>
+				<div class="ascender-radar__legend-ticks">
+					<span>1</span>
+					<span data-radar-legend-max>10+</span>
+				</div>
+				<div class="ascender-radar__legend-row">
+					<svg width="20" height="10">
+						<circle cx="10" cy="5" r="3" fill="#73bcf7"></circle>
+					</svg>
+					{{t "Running job"}}
+				</div>
+			</div>
+			<div class="ascender-radar__tooltip" data-radar-tooltip hidden></div>
+			<div class="pf-v6-c-empty-state ascender-radar__empty" data-radar-empty hidden>
+				<div class="pf-v6-c-empty-state__content">
+					<div class="pf-v6-c-empty-state__body">
+						{{t "No instances or inventories to show."}}
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</section>
+<style>
+	.ascender-radar__card { overflow: hidden; }
+	.ascender-radar__chart { position: relative; flex: 1 1 0%; min-height: max(480px, calc(100vh - 290px));
+		background: radial-gradient(ellipse at center, var(--ascender-radar-bg-inner) 0%, var(--ascender-radar-bg-outer) 75%); }
+	.ascender-radar__svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+	.ascender-radar__svg:active { cursor: grabbing; }
+	:root { --ascender-radar-bg-inner: #f4f8fc; --ascender-radar-bg-outer: #e4ebf3; --ascender-radar-ring: rgba(0, 102, 204, 0.10); --ascender-radar-sweep: rgba(0, 102, 204, 0.10); --ascender-radar-label: #151515; --ascender-radar-idle: #b8bbbe; --ascender-radar-inv: #ffffff; --ascender-radar-panel: rgba(255, 255, 255, 0.92); }
+	:root.pf-v6-theme-dark { --ascender-radar-bg-inner: #1b2733; --ascender-radar-bg-outer: #0b1117; --ascender-radar-ring: rgba(115, 188, 247, 0.12); --ascender-radar-sweep: rgba(115, 188, 247, 0.14); --ascender-radar-label: #e0e0e0; --ascender-radar-idle: #4f5255; --ascender-radar-inv: #26323d; --ascender-radar-panel: rgba(21, 27, 33, 0.92); }
+	.ascender-radar__stats { display: flex; gap: 32px; padding: 12px 24px; border-bottom: 1px solid var(--pf-t--global--border--color--default); flex-wrap: wrap; }
+	.ascender-radar__stats div { display: flex; flex-direction: column; }
+	.ascender-radar__stats span { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+	.ascender-radar__stats small { color: var(--pf-t--global--text--color--subtle); }
+	.ascender-radar__stats [data-radar-stat="running"] { color: #2b9af3; }
+	.ascender-radar__stats [data-radar-stat="successful"] { color: #3e8635; }
+	.ascender-radar__stats [data-radar-stat="failed"] { color: #c9190b; }
+	.ascender-radar__live { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--pf-t--global--text--color--subtle); }
+	.ascender-radar__live-dot { width: 8px; height: 8px; border-radius: 50%; background: #8a8d90; }
+	.ascender-radar__live.is-live .ascender-radar__live-dot { background: #3e8635; animation: ascender-radar-pulse 1.6s infinite; }
+	@keyframes ascender-radar-pulse { 0% { box-shadow: 0 0 0 0 rgba(62, 134, 53, 0.6); } 70% { box-shadow: 0 0 0 8px rgba(62, 134, 53, 0); } 100% { box-shadow: 0 0 0 0 rgba(62, 134, 53, 0); } }
+	.ascender-radar__legend, .ascender-radar__tooltip { position: absolute; background: var(--ascender-radar-panel); border: 1px solid var(--pf-t--global--border--color--default); border-radius: 6px; padding: 10px 12px; font-size: 0.8rem; color: var(--pf-t--global--text--color--regular); backdrop-filter: blur(4px); }
+	.ascender-radar__legend { top: 12px; left: 12px; width: 200px; display: flex; flex-direction: column; gap: 4px; }
+	.ascender-radar__legend small { color: var(--pf-t--global--text--color--subtle); margin-top: 4px; }
+	.ascender-radar__legend-row { display: flex; align-items: center; gap: 8px; }
+	.ascender-radar__legend-instance { fill: #3e8635; stroke: #fff; stroke-width: 2; }
+	.ascender-radar__legend-inventory { fill: var(--ascender-radar-inv); stroke: #6a6e73; stroke-width: 1.5; stroke-linejoin: round; }
+	.ascender-radar__legend-scale { height: 8px; border-radius: 4px; }
+	.ascender-radar__legend-scale--capacity { background: linear-gradient(90deg, #3e8635, #f0ab00, #c9190b); }
+	.ascender-radar__legend-scale--jobs { background: linear-gradient(90deg, #73bcf7, #8476d1, #ec7a08); }
+	.ascender-radar__legend-ticks { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--pf-t--global--text--color--subtle); }
+	.ascender-radar__tooltip { pointer-events: none; max-width: 320px; z-index: 2; }
+	.ascender-radar__tooltip h4 { font-weight: 600; margin-bottom: 4px; }
+	.ascender-radar__tooltip ul { margin: 4px 0 0; padding-left: 16px; }
+	.ascender-radar__tooltip .is-running { color: #2b9af3; }
+	.ascender-radar__tooltip .is-failed { color: #c9190b; }
+	.ascender-radar__tooltip .is-successful { color: #3e8635; }
+	.ascender-radar__hint { margin-top: 6px; color: var(--pf-t--global--text--color--subtle); font-style: italic; }
+	.ascender-radar__empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+	.ascender-radar__label { fill: var(--ascender-radar-label); font-size: 11px; paint-order: stroke; stroke: var(--ascender-radar-bg-inner); stroke-width: 3px; pointer-events: none; }
+	.ascender-radar__ring { fill: none; stroke: var(--ascender-radar-ring); stroke-width: 1; stroke-dasharray: 3 6; }
+	.ascender-radar__node { cursor: pointer; }
+	.ascender-radar__link { fill: none; stroke-linecap: round; transition: stroke-width 0.6s, stroke 0.6s, opacity 0.6s; }
+	.ascender-radar__link.is-running { stroke-dasharray: 10 8; animation: ascender-radar-flow 0.9s linear infinite; }
+	@keyframes ascender-radar-flow { to { stroke-dashoffset: -18; } }
+	.ascender-radar__inventory.is-idle .shape { stroke: var(--ascender-radar-idle); }
+	.ascender-radar__inventory.is-idle text { opacity: 0.55; }
+	.ascender-radar__dim { opacity: 0.12; }
+</style>
+{{end}}

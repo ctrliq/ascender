@@ -80,6 +80,7 @@
 			<script src="/static/js/vendor/d3.min.js"></script>
 			<script src="/static/js/topology.js"></script>
 		{{end}}
+		{{if .Loads "job-radar"}}<script src="/static/js/job-radar.js"></script>{{end}}
 		{{if .Data.metricsPage}}<script src="/static/js/metrics.js"></script>{{end}}
 		{{if .Data.dashboard}}<script src="/static/js/dashboard.js"></script>{{end}}
 	</body>
