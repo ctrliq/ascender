@@ -231,7 +231,9 @@ func (s *Server) workflowJobRelaunch(w http.ResponseWriter, r *http.Request) err
 		heldID := newJob.ID
 		defer func() {
 			if !released {
-				_, _ = s.DB.Pool.Exec(context.WithoutCancel(ctx), `UPDATE main_unifiedjob SET status = 'failed', failed = true, finished = now(),
+				fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refusalTimeout)
+				defer cancel()
+				_, _ = s.DB.Pool.Exec(fctx, `UPDATE main_unifiedjob SET status = 'failed', failed = true, finished = now(),
 					job_explanation = 'The relaunch did not complete.', start_args = '', modified = now() WHERE id = $1 AND status = 'new'`, heldID)
 			}
 		}()
