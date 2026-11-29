@@ -168,6 +168,25 @@ func (s *Server) policyLaunchCheck(ctx context.Context, tx db.Querier, jobID int
 	return &APIError{Status: http.StatusBadRequest, Body: policyRefusal(d)}
 }
 
+type heldCreationKey struct{}
+
+// withHeldCreation has the workflow job creators save the run with status
+// new, which the workflow manager does not start, rather than pending: a
+// workflow relaunch with variables releases it only once they are written
+// and the policies have seen them.
+func withHeldCreation(ctx context.Context) context.Context {
+	return context.WithValue(ctx, heldCreationKey{}, true)
+}
+
+// createdStatus is the status a workflow job is created with: pending,
+// or new when the context holds the creation.
+func createdStatus(ctx context.Context) string {
+	if held, _ := ctx.Value(heldCreationKey{}).(bool); held {
+		return "new"
+	}
+	return "pending"
+}
+
 // withoutPolicyLaunchCheck unmarks a context, for a creator whose job is
 // checked after the request changes it further.
 func withoutPolicyLaunchCheck(ctx context.Context) context.Context {

@@ -1117,7 +1117,7 @@ func (s *Server) CreateWorkflowJobFromTemplate(ctx context.Context, actorID *int
 	wj.UnifiedJobTemplateID = &t.ID
 	wj.LaunchType = launchType
 	wj.CreatedByID, wj.ModifiedByID = actorID, actorID
-	wj.Status = "pending"
+	wj.Status = createdStatus(ctx)
 	if eager != nil {
 		eager(wj)
 	}

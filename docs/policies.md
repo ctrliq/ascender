@@ -117,10 +117,14 @@ evaluated as the transaction sees it, and a denial rolls the launch back.
 Launches nobody waits on (schedules, workflow nodes, webhooks, callbacks,
 dependencies) are not marked and are checked when they start.
 
-A workflow relaunch with `extra_vars` is the exception: its run is created
-unchecked, the relaunch variables are written, and then it is checked
-(`policyLaunchCheckCommitted`). A denial fails the new run where it stands
-and answers the same 400; its decision keeps the job id.
+A workflow relaunch with `extra_vars` is the exception. Its run is created
+held, with status `new` (`withHeldCreation`), which the workflow manager
+does not start. The relaunch variables are written, the run is checked as
+it will run (`policyLaunchCheckCommitted`), and only then is it released
+to `pending`. A denial fails the held run through `FailRefusedJob` and
+answers the same 400; its decision keeps the job id. A held run the
+request does not release, because of an error, is failed rather than left
+`new`.
 
 The launch check reads everything (the settings, the policies, the job)
 through the launch's own transaction, so it takes no second pool

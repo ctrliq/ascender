@@ -1201,7 +1201,7 @@ func (s *Server) createJobFromTemplate(ctx context.Context, actorID *int64, t *m
 		w.Name = t.Name
 		w.Description = t.Description
 		w.LaunchType = launchType
-		w.Status = "pending"
+		w.Status = createdStatus(ctx)
 		w.CreatedByID = actorID
 		w.UnifiedJobTemplateID = &t.ID
 		w.OrganizationID = t.OrganizationID
