@@ -245,8 +245,9 @@ func (s *Server) workflowJobRelaunch(w http.ResponseWriter, r *http.Request) err
 		}
 		if policyLaunchChecked(ctx) {
 			if err := s.policyLaunchCheckCommitted(ctx, newJob.ID); err != nil {
-				// A refusal has failed the run (FailRefusedJob).
-				released = true
+				// A refusal has failed the run (FailRefusedJob), which the
+				// cleanup's status guard leaves alone; a refusal that
+				// could not be written leaves the run new, for the cleanup.
 				return err
 			}
 		}
