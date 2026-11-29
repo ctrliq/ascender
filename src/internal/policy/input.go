@@ -10,6 +10,7 @@ import (
 	"github.com/ctrliq/ascender/internal/crypto"
 	"github.com/ctrliq/ascender/internal/db"
 	"github.com/ctrliq/ascender/internal/pyyaml"
+	"github.com/jackc/pgx/v5"
 )
 
 // Job types, as the input document's job_type_name and a policy's
@@ -128,8 +129,8 @@ func BuildInput(ctx context.Context, q db.Querier, jobID int64, now time.Time) (
 		in["workflow_job"] = map[string]any{"id": wf.id, "name": wf.name}
 		if wf.templateID != nil {
 			in["workflow_job_template"] = map[string]any{"id": *wf.templateID, "name": wf.templateName}
-			sub.WorkflowTemplateIDs = append(sub.WorkflowTemplateIDs, *wf.templateID)
 		}
+		sub.WorkflowTemplateIDs = append(sub.WorkflowTemplateIDs, b.enclosingWorkflowTemplates(jobID)...)
 	}
 	switch jt {
 	case TypeJob:
@@ -380,6 +381,29 @@ func (b *inputBuilder) workflowParent(jobID int64) *workflowParent {
 		wf.templateName = *tname
 	}
 	return wf
+}
+
+// enclosingWorkflowTemplates are the templates of every workflow the job
+// runs inside, the nearest first: a workflow template's scope covers the
+// jobs of the workflows it nests too.
+func (b *inputBuilder) enclosingWorkflowTemplates(jobID int64) []int64 {
+	rows, err := b.q.Query(b.ctx, `WITH RECURSIVE up(job_id, depth) AS (
+			SELECT n.workflow_job_id, 1 FROM main_workflowjobnode n WHERE n.job_id = $1
+			UNION
+			SELECT n.workflow_job_id, up.depth + 1 FROM main_workflowjobnode n JOIN up ON n.job_id = up.job_id WHERE up.depth < 32
+		)
+		SELECT wj.workflow_job_template_id FROM up JOIN main_workflowjob wj ON wj.unifiedjob_ptr_id = up.job_id
+		WHERE wj.workflow_job_template_id IS NOT NULL GROUP BY wj.workflow_job_template_id ORDER BY min(up.depth)`, jobID)
+	if err != nil {
+		b.fail(err)
+		return nil
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		b.fail(err)
+		return nil
+	}
+	return ids
 }
 
 func (b *inputBuilder) inventory(id *int64) any {
