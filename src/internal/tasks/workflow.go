@@ -570,11 +570,18 @@ func (d *Dispatcher) processWorkflow(ctx context.Context, id int64) error {
 	}
 	if wj.Status == "pending" {
 		// Policy enforcement, before the job leaves pending, when it
-		// could start (blocked, it waits unchecked, without a decision
-		// every pass).
-		if startable, err := workflowStartable(ctx, q, id); err != nil {
+		// could start. A blocked job waits for a later pass, without a
+		// decision every pass, and is never started by this one: its
+		// blocker may finish before startWorkflowJob, which would then
+		// start it unchecked.
+		startable, err := workflowStartable(ctx, q, id)
+		if err != nil {
 			return err
-		} else if startable && d.API != nil {
+		}
+		if !startable {
+			return explainBlockedWorkflow(ctx, q, id, d.CT.ID("main.workflowjob"))
+		}
+		if d.API != nil {
 			if refused, err := d.policyRefused(ctx, id); refused || err != nil {
 				return err
 			}
