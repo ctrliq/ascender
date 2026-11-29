@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/ctrliq/ascender/internal/db"
 	"github.com/ctrliq/ascender/internal/models"
@@ -45,8 +46,10 @@ func (s *Server) ControlPlaneExecutionEnvironmentID(ctx context.Context) *int64 
 // organization's default, then the global default; for an ad hoc command
 // the organizations' defaults, then the global default; for a project
 // update the control plane's. Inventory updates have theirs from when
-// they were created. Nil when there is none.
-func (s *Server) EffectiveExecutionEnvironmentID(ctx context.Context, q db.Querier, jobID int64, jobType string) *int64 {
+// they were created. Nil when there is none; an error when a read fails,
+// so that the policy check does not take a failed read for no
+// environment.
+func (s *Server) EffectiveExecutionEnvironmentID(ctx context.Context, q db.Querier, jobID int64, jobType string) (*int64, error) {
 	var candidates []*int64
 	switch jobType {
 	case policy.TypeJob:
@@ -59,7 +62,7 @@ func (s *Server) EffectiveExecutionEnvironmentID(ctx context.Context, q db.Queri
 			LEFT JOIN main_inventory i ON i.id = j.inventory_id
 			LEFT JOIN main_organization io ON io.id = i.organization_id
 			WHERE j.unifiedjob_ptr_id = $1`, jobID).Scan(&tmpl, &proj, &org, &invOrg); err != nil {
-			return nil
+			return nil, fmt.Errorf("execution environment of job %d: %w", jobID, err)
 		}
 		candidates = []*int64{tmpl, proj, org, invOrg}
 	case policy.TypeAdHocCommand:
@@ -70,21 +73,21 @@ func (s *Server) EffectiveExecutionEnvironmentID(ctx context.Context, q db.Queri
 			LEFT JOIN main_inventory i ON i.id = a.inventory_id
 			LEFT JOIN main_organization io ON io.id = i.organization_id
 			WHERE a.unifiedjob_ptr_id = $1`, jobID).Scan(&org, &invOrg); err != nil {
-			return nil
+			return nil, fmt.Errorf("execution environment of ad hoc command %d: %w", jobID, err)
 		}
 		candidates = []*int64{org, invOrg}
 	case policy.TypeProjectUpdate:
-		return models.ControlPlaneExecutionEnvironmentID(ctx, q)
+		return models.LookupControlPlaneExecutionEnvironment(ctx, q)
 	default:
-		return nil
+		return nil, nil
 	}
 	for _, id := range candidates {
 		if id != nil {
-			return id
+			return id, nil
 		}
 	}
 	if n := s.Settings.Int(ctx, "DEFAULT_EXECUTION_ENVIRONMENT"); n > 0 {
-		return &n
+		return &n, nil
 	}
 	var images []string
 	if global, _, err := s.defaultExecutionEnvironments(ctx); err == nil {
@@ -92,5 +95,5 @@ func (s *Server) EffectiveExecutionEnvironmentID(ctx context.Context, q db.Queri
 			images = append(images, g[1])
 		}
 	}
-	return models.DefaultExecutionEnvironmentID(ctx, q, images)
+	return models.LookupDefaultExecutionEnvironment(ctx, q, images)
 }

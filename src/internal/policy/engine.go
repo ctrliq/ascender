@@ -56,8 +56,9 @@ type Engine struct {
 	lastMode atomic.Pointer[string]
 	// ResolveExecutionEnvironment, if set, gives the execution environment
 	// a job without one would run in, read through q: the document shows
-	// that one, as the old application resolved it before evaluating.
-	ResolveExecutionEnvironment func(ctx context.Context, q db.Querier, jobID int64, jobType string) *int64
+	// that one, as the old application resolved it before evaluating. An
+	// error is a failed read, which makes the decision an error decision.
+	ResolveExecutionEnvironment func(ctx context.Context, q db.Querier, jobID int64, jobType string) (*int64, error)
 }
 
 // launchOPABudget bounds the external engine at launch: the check runs in
@@ -250,15 +251,24 @@ func (e *Engine) Evaluate(ctx context.Context, req Request) (*Decision, error) {
 			// job was decided on.
 			return nil, nil
 		}
+		// A job without an execution environment runs in the one the
+		// runner resolves; a failed read of it is an error decision, not
+		// a document without one.
+		var eeErr error
 		if in["execution_environment"] == nil && e.ResolveExecutionEnvironment != nil {
-			if id := e.ResolveExecutionEnvironment(ctx, q, req.JobID, sub.JobType); id != nil {
+			var id *int64
+			if id, eeErr = e.ResolveExecutionEnvironment(ctx, q, req.JobID, sub.JobType); eeErr == nil && id != nil {
 				b := &inputBuilder{ctx: ctx, q: q}
 				in["execution_environment"] = b.executionEnvironment(id)
-				d.ExecutionEnvironmentID = id
+				if eeErr = b.err; eeErr == nil {
+					d.ExecutionEnvironmentID = id
+				}
 			}
 		}
 		d.Subject, d.Input = sub, in
-		if cfg.Mode == ModeInternal {
+		if eeErr != nil {
+			d.Errors = append(d.Errors, fmt.Sprintf("execution environment: %v", eeErr))
+		} else if cfg.Mode == ModeInternal {
 			e.evaluateInternal(ctx, q, d, start)
 		} else {
 			opa, octx := cfg.OPA, ctx

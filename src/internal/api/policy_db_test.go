@@ -256,6 +256,29 @@ func TestPolicyLaunchRefusal(t *testing.T) {
 	if err := q.QueryRow(ctx, `SELECT execution_environment_id FROM main_unifiedjob WHERE id = $1`, launched).Scan(&kept); err != nil || kept == nil || *kept != ee {
 		t.Fatalf("execution environment kept: %v %v, want %d", kept, err, ee)
 	}
+	// A failed read of the environment is an error decision, which fails
+	// closed; it is not a document without an environment.
+	if code, body := d.do("PATCH", "/api/v2/policy_settings/", map[string]any{"POLICY_ON_ERROR": "fail_closed"}); code != 200 {
+		t.Fatalf("fail closed: %d %s", code, body)
+	}
+	eng := d.PolicyEngine()
+	resolve := eng.ResolveExecutionEnvironment
+	eng.ResolveExecutionEnvironment = func(context.Context, db.Querier, int64, string) (*int64, error) {
+		return nil, errors.New("zz lookup failed")
+	}
+	if _, err := q.Exec(ctx, `UPDATE main_unifiedjob SET execution_environment_id = NULL WHERE id = $1`, launched); err != nil {
+		t.Fatal(err)
+	}
+	expl := d.PolicyStartCheck(ctx, launched)
+	eng.ResolveExecutionEnvironment = resolve
+	if expl == "" {
+		t.Fatal("start allowed although the execution environment could not be read")
+	}
+	var errResult, errs string
+	if err := q.QueryRow(ctx, `SELECT result, errors::text FROM ascender_policy_decision WHERE unified_job_id = $1 ORDER BY id DESC LIMIT 1`, launched).Scan(&errResult, &errs); err != nil ||
+		errResult != policy.ResultError || !strings.Contains(errs, "zz lookup failed") {
+		t.Fatalf("decision on a failed environment read: %q %s %v", errResult, errs, err)
+	}
 	if code, body := d.do("DELETE", fmt.Sprintf("/api/v2/policies/%d/", eePolicy), nil); code != 204 {
 		t.Fatalf("delete image policy: %d %s", code, body)
 	}
