@@ -566,6 +566,19 @@ func (b *inputBuilder) adHocCommand(in map[string]any, sub *Subject, id int64) e
 		return err
 	}
 	sub.InventoryID = invID
+	// An ad hoc command keeps no organization of its own (nor did the old
+	// application's): it is its inventory's, for the document and for
+	// organization scopes.
+	if sub.OrganizationID == nil && invID != nil {
+		var orgID *int64
+		if err := b.q.QueryRow(b.ctx, `SELECT (SELECT organization_id FROM main_inventory WHERE id = $1)`, *invID).Scan(&orgID); err != nil {
+			return err
+		}
+		if orgID != nil {
+			sub.OrganizationID = orgID
+			in["organization"] = b.organization(orgID)
+		}
+	}
 	in["job_type"] = jobType
 	in["limit"] = limit
 	in["module_name"] = module

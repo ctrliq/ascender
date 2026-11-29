@@ -200,7 +200,9 @@ A policy (`ascender_policy`) has:
 - a scope: global, or one organization, inventory, project, job template,
   workflow job template or inventory source. A job belongs to a scope
   object when it is one of its jobs: a workflow job template's scope covers
-  the workflow's own job and the jobs its nodes spawn. The scope id is not
+  the workflow's own job and the jobs its nodes spawn. An ad hoc command,
+  which keeps no organization, belongs to its inventory's (and the input
+  document's `organization` is that one). The scope id is not
   a foreign key: a policy whose object is deleted applies to nothing and
   says so (`scope_exists`), rather than going with it or widening to every
   job;
