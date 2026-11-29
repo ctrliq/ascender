@@ -2,7 +2,7 @@ module github.com/ctrliq/ascender
 
 go 1.27.0
 
-toolchain go1.27.3
+toolchain go1.27.4
 
 require (
 	github.com/beevik/etree v1.8.1
