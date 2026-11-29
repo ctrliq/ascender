@@ -129,13 +129,14 @@ func Insert(ctx context.Context, q db.Querier, p *Policy) error {
 		Scan(&p.ID, &p.Created, &p.Modified, &p.Version)
 }
 
-// Update saves a policy as a new version.
+// Update saves a policy as a new version, if it is still at the version
+// it was read at (p.Version); db.IsNoRows(err) when it is not.
 func Update(ctx context.Context, q db.Querier, p *Policy) error {
 	jt, _ := json.Marshal(p.JobTypes)
 	return q.QueryRow(ctx, `UPDATE ascender_policy SET modified = now(), modified_by_id = $2, name = $3, description = $4, enabled = $5, enforcement = $6,
 		scope_type = $7, scope_id = $8, job_types = $9::jsonb, expression = $10, builder = $11::jsonb, message = $12, version = version + 1
-		WHERE id = $1 RETURNING modified, version`,
-		p.ID, p.ModifiedByID, p.Name, p.Description, p.Enabled, p.Enforcement, p.ScopeType, p.ScopeID, string(jt), p.Expression, nullJSON(p.Builder), p.Message).
+		WHERE id = $1 AND version = $13 RETURNING modified, version`,
+		p.ID, p.ModifiedByID, p.Name, p.Description, p.Enabled, p.Enforcement, p.ScopeType, p.ScopeID, string(jt), p.Expression, nullJSON(p.Builder), p.Message, p.Version).
 		Scan(&p.Modified, &p.Version)
 }
 

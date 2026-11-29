@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/ctrliq/ascender/internal/auth"
+	"github.com/ctrliq/ascender/internal/db"
 	"github.com/ctrliq/ascender/internal/policy"
 )
 
@@ -136,6 +137,32 @@ func TestPolicyEnforcement(t *testing.T) {
 	}
 	if expl := d.PolicyStartCheck(ctx, jobID); expl != "" {
 		t.Fatalf("disabled policy refused: %q", expl)
+	}
+
+	// A save from a stale read changes nothing; the API reads it again.
+	stale, err := policy.Get(ctx, q, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, body := d.do("PATCH", fmt.Sprintf("/api/v2/policies/%d/", id), map[string]any{"description": "first"}); code != 200 {
+		t.Fatalf("describe: %d %s", code, body)
+	}
+	stale.Enabled = true
+	if err := policy.Update(ctx, q, stale); !db.IsNoRows(err) {
+		t.Fatalf("stale save: %v", err)
+	}
+	if p, _ := policy.Get(ctx, q, id); p == nil || p.Enabled || p.Description != "first" {
+		t.Fatalf("after the stale save: %+v", p)
+	}
+
+	// A delete records the policy as it was deleted.
+	gone := create("zz-test-gone", `false`)
+	if code, body := d.do("DELETE", fmt.Sprintf("/api/v2/policies/%d/", gone), nil); code != 204 {
+		t.Fatalf("delete: %d %s", code, body)
+	}
+	var snapName string
+	if err := q.QueryRow(ctx, `SELECT snapshot->>'name' FROM ascender_policy_audit WHERE object_type = 'policy' AND object_id = $1 AND action = 'delete'`, gone).Scan(&snapName); err != nil || snapName != "zz-test-gone" {
+		t.Fatalf("delete audit: %q %v", snapName, err)
 	}
 
 	// A policy failing at run time: refused when failing closed, allowed

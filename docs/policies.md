@@ -210,7 +210,10 @@ A policy (`ascender_policy`) has:
 - the job types it applies to (none means every type);
 - a CEL expression that is **true when a job violates the policy**, and the
   builder tree it was generated from, if any;
-- a violation message and a version, incremented at every save.
+- a violation message and a version, incremented at every save. A save
+  only applies to the version it read: when another save came in between,
+  the request reads the policy again and applies its changes to that, so
+  neither undoes the other (409 after five tries).
 
 Expressions are compiled with `cel-go` in the environment `policy.Env`:
 `input` is the document with its null values dropped and whole numbers as

@@ -366,41 +366,53 @@ func (s *Server) policyUpdate(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	p, err := s.loadPolicy(r)
-	if err != nil {
-		return err
-	}
 	body, err := ReadBody(r)
 	if err != nil {
 		return err
 	}
 	ctx := r.Context()
-	before := p.Snapshot()
-	f := NewForm(body, r.Method == http.MethodPatch)
-	s.policyFromForm(ctx, f, p)
-	if err := f.Err(); err != nil {
-		return err
-	}
-	if s.policyNameTaken(ctx, p.Name, p.ID) {
-		return FieldErrors{"name": {"Policy with this Name already exists."}}.Err()
-	}
-	changes := snapshotDiff(before, p.Snapshot())
-	delete(changes, "version")
-	if len(changes) > 0 {
-		p.ModifiedByID = &u.ID
-		err = s.DB.Tx(ctx, func(tx pgx.Tx) error {
-			if err := policy.Update(ctx, tx, p); err != nil {
-				return err
-			}
-			changes["version"] = []any{p.Version - 1, p.Version}
-			return s.auditPolicy(ctx, tx, u, "update", p, changes)
-		})
+	// The change applies to the policy as it is when saved: a save that
+	// finds it changed since it was read (another request's) reads it
+	// again and applies the request to that, so that neither undoes the
+	// other and the audit entry's changes are the ones this save made.
+	for attempt := 0; ; attempt++ {
+		p, err := s.loadPolicy(r)
 		if err != nil {
 			return err
 		}
+		before := p.Snapshot()
+		f := NewForm(body, r.Method == http.MethodPatch)
+		s.policyFromForm(ctx, f, p)
+		if err := f.Err(); err != nil {
+			return err
+		}
+		if s.policyNameTaken(ctx, p.Name, p.ID) {
+			return FieldErrors{"name": {"Policy with this Name already exists."}}.Err()
+		}
+		changes := snapshotDiff(before, p.Snapshot())
+		delete(changes, "version")
+		if len(changes) > 0 {
+			p.ModifiedByID = &u.ID
+			err = s.DB.Tx(ctx, func(tx pgx.Tx) error {
+				if err := policy.Update(ctx, tx, p); err != nil {
+					return err
+				}
+				changes["version"] = []any{p.Version - 1, p.Version}
+				return s.auditPolicy(ctx, tx, u, "update", p, changes)
+			})
+			if db.IsNoRows(err) && attempt < 4 {
+				continue
+			}
+			if db.IsNoRows(err) {
+				return Detail(http.StatusConflict, "The policy is being changed by another request; try again.")
+			}
+			if err != nil {
+				return err
+			}
+		}
+		WriteJSON(w, 200, s.serializePolicy(s.NewSerCtx(r, true), u, p))
+		return nil
 	}
-	WriteJSON(w, 200, s.serializePolicy(s.NewSerCtx(r, true), u, p))
-	return nil
 }
 
 func (s *Server) policyDelete(w http.ResponseWriter, r *http.Request) error {
@@ -414,9 +426,16 @@ func (s *Server) policyDelete(w http.ResponseWriter, r *http.Request) error {
 	}
 	ctx := r.Context()
 	err = s.DB.Tx(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `DELETE FROM ascender_policy WHERE id = $1`, p.ID); err != nil {
+		// The snapshot is of the row deleted, whatever changed it since
+		// it was read.
+		deleted, err := policy.ScanPolicy(tx.QueryRow(ctx, `DELETE FROM ascender_policy p WHERE p.id = $1 RETURNING `+policy.Columns, p.ID))
+		if db.IsNoRows(err) {
+			return NotFoundFor("Policy")
+		}
+		if err != nil {
 			return err
 		}
+		p = deleted
 		// The deleted policy's last version stays in its snapshot.
 		id, ver := p.ID, p.Version
 		if err := policy.RecordAudit(ctx, tx, policy.AuditEntry{ActorID: &u.ID, ActorUsername: u.Username, Action: "delete", ObjectType: "policy",
