@@ -55,8 +55,8 @@ var Settings = []Setting{
 		Help: "PEM private key of the client certificate."},
 	{Key: "OPA_AUTH_CA_CERT", Type: "text", Group: "opa", Label: "CA certificate", Default: "",
 		Help: "PEM certificate authority the OPA server's certificate is checked against. Empty uses the system's."},
-	{Key: "OPA_AUTH_CUSTOM_HEADERS", Type: "object", Group: "opa", Label: "Custom headers", Default: map[string]any{},
-		Help: "Headers sent with every request to the OPA server, as a JSON object. The token's Authorization header overrides one given here."},
+	{Key: "OPA_AUTH_CUSTOM_HEADERS", Type: "object", Group: "opa", Label: "Custom headers", Secret: true, Default: map[string]any{},
+		Help: "Headers sent with every request to the OPA server, as a JSON object. The token's Authorization header overrides one given here. Values are stored encrypted and shown as $encrypted$; send $encrypted$ back to keep a header's stored value."},
 	{Key: "OPA_REQUEST_TIMEOUT", Type: "float", Group: "opa", Label: "Request timeout", Default: 1.5, Min: 0.1, Max: 60,
 		Help: "Seconds to wait for the OPA server."},
 	{Key: "OPA_REQUEST_RETRIES", Type: "integer", Group: "opa", Label: "Request retries", Default: int64(2), Min: 0, Max: 10,
@@ -141,6 +141,13 @@ func LoadValues(ctx context.Context, q db.Querier, secret string) (map[string]an
 				continue
 			}
 			v = plain
+			if s.Type == "object" {
+				var obj map[string]any
+				if err := json.Unmarshal([]byte(plain), &obj); err != nil {
+					continue
+				}
+				v = obj
+			}
 		}
 		vals[key] = normalizeSetting(s, v)
 		set[key] = true
@@ -310,6 +317,14 @@ func WriteSetting(ctx context.Context, tx db.Querier, secret, key string, value 
 		return err
 	}
 	stored := value
+	if obj, ok := value.(map[string]any); ok && s != nil && s.Secret && len(obj) > 0 {
+		// A secret object (the custom headers) is encrypted whole.
+		b, err := json.Marshal(obj)
+		if err != nil {
+			return err
+		}
+		value = string(b)
+	}
 	if sv, ok := value.(string); ok && s != nil && s.Secret && sv != "" {
 		pk := id
 		enc, err := crypto.EncryptField(secret, "value", &pk, sv, false)
@@ -324,6 +339,46 @@ func WriteSetting(ctx context.Context, tx db.Querier, secret, key string, value 
 	}
 	_, err = tx.Exec(ctx, `UPDATE ascender_policy_setting SET value = $2::jsonb WHERE id = $1`, id, raw)
 	return err
+}
+
+// RedactSetting is a value as it is shown: a secret string set as
+// $encrypted$ (empty when not), a secret object with each of its values
+// as $encrypted$.
+func RedactSetting(s Setting, v any) any {
+	if !s.Secret {
+		return v
+	}
+	if obj, ok := v.(map[string]any); ok {
+		out := make(map[string]any, len(obj))
+		for k := range obj {
+			out[k] = "$encrypted$"
+		}
+		return out
+	}
+	if sv, ok := v.(string); ok && sv != "" {
+		return "$encrypted$"
+	}
+	return ""
+}
+
+// KeepEncrypted gives a secret object sent back its stored values where
+// it says $encrypted$; a key not stored keeps the text.
+func KeepEncrypted(s Setting, v, stored any) any {
+	obj, ok := v.(map[string]any)
+	if !ok || !s.Secret {
+		return v
+	}
+	old, _ := stored.(map[string]any)
+	out := make(map[string]any, len(obj))
+	for k, x := range obj {
+		if x == "$encrypted$" {
+			if sv, ok := old[k]; ok {
+				x = sv
+			}
+		}
+		out[k] = x
+	}
+	return out
 }
 
 // ResetSetting removes a stored value, so the default applies.

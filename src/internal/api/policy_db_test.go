@@ -212,24 +212,8 @@ func TestPolicyEnforcement(t *testing.T) {
 // template is a scratch database's, which nothing else keeps from
 // launching.
 func TestPolicyLaunchRefusal(t *testing.T) {
-	r := newParityRig(t, "zz-policy-launch")
-	d := r.d
-	ctx := context.Background()
-	if _, err := r.db.Migrate(ctx, slog.New(slog.NewTextHandler(io.Discard, nil)), true); err != nil {
-		t.Fatal(err)
-	}
-	q := r.db.Pool
-	var roleID int64
-	if err := q.QueryRow(ctx, `SELECT id FROM main_rbac_roles WHERE singleton_name = 'policy_administrator'`).Scan(&roleID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := q.Exec(ctx, `INSERT INTO main_rbac_roles_members (role_id, user_id) VALUES ($1, $2)`, roleID, d.user.ID); err != nil {
-		t.Fatal(err)
-	}
-	var err error
-	if d.user, err = auth.UserByID(ctx, q, d.user.ID); err != nil || !d.user.IsPolicyAdmin {
-		t.Fatalf("not a policy administrator: %v", err)
-	}
+	r := policyRig(t, "zz-policy-launch")
+	d, q, ctx := r.d, r.db.Pool, context.Background()
 	jt := r.jobTemplate(t, "zz-policy-launch-jt", nil)
 	if code, body := d.do("PATCH", "/api/v2/policy_settings/", map[string]any{"POLICY_MODE": "internal"}); code != 200 {
 		t.Fatalf("internal mode: %d %s", code, body)
@@ -293,5 +277,58 @@ func TestPolicyLaunchRefusal(t *testing.T) {
 	}
 	if result != policy.ResultDenied || job != nil {
 		t.Errorf("decision %d: %s, job %v", refusal.Decision, result, job)
+	}
+}
+
+// policyRig is a scratch rig with the Go migrations applied and its user
+// a policy administrator.
+func policyRig(t *testing.T, name string) *parityRig {
+	t.Helper()
+	r := newParityRig(t, name)
+	ctx := context.Background()
+	if _, err := r.db.Migrate(ctx, slog.New(slog.NewTextHandler(io.Discard, nil)), true); err != nil {
+		t.Fatal(err)
+	}
+	q := r.db.Pool
+	var roleID int64
+	if err := q.QueryRow(ctx, `SELECT id FROM main_rbac_roles WHERE singleton_name = 'policy_administrator'`).Scan(&roleID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.Exec(ctx, `INSERT INTO main_rbac_roles_members (role_id, user_id) VALUES ($1, $2)`, roleID, r.d.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	if r.d.user, err = auth.UserByID(ctx, q, r.d.user.ID); err != nil || !r.d.user.IsPolicyAdmin {
+		t.Fatalf("not a policy administrator: %v", err)
+	}
+	return r
+}
+
+// The custom OPA headers are secrets: stored encrypted, shown and audited
+// as $encrypted$ per header, and kept when sent back so.
+func TestPolicyCustomHeadersSecret(t *testing.T) {
+	r := policyRig(t, "zz-policy-headers")
+	d, q, ctx := r.d, r.db.Pool, context.Background()
+	code, body := d.do("PATCH", "/api/v2/policy_settings/", map[string]any{"OPA_AUTH_CUSTOM_HEADERS": map[string]any{"X-Key": "s3cret"}})
+	if code != 200 || strings.Contains(body, "s3cret") || !strings.Contains(body, `"X-Key":"$encrypted$"`) {
+		t.Fatalf("set: %d %s", code, body)
+	}
+	var raw string
+	if err := q.QueryRow(ctx, `SELECT value::text FROM ascender_policy_setting WHERE key = 'OPA_AUTH_CUSTOM_HEADERS'`).Scan(&raw); err != nil || strings.Contains(raw, "s3cret") || !strings.Contains(raw, "$encrypted$") {
+		t.Fatalf("stored: %s %v", raw, err)
+	}
+	code, body = d.do("PATCH", "/api/v2/policy_settings/", map[string]any{"OPA_AUTH_CUSTOM_HEADERS": map[string]any{"X-Key": "$encrypted$", "X-Other": "1"}})
+	if code != 200 || !strings.Contains(body, `"X-Other":"$encrypted$"`) {
+		t.Fatalf("add: %d %s", code, body)
+	}
+	cfg, err := policy.LoadConfig(ctx, q, d.Cfg.SecretKey)
+	if err != nil || cfg.OPA.Headers["X-Key"] != "s3cret" || cfg.OPA.Headers["X-Other"] != "1" {
+		t.Fatalf("headers: %v %v", cfg.OPA.Headers, err)
+	}
+	var leaked bool
+	_ = q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ascender_policy_audit WHERE changes::text LIKE '%s3cret%')
+		OR EXISTS (SELECT 1 FROM main_activitystream WHERE changes LIKE '%s3cret%')`).Scan(&leaked)
+	if leaked {
+		t.Error("a header value reached the audit log or the activity stream")
 	}
 }

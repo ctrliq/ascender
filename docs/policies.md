@@ -322,8 +322,12 @@ All Go-only, with OPTIONS documents in `internal/api/metadata/`:
 - `policy_decisions` filters on its fields and on `?policy=<id>`, the
   decisions that evaluated a policy. The detail adds `input`.
 - `policy_settings` answers every setting, secrets as `$encrypted$` when
-  set. A write validates each key; `null` resets one to its default, and a
-  secret sent back as `$encrypted$` keeps its value. `test_opa` checks the
+  set. The secrets are the token, the client key and the custom headers,
+  whose names show and whose values each read `$encrypted$` (headers carry
+  credentials too); they are stored encrypted whole. A write validates
+  each key; `null` resets one to its default, and a secret (or a header)
+  sent back as `$encrypted$` keeps its value. The audit log and the
+  activity stream show secrets the same way. `test_opa` checks the
   stored settings, or the values the body gives, with OPA's `/health` and
   a query of the default path.
 

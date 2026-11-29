@@ -811,9 +811,9 @@ func (s *Server) policySettingsObject(ctx context.Context) (*OMap, error) {
 	for _, st := range policy.Settings {
 		v := vals[st.Key]
 		if st.Secret {
-			if set[st.Key] && v != "" {
-				v = "$encrypted$"
-			} else {
+			if set[st.Key] {
+				v = policy.RedactSetting(st, v)
+			} else if st.Type != "object" {
 				v = ""
 			}
 		}
@@ -895,6 +895,7 @@ func (s *Server) policySettingsUpdate(w http.ResponseWriter, r *http.Request) er
 			if !ok {
 				continue
 			}
+			v = policy.KeepEncrypted(st, v, before[st.Key])
 			after := v
 			if v == nil {
 				after = st.Default
@@ -912,6 +913,9 @@ func (s *Server) policySettingsUpdate(w http.ResponseWriter, r *http.Request) er
 			shownBefore, shownAfter := before[st.Key], after
 			if st.Secret {
 				shownBefore, shownAfter = "$encrypted$", "$encrypted$"
+				if st.Type == "object" {
+					shownBefore, shownAfter = policy.RedactSetting(st, before[st.Key]), policy.RedactSetting(st, after)
+				}
 			}
 			diff := map[string]any{st.Key: []any{shownBefore, shownAfter}}
 			if err := policy.RecordAudit(ctx, tx, policy.AuditEntry{ActorID: &u.ID, ActorUsername: u.Username, Action: "update", ObjectType: "setting",
@@ -956,11 +960,11 @@ func (s *Server) policyTestOPA(w http.ResponseWriter, r *http.Request) error {
 		return errs.Err()
 	}
 	for k, v := range changes {
+		st, _ := policy.SettingByKey(k)
 		if v == nil {
-			st, _ := policy.SettingByKey(k)
 			v = st.Default
 		}
-		vals[k] = v
+		vals[k] = policy.KeepEncrypted(*st, v, vals[k])
 	}
 	cfg := policy.ConfigFrom(vals)
 	path := cfg.OPA.DefaultPath

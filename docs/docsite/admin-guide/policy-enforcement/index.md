@@ -140,7 +140,7 @@ With **External (Open Policy Agent)** selected, Ascender asks an OPA server abou
 | Authentication token | The token, for **Token**. |
 | Client certificate and key | PEM certificate and key, for **Certificate**. |
 | CA certificate | The certificate authority the server's certificate is checked against. Empty uses the system's. |
-| Custom headers | Headers sent with every request, as a JSON object. |
+| Custom headers | Headers sent with every request, as a JSON object. They are stored encrypted and their values show as `$encrypted$`; leave a value as `$encrypted$` to keep it. |
 | Request timeout | Seconds to wait for the server. 1.5 by default. |
 | Request retries | Times to retry a request that could not connect, timed out or got a server error. 2 by default. When a job starts, all attempts on all paths together get at most 60 seconds; at launch, each path gets one attempt, within 3 seconds in all. |
 
