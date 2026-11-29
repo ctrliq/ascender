@@ -598,19 +598,26 @@ const inventoryBlockerSQL = `COALESCE(
 			AND NOT EXISTS (SELECT 1 FROM main_inventory i WHERE i.id = c.inventory_id AND i.allow_jobs_while_syncing)
 			ORDER BY o.created, o.id LIMIT 1))`
 
+// awaitingNodeSQL is true of a task (alias) that a workflow node spawned
+// and that the node does not link yet: spawnNode creates the task, then
+// links it in a second transaction. Until it is linked, its policy check
+// would not see the workflow it runs in, so nothing starts it; one whose
+// link failed is withdrawn, or failed by failUnlinkedWorkflowChildren.
+func awaitingNodeSQL(alias string) string {
+	return `(` + alias + `.launch_type = 'workflow' AND NOT EXISTS (SELECT 1 FROM main_workflowjobnode wn WHERE wn.job_id = ` + alias + `.id))`
+}
+
 // claimAndPlace moves one pending task to waiting and chooses its instance
 // group and nodes. Call it through claimLocked.
 func (d *Dispatcher) claimAndPlace(ctx context.Context, skip []int64) (id, ctype int64, outcome claimOutcome) {
 	// The oldest pending task that nothing blocks (blockerSQL). Tasks with
-	// launch type "sync" were never the task manager's to start. A job a
-	// workflow node spawned waits for the node to link it (spawnNode's
-	// second transaction), so that its policy check sees the workflow it
-	// runs in; one never linked is claimed after a minute regardless.
+	// launch type "sync" were never the task manager's to start, and a
+	// task a workflow node spawned waits for the node to link it
+	// (awaitingNodeSQL).
 	err := d.DB.Pool.QueryRow(ctx, `UPDATE main_unifiedjob SET status = 'waiting', modified = now()
 		WHERE id = (SELECT uj.id FROM main_unifiedjob uj
 			WHERE uj.status = 'pending' AND uj.polymorphic_ctype_id IN ($1, $2, $3, $4, $5) AND uj.launch_type <> 'sync' AND NOT (uj.id = ANY($6::bigint[]))
-			AND NOT (uj.launch_type = 'workflow' AND uj.created > now() - interval '1 minute'
-				AND NOT EXISTS (SELECT 1 FROM main_workflowjobnode wn WHERE wn.job_id = uj.id))
+			AND NOT `+awaitingNodeSQL("uj")+`
 			AND (`+blockerSQL+`) IS NULL
 			ORDER BY uj.id FOR UPDATE SKIP LOCKED LIMIT 1)
 		RETURNING id, polymorphic_ctype_id`, d.claimTypes(skip)...).Scan(&id, &ctype)
