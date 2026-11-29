@@ -84,7 +84,9 @@ func (p *Program) Eval(ctx context.Context, input map[string]any, now time.Time)
 	return b, nil
 }
 
-// CELInput is the document as expressions see it: nulls dropped, and
+// CELInput is the document as expressions see it: null fields dropped
+// (so has() and optional access read them as absent; list elements keep
+// their nulls and positions), and
 // whole numbers as integers, whether they came from the database or from
 // JSON, so input.forks > 5 and input.extra_vars.count == 3 behave alike
 // in either.
@@ -110,9 +112,7 @@ func celValue(v any) any {
 	case []any:
 		l := make([]any, 0, len(t))
 		for _, x := range t {
-			if x != nil {
-				l = append(l, celValue(x))
-			}
+			l = append(l, celValue(x))
 		}
 		return l
 	case float64:

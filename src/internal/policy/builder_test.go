@@ -214,3 +214,13 @@ func TestEngineLastSeenDisabled(t *testing.T) {
 		}
 	}
 }
+
+// Nulls inside lists keep their positions: the expression sees the list
+// the job will run with.
+func TestCELInputKeepsListNulls(t *testing.T) {
+	in := CELInput(map[string]any{"extra_vars": map[string]any{"targets": []any{nil, "prod"}, "gone": nil}})
+	ok, err := TestExpression(context.Background(), `size(input.extra_vars.targets) == 2 && input.extra_vars.targets[1] == "prod" && input.extra_vars.targets[0] == null && !has(input.extra_vars.gone)`, in, time.Now())
+	if err != nil || !ok {
+		t.Fatalf("got %v, %v", ok, err)
+	}
+}
