@@ -173,7 +173,7 @@ Both engines see the same description of the job, recorded with each decision. F
 - `id`, `name`, `job_type_name` (`job`, `workflow_job`, `project_update`, `inventory_update`, `ad_hoc_command` or `system_job`) and `launch_type` (`manual`, `relaunch`, `scheduled`, `workflow` and so on).
 - `created_by`: the user who launched the job, with `username`, `is_superuser` and `teams`. It is empty for jobs started by schedules and dependencies.
 - `organization`, `inventory` (with `total_hosts` and its sources), `project` (with `scm_url` and `scm_branch`), `job_template`, `workflow_job_template` and `schedule`.
-- `execution_environment` (with `image`), `instance_group` (when the job starts), `credentials` (names and types, never secrets) and `labels`.
+- `execution_environment` (with `image`; when the job names none, the one it will run in: its template's, its project's or organization's default, or the global default), `instance_group` (when the job starts), `credentials` (names and types, never secrets) and `labels`.
 - `extra_vars`, `limit`, `forks`, `playbook`, `job_tags`, `skip_tags` and `scm_branch` for playbook runs; `module_name` and `module_args` for commands; `source` and `inventory_source` for inventory syncs.
 
 Survey passwords and encrypted values in `extra_vars` appear as `$encrypted$`.

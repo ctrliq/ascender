@@ -162,7 +162,7 @@ reads the same document. The common fields:
 | `created_by`                                  | `id`, `username`, `is_superuser`, `is_system_auditor`, `teams` (`id`, `name`), or null.          |
 | `launched_by`                                 | `id`, `name`, `type` (`user`, `schedule`, `workflow_job`), or null.                             |
 | `organization`, `schedule`                    | `id`, `name`, or null.                                                                           |
-| `execution_environment`                       | `id`, `name`, `image`, `pull`.                                                                   |
+| `execution_environment`                       | `id`, `name`, `image`, `pull`: the job's own, else the one it would run in (`EffectiveExecutionEnvironmentID`), which the start check, when it allows the job, saves on the job for the run. |
 | `instance_group`                              | `id`, `name`, `is_container_group`, `max_concurrent_jobs`, `max_forks`; null at launch.          |
 | `credentials`                                 | `id`, `name`, `description`, `organization`, `credential_type`, `credential_type_name`, `kind`, `cloud`, `kubernetes`, `managed`; never inputs. |
 | `labels`                                      | `id`, `name`, `organization`.                                                                    |

@@ -18,7 +18,8 @@ import (
 // PolicyEngine is the server's policy engine, made on first use.
 func (s *Server) PolicyEngine() *policy.Engine {
 	s.policyOnce.Do(func() {
-		s.policy = &policy.Engine{DB: s.DB, Secret: s.Cfg.SecretKey, Log: s.Log, OnDecision: s.shipPolicyDecision}
+		s.policy = &policy.Engine{DB: s.DB, Secret: s.Cfg.SecretKey, Log: s.Log, OnDecision: s.shipPolicyDecision,
+			ResolveExecutionEnvironment: s.EffectiveExecutionEnvironmentID}
 	})
 	return s.policy
 }
@@ -307,6 +308,15 @@ func (s *Server) PolicyStartCheck(ctx context.Context, jobID int64) string {
 		return ""
 	}
 	if d.Allowed() {
+		// The run keeps the execution environment the policies saw (as
+		// the old application saved it before evaluating); one set since
+		// is left alone.
+		if d.ExecutionEnvironmentID != nil {
+			if _, err := s.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob SET execution_environment_id = $2 WHERE id = $1 AND execution_environment_id IS NULL`,
+				jobID, *d.ExecutionEnvironmentID); err != nil && s.Log != nil {
+				s.Log.ErrorContext(ctx, "keep the resolved execution environment", "job", jobID, "err", err)
+			}
+		}
 		s.LogLifecycle(ctx, jobID, "policy_allowed")
 		return ""
 	}

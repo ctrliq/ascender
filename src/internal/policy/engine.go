@@ -54,6 +54,10 @@ type Engine struct {
 	// lastMode is the mode the settings last read gave, for when they
 	// cannot be read.
 	lastMode atomic.Pointer[string]
+	// ResolveExecutionEnvironment, if set, gives the execution environment
+	// a job without one would run in, read through q: the document shows
+	// that one, as the old application resolved it before evaluating.
+	ResolveExecutionEnvironment func(ctx context.Context, q db.Querier, jobID int64, jobType string) *int64
 }
 
 // launchOPABudget bounds the external engine at launch: the check runs in
@@ -123,6 +127,10 @@ type Decision struct {
 	Warnings    []string
 	Errors      []string
 	Duration    time.Duration
+	// ExecutionEnvironmentID is the execution environment resolved for a
+	// job that had none (Engine.ResolveExecutionEnvironment): the one the
+	// document showed, for the start check to keep for the run.
+	ExecutionEnvironmentID *int64
 	// committed: the job is kept whatever the result (Request.Committed).
 	committed bool
 }
@@ -241,6 +249,13 @@ func (e *Engine) Evaluate(ctx context.Context, req Request) (*Decision, error) {
 			// The copy of the project a job makes for its own run: the
 			// job was decided on.
 			return nil, nil
+		}
+		if in["execution_environment"] == nil && e.ResolveExecutionEnvironment != nil {
+			if id := e.ResolveExecutionEnvironment(ctx, q, req.JobID, sub.JobType); id != nil {
+				b := &inputBuilder{ctx: ctx, q: q}
+				in["execution_environment"] = b.executionEnvironment(id)
+				d.ExecutionEnvironmentID = id
+			}
 		}
 		d.Subject, d.Input = sub, in
 		if cfg.Mode == ModeInternal {

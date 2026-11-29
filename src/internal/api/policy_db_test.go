@@ -234,7 +234,38 @@ func TestPolicyLaunchRefusal(t *testing.T) {
 	if code, body := d.do("PATCH", "/api/v2/policy_settings/", map[string]any{"POLICY_MODE": "internal"}); code != 200 {
 		t.Fatalf("internal mode: %d %s", code, body)
 	}
-	code, body := d.do("POST", "/api/v2/policies/", map[string]any{"name": "zz-test-launch", "expression": "true", "message": "no launches",
+	// The template names no execution environment: the policies see the
+	// one the job would run in, and a job allowed to start keeps it.
+	ee := scratchInsert(t, r.db, "main_executionenvironment", map[string]any{"name": "zz-bad-ee", "image": "zz/bad:1", "managed": false, "pull": ""})
+	code, body := d.do("POST", "/api/v2/policies/", map[string]any{"name": "zz-test-ee", "expression": `input.execution_environment.image == "zz/bad:1"`,
+		"message": "bad image", "job_types": []string{"job"}})
+	if code != 201 {
+		t.Fatalf("create image policy: %d %s", code, body)
+	}
+	eePolicy := d.id(body)
+	if code, body := d.do("POST", fmt.Sprintf("/api/v2/job_templates/%d/launch/", jt), map[string]any{}); code != 400 || !strings.Contains(body, "bad image") {
+		t.Fatalf("launch with the default image: %d %s", code, body)
+	}
+	if code, body := d.do("PATCH", fmt.Sprintf("/api/v2/policies/%d/", eePolicy), map[string]any{"expression": `input.execution_environment.image == "zz/other"`}); code != 200 {
+		t.Fatalf("relax: %d %s", code, body)
+	}
+	code, body = d.do("POST", fmt.Sprintf("/api/v2/job_templates/%d/launch/", jt), map[string]any{})
+	if code != 201 {
+		t.Fatalf("launch: %d %s", code, body)
+	}
+	launched := d.id(body)
+	if expl := d.PolicyStartCheck(ctx, launched); expl != "" {
+		t.Fatalf("start check: %q", expl)
+	}
+	var kept *int64
+	if err := q.QueryRow(ctx, `SELECT execution_environment_id FROM main_unifiedjob WHERE id = $1`, launched).Scan(&kept); err != nil || kept == nil || *kept != ee {
+		t.Fatalf("execution environment kept: %v %v, want %d", kept, err, ee)
+	}
+	if code, body := d.do("DELETE", fmt.Sprintf("/api/v2/policies/%d/", eePolicy), nil); code != 204 {
+		t.Fatalf("delete image policy: %d %s", code, body)
+	}
+
+	code, body = d.do("POST", "/api/v2/policies/", map[string]any{"name": "zz-test-launch", "expression": "true", "message": "no launches",
 		"scope_type": "job_template", "scope_id": jt, "job_types": []string{"job"}})
 	if code != 201 {
 		t.Fatalf("create launch policy: %d %s", code, body)
