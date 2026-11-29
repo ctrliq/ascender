@@ -37,6 +37,10 @@ func TestOPAQuery(t *testing.T) {
 			_, _ = w.Write([]byte(`{"result":{"allowed":true,"violations":[]}}`))
 		case "/v1/data/aap/bad":
 			_, _ = w.Write([]byte(`{"result":{"violations":[]}}`))
+		case "/v1/data/aap/noviolations":
+			_, _ = w.Write([]byte(`{"result":{"allowed":true}}`))
+		case "/v1/data/aap/nullviolations":
+			_, _ = w.Write([]byte(`{"result":{"allowed":true,"violations":null}}`))
 		case "/v1/data/aap/missing":
 			_, _ = w.Write([]byte(`{}`))
 		default:
@@ -59,6 +63,11 @@ func TestOPAQuery(t *testing.T) {
 	}
 	if _, err := c.query(ctx, "aap/bad", in); err == nil || !strings.Contains(err.Error(), "invalid result") {
 		t.Fatalf("bad result: %v", err)
+	}
+	for _, p := range []string{"aap/noviolations", "aap/nullviolations"} {
+		if _, err := c.query(ctx, p, in); err == nil || !strings.Contains(err.Error(), "invalid result") {
+			t.Fatalf("%s: %v", p, err)
+		}
 	}
 	if _, err := c.query(ctx, "aap/missing", in); err == nil || !strings.Contains(err.Error(), "undefined document") {
 		t.Fatalf("missing result: %v", err)

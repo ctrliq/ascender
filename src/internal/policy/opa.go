@@ -153,14 +153,14 @@ func (c *opaClient) once(ctx context.Context, url string, body []byte) (*opaResu
 		return nil, false, errors.New(`Call to OPA did not return a "result" property. The path refers to an undefined document.`)
 	}
 	var r struct {
-		Allowed    *bool `json:"allowed"`
-		Violations []any `json:"violations"`
+		Allowed    *bool  `json:"allowed"`
+		Violations *[]any `json:"violations"`
 	}
-	if err := json.Unmarshal(doc.Result, &r); err != nil || r.Allowed == nil {
+	if err := json.Unmarshal(doc.Result, &r); err != nil || r.Allowed == nil || r.Violations == nil {
 		return nil, false, errors.New(`OPA policy returned invalid result: it must be an object with "allowed" (true or false) and "violations" (a list of strings).`)
 	}
 	out := &opaResult{Allowed: *r.Allowed}
-	for _, v := range r.Violations {
+	for _, v := range *r.Violations {
 		s, ok := v.(string)
 		if !ok {
 			return nil, false, errors.New(`OPA policy returned invalid result: "violations" must be a list of strings.`)
