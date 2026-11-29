@@ -373,9 +373,14 @@ func policySettingRows(vals map[string]any) map[string][]policySettingRow {
 				row.Display = "On"
 			}
 		case "object":
-			b, _ := json.MarshalIndent(v, "", "  ")
-			row.Display = string(b)
-			row.Value = string(b)
+			// A form sent back with errors keeps the text as typed.
+			text, ok := v.(string)
+			if !ok {
+				b, _ := json.MarshalIndent(v, "", "  ")
+				text = string(b)
+			}
+			row.Display = text
+			row.Value = text
 		default:
 			row.Display = str(v)
 		}
