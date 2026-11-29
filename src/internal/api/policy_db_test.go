@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -178,46 +180,6 @@ func TestPolicyEnforcement(t *testing.T) {
 		t.Fatalf("fail open refused: %q", expl)
 	}
 
-	// A launch is refused in its own transaction, and its decision is
-	// recorded afterwards under the id the refusal named, without a job.
-	var jtID int64
-	if err := q.QueryRow(ctx, `SELECT unifiedjobtemplate_ptr_id FROM main_jobtemplate ORDER BY unifiedjobtemplate_ptr_id LIMIT 1`).Scan(&jtID); err == nil {
-		code, body := d.do("POST", "/api/v2/policies/", map[string]any{"name": "zz-test-launch", "expression": "true", "message": "no launches",
-			"scope_type": "job_template", "scope_id": jtID, "job_types": []string{"job", "workflow_job"}})
-		if code != 201 {
-			t.Fatalf("create launch policy: %d %s", code, body)
-		}
-		var before int64
-		_ = q.QueryRow(ctx, `SELECT count(*) FROM main_unifiedjob`).Scan(&before)
-		code, body = d.do("POST", fmt.Sprintf("/api/v2/job_templates/%d/launch/", jtID), map[string]any{})
-		var refusal struct {
-			Decision   int64    `json:"policy_decision"`
-			Violations []string `json:"policy_violations"`
-		}
-		_ = json.Unmarshal([]byte(body), &refusal)
-		if code == 400 && refusal.Decision != 0 {
-			var after int64
-			_ = q.QueryRow(ctx, `SELECT count(*) FROM main_unifiedjob`).Scan(&after)
-			if after != before {
-				t.Errorf("a refused launch kept a job: %d -> %d", before, after)
-			}
-			var result string
-			var job *int64
-			if err := q.QueryRow(ctx, `SELECT result, unified_job_id FROM ascender_policy_decision WHERE id = $1`, refusal.Decision).Scan(&result, &job); err != nil {
-				t.Fatalf("decision %d not recorded: %v", refusal.Decision, err)
-			}
-			if result != policy.ResultDenied || job != nil {
-				t.Errorf("decision %d: %s, job %v", refusal.Decision, result, job)
-			}
-			_, _ = q.Exec(ctx, `DELETE FROM ascender_policy_decision WHERE id = $1`, refusal.Decision)
-		} else {
-			t.Logf("launch of template %d not refused by policy (%d %s); launch check not exercised", jtID, code, body)
-			if code == 201 {
-				t.Errorf("template %d launched despite a deny-all policy", jtID)
-			}
-		}
-	}
-
 	// The refusal path leaves a job that is no longer waiting alone.
 	var finished int64
 	if err := q.QueryRow(ctx, `SELECT id FROM main_unifiedjob WHERE status IN ('successful', 'failed') ORDER BY id DESC LIMIT 1`).Scan(&finished); err == nil {
@@ -242,5 +204,63 @@ func TestPolicyEnforcement(t *testing.T) {
 	}
 	if code, _ := d.do("GET", "/api/v2/policies/", nil); code != 403 {
 		t.Fatalf("after revoke: %d", code)
+	}
+}
+
+// A launch is refused in its own transaction, and its decision is
+// recorded afterwards under the id the refusal named, without a job. The
+// template is a scratch database's, which nothing else keeps from
+// launching.
+func TestPolicyLaunchRefusal(t *testing.T) {
+	r := newParityRig(t, "zz-policy-launch")
+	d := r.d
+	ctx := context.Background()
+	if _, err := r.db.Migrate(ctx, slog.New(slog.NewTextHandler(io.Discard, nil)), true); err != nil {
+		t.Fatal(err)
+	}
+	q := r.db.Pool
+	var roleID int64
+	if err := q.QueryRow(ctx, `SELECT id FROM main_rbac_roles WHERE singleton_name = 'policy_administrator'`).Scan(&roleID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.Exec(ctx, `INSERT INTO main_rbac_roles_members (role_id, user_id) VALUES ($1, $2)`, roleID, d.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	if d.user, err = auth.UserByID(ctx, q, d.user.ID); err != nil || !d.user.IsPolicyAdmin {
+		t.Fatalf("not a policy administrator: %v", err)
+	}
+	jt := r.jobTemplate(t, "zz-policy-launch-jt", nil)
+	if code, body := d.do("PATCH", "/api/v2/policy_settings/", map[string]any{"POLICY_MODE": "internal"}); code != 200 {
+		t.Fatalf("internal mode: %d %s", code, body)
+	}
+	code, body := d.do("POST", "/api/v2/policies/", map[string]any{"name": "zz-test-launch", "expression": "true", "message": "no launches",
+		"scope_type": "job_template", "scope_id": jt, "job_types": []string{"job"}})
+	if code != 201 {
+		t.Fatalf("create launch policy: %d %s", code, body)
+	}
+	var before int64
+	_ = q.QueryRow(ctx, `SELECT count(*) FROM main_unifiedjob`).Scan(&before)
+	code, body = d.do("POST", fmt.Sprintf("/api/v2/job_templates/%d/launch/", jt), map[string]any{})
+	var refusal struct {
+		Decision   int64    `json:"policy_decision"`
+		Violations []string `json:"policy_violations"`
+	}
+	_ = json.Unmarshal([]byte(body), &refusal)
+	if code != 400 || refusal.Decision == 0 || len(refusal.Violations) != 1 || !strings.Contains(refusal.Violations[0], "no launches") {
+		t.Fatalf("launch not refused by policy: %d %s", code, body)
+	}
+	var after int64
+	_ = q.QueryRow(ctx, `SELECT count(*) FROM main_unifiedjob`).Scan(&after)
+	if after != before {
+		t.Errorf("a refused launch kept a job: %d -> %d", before, after)
+	}
+	var result string
+	var job *int64
+	if err := q.QueryRow(ctx, `SELECT result, unified_job_id FROM ascender_policy_decision WHERE id = $1`, refusal.Decision).Scan(&result, &job); err != nil {
+		t.Fatalf("decision %d not recorded: %v", refusal.Decision, err)
+	}
+	if result != policy.ResultDenied || job != nil {
+		t.Errorf("decision %d: %s, job %v", refusal.Decision, result, job)
 	}
 }
