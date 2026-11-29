@@ -97,6 +97,8 @@ CREATE TABLE IF NOT EXISTS ascender_policy_decision (
 );
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ascender_policy_decision_created ON ascender_policy_decision (created);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ascender_policy_decision_job ON ascender_policy_decision (unified_job_id);
+-- A policy's decisions: evaluations @> '[{"policy_id": N}]'.
+CREATE INDEX CONCURRENTLY IF NOT EXISTS ascender_policy_decision_evaluations ON ascender_policy_decision USING gin (evaluations jsonb_path_ops);
 
 -- Every change to the policy configuration: a policy created, changed or
 -- deleted (with the whole policy as it was saved, which is its version
