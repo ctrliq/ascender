@@ -50,7 +50,11 @@ func (s *Server) shipPolicyDecision(ctx context.Context, d *policy.Decision) {
 		{Key: "evaluations", Value: d.Evaluations}, {Key: "duration_ms", Value: d.Duration.Milliseconds()},
 	}
 	msg := "Policy decision " + d.Result + " for " + d.Subject.JobType + " " + d.Subject.Name
-	sh.Emit(extlog.ServiceRecord(ctx, time.Now(), extlog.PolicyLogger, level, msg, extra))
+	rec := extlog.ServiceRecord(ctx, time.Now(), extlog.PolicyLogger, level, msg, extra)
+	// An analytics logger's record carries its own data; without it the
+	// formatter keeps only the lifecycle fields.
+	rec.Data = rec.Extra
+	sh.Emit(rec)
 }
 
 func orEmpty(l []string) []string {
