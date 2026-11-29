@@ -2,9 +2,10 @@ package tasks
 
 import (
 	"context"
+	"errors"
 	"time"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/ctrliq/ascender/internal/api"
 )
 
 // policyRefused evaluates a task that is about to start against the
@@ -31,7 +32,7 @@ func (d *Dispatcher) policyRefused(ctx context.Context, id int64) (bool, error) 
 		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		err = d.failPolicy(wctx, id, expl)
 		cancel()
-		if err == nil {
+		if err == nil || errors.Is(err, api.ErrNotRefusable) {
 			return true, nil
 		}
 	}
@@ -39,26 +40,10 @@ func (d *Dispatcher) policyRefused(ctx context.Context, id int64) (bool, error) 
 	return true, err
 }
 
-// failPolicy fails a task refused by policy before it ran: its status,
-// explanation and template, and the failed status everywhere a status
-// goes (websocket, webhook, notifications).
+// failPolicy fails a task refused by policy before it ran, through the
+// API's one refusal path (api.Server.FailRefusedJob).
 func (d *Dispatcher) failPolicy(ctx context.Context, id int64, explanation string) error {
-	err := d.DB.Tx(ctx, func(tx pgx.Tx) error {
-		var ujt *int64
-		if err := tx.QueryRow(ctx, `UPDATE main_unifiedjob SET status = 'failed', failed = true, finished = now(), job_explanation = $2, start_args = '', modified = now()
-			WHERE id = $1 RETURNING unified_job_template_id`, id, explanation).Scan(&ujt); err != nil {
-			return err
-		}
-		if ujt != nil {
-			return d.templateFinished(ctx, tx, *ujt, "failed", id, true, time.Now())
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	d.notify(id, "failed")
-	return nil
+	return d.API.FailRefusedJob(ctx, id, explanation)
 }
 
 // runPolicyPrune deletes policy decisions older than

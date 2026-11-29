@@ -575,9 +575,8 @@ func (d *Dispatcher) processWorkflow(ctx context.Context, id int64) error {
 		if startable, err := workflowStartable(ctx, q, id); err != nil {
 			return err
 		} else if startable && d.API != nil {
-			if expl := d.API.PolicyStartCheck(ctx, id); expl != "" {
-				d.Log.WarnContext(ctx, "workflow job refused by policy enforcement", "id", id)
-				return d.finishWorkflow(ctx, wj, "failed", expl)
+			if refused, err := d.policyRefused(ctx, id); refused || err != nil {
+				return err
 			}
 		}
 		started, err := startWorkflowJob(ctx, q, id)

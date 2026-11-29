@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -187,6 +188,21 @@ func TestPolicyEnforcement(t *testing.T) {
 			if code == 201 {
 				t.Errorf("template %d launched despite a deny-all policy", jtID)
 			}
+		}
+	}
+
+	// The refusal path leaves a job that is no longer waiting alone.
+	var finished int64
+	if err := q.QueryRow(ctx, `SELECT id FROM main_unifiedjob WHERE status IN ('successful', 'failed') ORDER BY id DESC LIMIT 1`).Scan(&finished); err == nil {
+		var before string
+		_ = q.QueryRow(ctx, `SELECT status FROM main_unifiedjob WHERE id = $1`, finished).Scan(&before)
+		if err := d.FailRefusedJob(ctx, finished, "zz-test"); !errors.Is(err, ErrNotRefusable) {
+			t.Errorf("refusing finished job %d: %v", finished, err)
+		}
+		var after, expl string
+		_ = q.QueryRow(ctx, `SELECT status, job_explanation FROM main_unifiedjob WHERE id = $1`, finished).Scan(&after, &expl)
+		if after != before || expl == "zz-test" {
+			t.Errorf("finished job %d changed: %s -> %s %q", finished, before, after, expl)
 		}
 	}
 

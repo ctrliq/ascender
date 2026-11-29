@@ -76,11 +76,13 @@ The project update a job makes to copy its project for its own run
 (`launch_type` `sync`) is not checked: the job was. Workflow approvals are
 not jobs and are not checked.
 
-A refused job gets status `failed`, `job_explanation` listing the
-violations and errors and the decision id, its template's status updated,
-the failed status on the websocket, webhook status and notifications
-(`failPolicy`), and the lifecycle state `policy_denied` (`policy_allowed`
-when allowed).
+Every refusal goes through one path, `api.Server.FailRefusedJob`. In one
+transaction the job gets status `failed` and a `job_explanation` listing
+the violations, errors and decision id, and its template shows it as its
+last job. Once that commits, the lifecycle state `policy_denied`, the
+failed status on the websocket, the webhook status and the failure
+notifications go out. An allowed job logs `policy_allowed`. A job that is
+no longer new, pending or waiting (canceled meanwhile) is left alone.
 
 ### At launch (when a user is waiting)
 

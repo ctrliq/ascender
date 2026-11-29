@@ -8,6 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/ctrliq/ascender/internal/db"
 	"github.com/ctrliq/ascender/internal/extlog"
 	"github.com/ctrliq/ascender/internal/policy"
@@ -185,15 +187,56 @@ func (s *Server) policyLaunchCheckCommitted(ctx context.Context, jobID int64) er
 	if d != nil && err == nil {
 		expl = d.Explanation()
 	}
-	if _, uerr := s.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob SET status = 'failed', failed = true, finished = now(), job_explanation = $2, start_args = '', modified = now()
-		WHERE id = $1 AND status IN ('new', 'pending')`, jobID, expl); uerr != nil {
-		return uerr
+	if ferr := s.FailRefusedJob(ctx, jobID, expl); ferr != nil {
+		return ferr
 	}
-	s.EmitJobStatus(ctx, jobID, "failed")
 	if err != nil {
 		return err
 	}
 	return &APIError{Status: http.StatusBadRequest, Body: policyRefusal(d)}
+}
+
+// ErrNotRefusable is FailRefusedJob's answer for a job no longer waiting
+// to start (canceled, or started, meanwhile): there is nothing to refuse.
+var ErrNotRefusable = errors.New("job is no longer waiting to start")
+
+// FailRefusedJob completes a refusal: a job refused by policy before it
+// ran is failed with the explanation, and its template shows it as its
+// last job (as a finished job's _update_parent_instance did), in one
+// transaction; once that commits, the policy_denied lifecycle record, the
+// failed status on the websocket, the webhook status and the failure
+// notifications go out. It is the one refusal path, for the launch check
+// of a committed job and for the task process's start checks. A job no
+// longer new, pending or waiting is left alone (ErrNotRefusable).
+func (s *Server) FailRefusedJob(ctx context.Context, jobID int64, explanation string) error {
+	ctx = context.WithoutCancel(ctx)
+	err := s.DB.Tx(ctx, func(tx pgx.Tx) error {
+		var ujt *int64
+		err := tx.QueryRow(ctx, `UPDATE main_unifiedjob SET status = 'failed', failed = true, finished = now(), job_explanation = $2, start_args = '', modified = now()
+			WHERE id = $1 AND status IN ('new', 'pending', 'waiting') RETURNING unified_job_template_id`, jobID, explanation).Scan(&ujt)
+		if db.IsNoRows(err) {
+			return ErrNotRefusable
+		}
+		if err != nil || ujt == nil {
+			return err
+		}
+		// The project update a run makes for itself leaves its template
+		// alone, as templateFinished does.
+		_, err = tx.Exec(ctx, `UPDATE main_unifiedjobtemplate t SET status = 'failed', last_job_id = $2, last_job_failed = true, last_job_run = now(),
+			current_job_id = CASE WHEN t.current_job_id = $2 THEN NULL ELSE t.current_job_id END, modified = now() WHERE t.id = $1
+			AND (NOT EXISTS (SELECT 1 FROM main_projectupdate pu WHERE pu.unifiedjob_ptr_id = $2 AND pu.job_type = 'run') OR t.current_job_id = $2)`, *ujt, jobID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	s.LogLifecycle(ctx, jobID, "policy_denied")
+	s.EmitJobStatus(ctx, jobID, "failed")
+	s.Background(func(ctx context.Context) {
+		s.SendWebhookStatus(ctx, jobID, "failed")
+		s.SendJobNotifications(ctx, jobID, "failed")
+	})
+	return nil
 }
 
 // policyRefusal is the body of a launch refused by policy.
@@ -225,6 +268,5 @@ func (s *Server) PolicyStartCheck(ctx context.Context, jobID int64) string {
 		s.LogLifecycle(ctx, jobID, "policy_allowed")
 		return ""
 	}
-	s.LogLifecycle(ctx, jobID, "policy_denied")
 	return d.Explanation()
 }
