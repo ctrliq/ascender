@@ -319,6 +319,11 @@ All Go-only, with OPTIONS documents in `internal/api/metadata/`:
   evaluates without recording anything, and answers `violated`, `error`
   and the `input` it used (a decision's stored input, at the decision's
   time).
+- `policy_scope_objects/<scope_type>/` lists the objects a scope type can
+  name (`id`, `name`; filters, search and ordering as any list) for the
+  forms' pickers, to policy readers: the objects' own lists are filtered
+  by the viewer's roles, and a policy administrator may scope a policy to
+  any object.
 - `policy_decisions` filters on its fields and on `?policy=<id>`, the
   decisions that evaluated a policy. The detail adds `input`.
 - `policy_settings` answers every setting, secrets as `$encrypted$` when

@@ -37,6 +37,7 @@ func init() {
 		s.route(mux, "/api/v2/policy_decisions/{$}", methodMap{"GET": s.policyDecisionList}, s.optionsFor("policy_decisions"))
 		s.route(mux, "/api/v2/policy_decisions/{id}/{$}", methodMap{"GET": s.policyDecisionDetail}, s.optionsFor("policy_decisions"))
 		s.route(mux, "/api/v2/policy_audit/{$}", methodMap{"GET": s.policyAuditList}, s.optionsFor("policy_audit"))
+		s.route(mux, "/api/v2/policy_scope_objects/{scope_type}/{$}", methodMap{"GET": s.policyScopeObjects}, nil)
 	})
 }
 
@@ -1184,4 +1185,46 @@ func (s *Server) auditPolicyRole(ctx context.Context, tx pgx.Tx, actor *auth.Use
 		e.ActorID, e.ActorUsername = &actor.ID, actor.Username
 	}
 	return policy.RecordAudit(ctx, tx, e)
+}
+
+// policyScopeObjectFields filter and order the objects a scope can name.
+var policyScopeObjectFields = &FieldSet{Model: "Policy scope object", Fields: map[string]Field{
+	"id": {SQL: "o.id", Kind: KindInt}, "name": {SQL: "o.name"},
+}, SearchFields: []string{"name"}}
+
+// policyScopeObjects lists the objects of a scope type, id and name, for
+// the policy and OPA path forms' pickers: a policy administrator chooses
+// scopes whatever else they may read, as the API accepts any object, so
+// the pickers do not go through the objects' own (role-filtered) lists.
+func (s *Server) policyScopeObjects(w http.ResponseWriter, r *http.Request) error {
+	if _, err := policyReader(r); err != nil {
+		return err
+	}
+	st := r.PathValue("scope_type")
+	t, ok := policy.ScopeTables[st]
+	if !ok {
+		return NotFoundFor("scope type")
+	}
+	from := "(SELECT id, name FROM " + t.Table + ") o"
+	if t.IDCol != "id" {
+		from = "(SELECT x." + t.IDCol + " AS id, u.name FROM " + t.Table + " x JOIN main_unifiedjobtemplate u ON u.id = x." + t.IDCol + ") o"
+	}
+	spec := ListSpec{Model: "Policy scope object", From: from, Columns: "o.id, o.name", PK: "o.id", Fields: policyScopeObjectFields, DefaultOrder: []string{"name"}}
+	rows, count, page, err := runListOf(s, r, spec, nil, func(row pgx.Row) (*OMap, error) {
+		var id int64
+		var name string
+		if err := row.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		return NewOMap().Set("id", id).Set("type", st).Set("name", name), nil
+	})
+	if err != nil {
+		return err
+	}
+	results := make([]any, 0, len(rows))
+	for _, o := range rows {
+		results = append(results, o)
+	}
+	WriteJSON(w, 200, Paginate(r, page, count, results))
+	return nil
 }

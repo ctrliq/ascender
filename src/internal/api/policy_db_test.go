@@ -215,6 +215,17 @@ func TestPolicyLaunchRefusal(t *testing.T) {
 	r := policyRig(t, "zz-policy-launch")
 	d, q, ctx := r.d, r.db.Pool, context.Background()
 	jt := r.jobTemplate(t, "zz-policy-launch-jt", nil)
+	// The pickers' list of a scope type's objects.
+	if code, body := d.do("GET", "/api/v2/policy_scope_objects/job_template/?name__icontains=zz-policy-launch&order_by=name", nil); code != 200 ||
+		!strings.Contains(body, `"count":1`) || !strings.Contains(body, fmt.Sprintf(`"id":%d,"type":"job_template","name":"zz-policy-launch-jt"`, jt)) {
+		t.Fatalf("scope objects: %d %s", code, body)
+	}
+	if code, _ := d.do("GET", "/api/v2/policy_scope_objects/organization/", nil); code != 200 {
+		t.Fatalf("organizations: %d", code)
+	}
+	if code, _ := d.do("GET", "/api/v2/policy_scope_objects/global/", nil); code != 404 {
+		t.Fatalf("global: %d", code)
+	}
 	if code, body := d.do("PATCH", "/api/v2/policy_settings/", map[string]any{"POLICY_MODE": "internal"}); code != 200 {
 		t.Fatalf("internal mode: %d %s", code, body)
 	}

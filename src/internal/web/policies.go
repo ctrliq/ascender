@@ -56,24 +56,25 @@ var (
 		policy.TypeJob: "Playbook Run", policy.TypeWorkflowJob: "Workflow Job", policy.TypeProjectUpdate: "Source Control Update",
 		policy.TypeInventoryUpdate: "Inventory Sync", policy.TypeAdHocCommand: "Command", policy.TypeSystemJob: "Management Job",
 	}
-	// policyScopeResources are the API collections a scope's lookup lists,
-	// and the UI paths of their objects.
-	policyScopeResources = map[string][2]string{
-		policy.ScopeOrganization: {"organizations", "/organizations/%s/details"}, policy.ScopeInventory: {"inventories", "/inventories/inventory/%s/details"},
-		policy.ScopeProject: {"projects", "/projects/%s/details"}, policy.ScopeJobTemplate: {"job_templates", "/templates/job_template/%s/details"},
-		policy.ScopeWorkflowJobTemplate: {"workflow_job_templates", "/templates/workflow_job_template/%s/details"},
-		policy.ScopeInventorySource:     {"inventory_sources", ""},
+	// policyScopePaths are the UI paths of scope objects, "" when they
+	// have no page. The forms' lookups list the objects through
+	// /api/v2/policy_scope_objects/<type>/.
+	policyScopePaths = map[string]string{
+		policy.ScopeOrganization: "/organizations/%s/details", policy.ScopeInventory: "/inventories/inventory/%s/details",
+		policy.ScopeProject: "/projects/%s/details", policy.ScopeJobTemplate: "/templates/job_template/%s/details",
+		policy.ScopeWorkflowJobTemplate: "/templates/workflow_job_template/%s/details",
+		policy.ScopeInventorySource:     "",
 	}
 	policyResultLabels = map[string]string{policy.ResultAllowed: "Allowed", policy.ResultWarned: "Warned", policy.ResultDenied: "Denied", policy.ResultError: "Error"}
 )
 
 // policyScopeHref is the UI link of a scope object, "" when there is none.
 func policyScopeHref(scopeType string, id any) string {
-	res, ok := policyScopeResources[scopeType]
-	if !ok || res[1] == "" || str(id) == "" {
+	path := policyScopePaths[scopeType]
+	if path == "" || str(id) == "" {
 		return ""
 	}
-	return strings.Replace(res[1], "%s", str(id), 1)
+	return strings.Replace(path, "%s", str(id), 1)
 }
 
 func (u *UI) policyPage(r *http.Request, uc *userContext, title, nav string) *page {
@@ -186,8 +187,8 @@ func (u *UI) policyFormPage(r *http.Request, uc *userContext, title string) *pag
 	p.Data["scopeTypes"] = policy.ScopeTypes
 	p.Data["jobTypes"] = policy.JobTypes
 	scopeRes := map[string]string{}
-	for k, v := range policyScopeResources {
-		scopeRes[k] = v[0]
+	for k := range policyScopePaths {
+		scopeRes[k] = "policy_scope_objects/" + k
 	}
 	p.Data["scopeResources"] = scopeRes
 	return p
@@ -480,7 +481,7 @@ func (u *UI) opaPathFormPage(r *http.Request, uc *userContext, title string) *pa
 	for _, st := range policy.ScopeTypes {
 		if st != policy.ScopeGlobal {
 			types = append(types, st)
-			scopeRes[st] = policyScopeResources[st][0]
+			scopeRes[st] = "policy_scope_objects/" + st
 		}
 	}
 	p.Data["scopeTypes"] = types
