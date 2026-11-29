@@ -253,7 +253,10 @@ an invalid result): `fail_closed` (the default) refuses the job;
 `fail_open` lets it run, and the decision is recorded as `error` with
 `fail_open` true. A violation always wins over `fail_open`.
 
-When a start decision cannot be recorded, the job is refused. When the policy settings cannot be read, the engine uses
+When a start decision cannot be recorded, the job is refused. Until
+migration 0006 has run (`ascender-task` migrates in the background, and
+may claim jobs first), there is no settings table, and the settings read
+as their defaults: enforcement disabled. When the policy settings cannot be read, the engine uses
 the mode they last gave: if enforcement was disabled, the job goes ahead
 without a decision, so a database error does not fail jobs where the
 feature is not in use; otherwise, or before the settings were ever read,

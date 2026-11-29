@@ -102,6 +102,18 @@ func LoadValues(ctx context.Context, q db.Querier, secret string) (map[string]an
 	for _, s := range Settings {
 		vals[s.Key] = s.Default
 	}
+	// Before migration 0006 has run (ascender-task migrates in the
+	// background, and may claim jobs first) there is no table, so no
+	// setting: the defaults, with enforcement disabled. Asked of the
+	// catalog rather than by querying the table, since a failed query
+	// would abort the launch transaction this may run in.
+	var exists bool
+	if err := q.QueryRow(ctx, `SELECT to_regclass('ascender_policy_setting') IS NOT NULL`).Scan(&exists); err != nil {
+		return nil, nil, err
+	}
+	if !exists {
+		return vals, set, nil
+	}
 	rows, err := q.Query(ctx, `SELECT id, key, value FROM ascender_policy_setting`)
 	if err != nil {
 		return nil, nil, err
