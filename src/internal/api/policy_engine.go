@@ -206,7 +206,11 @@ func (s *Server) policyLaunchCheckCommitted(ctx context.Context, jobID int64) er
 	if d != nil && err == nil {
 		expl = d.Explanation()
 	}
-	if ferr := s.FailRefusedJob(ctx, jobID, expl); ferr != nil {
+	// Detached from the request, so a client that goes away does not
+	// leave the run held, but bounded.
+	fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refusalTimeout)
+	defer cancel()
+	if ferr := s.FailRefusedJob(fctx, jobID, expl); ferr != nil {
 		return ferr
 	}
 	if err != nil {
@@ -214,6 +218,9 @@ func (s *Server) policyLaunchCheckCommitted(ctx context.Context, jobID int64) er
 	}
 	return &APIError{Status: http.StatusBadRequest, Body: policyRefusal(d)}
 }
+
+// refusalTimeout bounds the refusal of a job committed at launch.
+const refusalTimeout = 30 * time.Second
 
 // ErrNotRefusable is FailRefusedJob's answer for a job no longer waiting
 // to start (canceled, or started, meanwhile): there is nothing to refuse.
@@ -227,8 +234,12 @@ var ErrNotRefusable = errors.New("job is no longer waiting to start")
 // notifications go out. It is the one refusal path, for the launch check
 // of a committed job and for the task process's start checks. A job no
 // longer new, pending or waiting is left alone (ErrNotRefusable).
+//
+// ctx is used as given, its deadline included: the callers pass one
+// detached from what they serve (so a refusal is written even when that
+// ends) and bounded (so a blocked connection or row lock cannot hold the
+// dispatcher or the workflow manager), and retry on their terms.
 func (s *Server) FailRefusedJob(ctx context.Context, jobID int64, explanation string) error {
-	ctx = context.WithoutCancel(ctx)
 	err := s.DB.Tx(ctx, func(tx pgx.Tx) error {
 		var ujt *int64
 		err := tx.QueryRow(ctx, `UPDATE main_unifiedjob SET status = 'failed', failed = true, finished = now(), job_explanation = $2, start_args = '', modified = now()

@@ -352,7 +352,9 @@ func (d *Dispatcher) runInline(jobCtx context.Context, id int64, run func(contex
 	// for the run waiting on it to see it finished.
 	if refused, err := d.policyRefused(ctx, id); refused {
 		if err != nil {
-			if _, uerr := d.DB.Pool.Exec(context.WithoutCancel(ctx), `UPDATE main_unifiedjob SET status = 'error', failed = true, finished = now(),
+			fctx, cancel := policyWriteContext(ctx)
+			defer cancel()
+			if _, uerr := d.DB.Pool.Exec(fctx, `UPDATE main_unifiedjob SET status = 'error', failed = true, finished = now(),
 				job_explanation = 'This job was refused by policy enforcement.', modified = now() WHERE id = $1 AND status IN ('pending', 'waiting')`, id); uerr != nil {
 				d.Log.ErrorContext(ctx, "mark refused dependency", "id", id, "err", uerr)
 			}
@@ -446,7 +448,10 @@ func (d *Dispatcher) claimNext(ctx context.Context, sem chan struct{}) bool {
 	// the next claim to check again.
 	if refused, err := d.policyRefused(ctx, id); refused {
 		if err != nil {
-			if _, uerr := d.DB.Pool.Exec(context.WithoutCancel(ctx), `UPDATE main_unifiedjob SET status = 'pending', modified = now() WHERE id = $1 AND status = 'waiting'`, id); uerr != nil {
+			fctx, cancel := policyWriteContext(ctx)
+			_, uerr := d.DB.Pool.Exec(fctx, `UPDATE main_unifiedjob SET status = 'pending', modified = now() WHERE id = $1 AND status = 'waiting'`, id)
+			cancel()
+			if uerr != nil {
 				d.Log.ErrorContext(ctx, "return refused job to pending", "id", id, "err", uerr)
 			}
 		}

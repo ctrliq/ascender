@@ -27,9 +27,7 @@ func (d *Dispatcher) policyRefused(ctx context.Context, id int64) (bool, error) 
 		if attempt > 0 {
 			time.Sleep(time.Duration(attempt) * time.Second)
 		}
-		// Not the run's context: a refusal is written even when the run
-		// is being canceled or the process is stopping.
-		wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		wctx, cancel := policyWriteContext(ctx)
 		err = d.failPolicy(wctx, id, expl)
 		cancel()
 		if err == nil || errors.Is(err, api.ErrNotRefusable) {
@@ -38,6 +36,14 @@ func (d *Dispatcher) policyRefused(ctx context.Context, id int64) (bool, error) 
 	}
 	d.Log.ErrorContext(ctx, "fail policy-refused job", "id", id, "err", err)
 	return true, err
+}
+
+// policyWriteContext is the context a refusal is written in: detached
+// from the run's (a refusal is written even when the run is canceled or
+// the process is stopping) but bounded, so a blocked connection or row
+// lock cannot hold the dispatcher or the workflow manager.
+func policyWriteContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 }
 
 // failPolicy fails a task refused by policy before it ran, through the
