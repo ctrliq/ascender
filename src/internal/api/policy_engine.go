@@ -100,8 +100,10 @@ func policyLaunchChecked(ctx context.Context) bool {
 // RecordPolicyLaunchDecisions writes the decisions a launch request made,
 // once its transactions have ended. A decision names its job only when the
 // job was kept: a refused launch, or one rolled back for another reason,
-// left none. A record that cannot be written is logged; the job is
-// evaluated, and recorded, again when it starts.
+// left none. A record that cannot be written is logged, and the decision
+// still goes to the external log (it stood: the launch went its way);
+// the job is evaluated, and recorded, again when it starts, and cannot
+// start unless that record is written.
 func (s *Server) RecordPolicyLaunchDecisions(ctx context.Context) {
 	st := policyLaunchStateOf(ctx)
 	if st == nil {
@@ -117,8 +119,14 @@ func (s *Server) RecordPolicyLaunchDecisions(ctx context.Context) {
 		if d.Subject != nil && d.Subject.JobID != 0 {
 			_ = s.DB.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM main_unifiedjob WHERE id = $1)`, d.Subject.JobID).Scan(&keep)
 		}
-		if err := s.PolicyEngine().Record(ctx, d, keep); err != nil && s.Log != nil {
-			s.Log.ErrorContext(ctx, "record policy launch decision", "decision", d.ID, "err", err)
+		e := s.PolicyEngine()
+		if err := e.Record(ctx, d, keep); err != nil {
+			if s.Log != nil {
+				s.Log.ErrorContext(ctx, "record policy launch decision", "decision", d.ID, "err", err)
+			}
+			if e.OnDecision != nil {
+				e.OnDecision(ctx, d)
+			}
 		}
 	}
 }
