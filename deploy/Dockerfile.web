@@ -23,7 +23,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 # user. The external log queue spools in /var/lib/ascender
 # (LOG_AGGREGATOR_MAX_DISK_USAGE_PATH); refused records go to
 # /var/log/ascender/rsyslog.err.
-FROM quay.io/rockylinux/rockylinux:9-ubi-micro@sha256:9d483f0d6b73d0e85e2a90d5a9e81e81602a49bb2ba069e8930d1a8a3ce3dc57 AS micro
+FROM quay.io/rockylinux/rockylinux:9-ubi-micro@sha256:223e4ec87e98351ed4af2bc63c1f09a19332af2f6419b89f5a5e03aa4ead4208 AS micro
 FROM quay.io/rockylinux/rockylinux:9@sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4 AS rootfs
 COPY --from=micro / /rootfs
 RUN dnf -y --installroot=/rootfs --releasever=9 --setopt=install_weak_deps=0 --nodocs install ca-certificates \
