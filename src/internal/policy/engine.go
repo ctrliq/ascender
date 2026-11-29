@@ -62,9 +62,9 @@ type Engine struct {
 // has the configured timeout and retries.
 const launchOPABudget = 3 * time.Second
 
-// loadConfig reads the settings and remembers the mode.
-func (e *Engine) loadConfig(ctx context.Context) (*Config, error) {
-	cfg, err := LoadConfig(ctx, e.DB.Pool, e.Secret)
+// loadConfig reads the settings through q and remembers the mode.
+func (e *Engine) loadConfig(ctx context.Context, q db.Querier) (*Config, error) {
+	cfg, err := LoadConfig(ctx, q, e.Secret)
 	if err != nil {
 		return nil, err
 	}
@@ -168,11 +168,18 @@ type Request struct {
 	// Committed marks a launch check of a job already committed, which a
 	// refusal fails rather than rolls back: its record keeps the job id.
 	Committed bool
+	// Defer leaves the decision unrecorded, for the caller to Record once
+	// Q's transaction has ended: the launch check runs inside the launch's
+	// transaction, and writing the decision there would take a second
+	// pool connection while it holds one (concurrent launches could then
+	// take every connection and wait on each other). The decision's id is
+	// reserved through Q, so a refusal can name it.
+	Defer bool
 }
 
 // Mode reads the current mode (disabled on error).
 func (e *Engine) Mode(ctx context.Context) string {
-	cfg, err := e.loadConfig(ctx)
+	cfg, err := e.loadConfig(ctx, e.DB.Pool)
 	if err != nil {
 		if m := e.lastMode.Load(); m != nil {
 			return *m
@@ -189,7 +196,13 @@ func (e *Engine) Mode(ctx context.Context) string {
 // error does not fail jobs where the feature is not in use, and an error
 // otherwise.
 func (e *Engine) Evaluate(ctx context.Context, req Request) (*Decision, error) {
-	cfg, err := e.loadConfig(ctx)
+	// Everything is read through Q when it is given: at launch, the
+	// launch's own transaction and connection.
+	q := req.Q
+	if q == nil {
+		q = e.DB.Pool
+	}
+	cfg, err := e.loadConfig(ctx, q)
 	if err != nil {
 		if e.lastSeenDisabled() {
 			if e.Log != nil {
@@ -204,10 +217,6 @@ func (e *Engine) Evaluate(ctx context.Context, req Request) (*Decision, error) {
 	}
 	if req.Stage == StageLaunch && !cfg.LaunchCheck {
 		return nil, nil
-	}
-	q := req.Q
-	if q == nil {
-		q = e.DB.Pool
 	}
 	start := e.now()
 	d := &Decision{Created: start, Stage: req.Stage, Mode: cfg.Mode, Result: ResultAllowed, committed: req.Committed}
@@ -243,13 +252,30 @@ func (e *Engine) Evaluate(ctx context.Context, req Request) (*Decision, error) {
 	}
 	d.settle(cfg.FailOpen())
 	d.Duration = e.now().Sub(start)
-	if err := e.record(ctx, d); err != nil {
-		return d, fmt.Errorf("record policy decision: %w", err)
+	if req.Defer {
+		if err := q.QueryRow(ctx, `SELECT nextval(pg_get_serial_sequence('ascender_policy_decision', 'id'))`).Scan(&d.ID); err != nil {
+			return d, fmt.Errorf("reserve policy decision id: %w", err)
+		}
+		return d, nil
+	}
+	keepJob := d.committed || !(d.Stage == StageLaunch && !d.Allowed())
+	if err := e.Record(ctx, d, keepJob); err != nil {
+		return d, err
+	}
+	return d, nil
+}
+
+// Record writes a decision, under its reserved id when it has one, and
+// tells OnDecision. keepJob says whether the decision's job exists: a
+// launch refused (or rolled back for another reason) has none.
+func (e *Engine) Record(ctx context.Context, d *Decision, keepJob bool) error {
+	if err := e.record(ctx, d, keepJob); err != nil {
+		return fmt.Errorf("record policy decision: %w", err)
 	}
 	if e.OnDecision != nil {
 		e.OnDecision(ctx, d)
 	}
-	return d, nil
+	return nil
 }
 
 func (d *Decision) settle(failOpen bool) {
@@ -371,9 +397,8 @@ func jsonList(l []string) string {
 	return string(b)
 }
 
-// record writes the decision. A launch refused rolls its job back, so
-// the record names no job id then.
-func (e *Engine) record(ctx context.Context, d *Decision) error {
+// record writes the decision; it names its job only when keepJob.
+func (e *Engine) record(ctx context.Context, d *Decision, keepJob bool) error {
 	in, err := json.Marshal(d.Input)
 	if err != nil {
 		return err
@@ -387,7 +412,7 @@ func (e *Engine) record(ctx context.Context, d *Decision) error {
 		return err
 	}
 	var jobID *int64
-	if d.Subject.JobID != 0 && (d.committed || !(d.Stage == StageLaunch && !d.Allowed())) {
+	if d.Subject.JobID != 0 && keepJob {
 		jobID = &d.Subject.JobID
 	}
 	var userID *int64
@@ -398,12 +423,17 @@ func (e *Engine) record(ctx context.Context, d *Decision) error {
 	if jobType == "" {
 		jobType = "unknown"
 	}
-	return e.DB.Pool.QueryRow(ctx, `INSERT INTO ascender_policy_decision (created, stage, mode, result, fail_open, unified_job_id, job_type, job_name,
+	var reserved *int64
+	if d.ID != 0 {
+		reserved = &d.ID
+	}
+	return e.DB.Pool.QueryRow(ctx, `INSERT INTO ascender_policy_decision (id, created, stage, mode, result, fail_open, unified_job_id, job_type, job_name,
 		unified_job_template_id, user_id, username, duration_ms, input, evaluations, violations, warnings, errors)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb, $15::jsonb, $16::jsonb, $17::jsonb) RETURNING id`,
+		VALUES (COALESCE($18::bigint, nextval(pg_get_serial_sequence('ascender_policy_decision', 'id'))),
+		$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb, $15::jsonb, $16::jsonb, $17::jsonb) RETURNING id`,
 		d.Created, d.Stage, d.Mode, d.Result, d.FailOpen, jobID, jobType, truncate(d.Subject.Name, 512), d.Subject.TemplateID, userID,
 		truncate(d.Subject.Username, 150), d.Duration.Milliseconds(), string(in), string(evJSON),
-		jsonList(d.Violations), jsonList(d.Warnings), jsonList(d.Errors)).Scan(&d.ID)
+		jsonList(d.Violations), jsonList(d.Warnings), jsonList(d.Errors), reserved).Scan(&d.ID)
 }
 
 func truncate(s string, n int) string {
@@ -428,7 +458,7 @@ func TestExpression(ctx context.Context, expr string, input map[string]any, now 
 // Prune deletes decisions older than the retention setting, and returns
 // how many it deleted.
 func (e *Engine) Prune(ctx context.Context) (int64, error) {
-	cfg, err := e.loadConfig(ctx)
+	cfg, err := e.loadConfig(ctx, e.DB.Pool)
 	if err != nil {
 		return 0, err
 	}

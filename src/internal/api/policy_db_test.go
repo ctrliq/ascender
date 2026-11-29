@@ -150,6 +150,46 @@ func TestPolicyEnforcement(t *testing.T) {
 		t.Fatalf("fail open refused: %q", expl)
 	}
 
+	// A launch is refused in its own transaction, and its decision is
+	// recorded afterwards under the id the refusal named, without a job.
+	var jtID int64
+	if err := q.QueryRow(ctx, `SELECT unifiedjobtemplate_ptr_id FROM main_jobtemplate ORDER BY unifiedjobtemplate_ptr_id LIMIT 1`).Scan(&jtID); err == nil {
+		code, body := d.do("POST", "/api/v2/policies/", map[string]any{"name": "zz-test-launch", "expression": "true", "message": "no launches",
+			"scope_type": "job_template", "scope_id": jtID, "job_types": []string{"job", "workflow_job"}})
+		if code != 201 {
+			t.Fatalf("create launch policy: %d %s", code, body)
+		}
+		var before int64
+		_ = q.QueryRow(ctx, `SELECT count(*) FROM main_unifiedjob`).Scan(&before)
+		code, body = d.do("POST", fmt.Sprintf("/api/v2/job_templates/%d/launch/", jtID), map[string]any{})
+		var refusal struct {
+			Decision   int64    `json:"policy_decision"`
+			Violations []string `json:"policy_violations"`
+		}
+		_ = json.Unmarshal([]byte(body), &refusal)
+		if code == 400 && refusal.Decision != 0 {
+			var after int64
+			_ = q.QueryRow(ctx, `SELECT count(*) FROM main_unifiedjob`).Scan(&after)
+			if after != before {
+				t.Errorf("a refused launch kept a job: %d -> %d", before, after)
+			}
+			var result string
+			var job *int64
+			if err := q.QueryRow(ctx, `SELECT result, unified_job_id FROM ascender_policy_decision WHERE id = $1`, refusal.Decision).Scan(&result, &job); err != nil {
+				t.Fatalf("decision %d not recorded: %v", refusal.Decision, err)
+			}
+			if result != policy.ResultDenied || job != nil {
+				t.Errorf("decision %d: %s, job %v", refusal.Decision, result, job)
+			}
+			_, _ = q.Exec(ctx, `DELETE FROM ascender_policy_decision WHERE id = $1`, refusal.Decision)
+		} else {
+			t.Logf("launch of template %d not refused by policy (%d %s); launch check not exercised", jtID, code, body)
+			if code == 201 {
+				t.Errorf("template %d launched despite a deny-all policy", jtID)
+			}
+		}
+	}
+
 	// Revoking leaves the superuser without access again.
 	if code, body := d.do("POST", fmt.Sprintf("/api/v2/roles/%d/users/", roleID), map[string]any{"id": d.user.ID, "disassociate": true}); code != 204 {
 		t.Fatalf("revoke: %d %s", code, body)

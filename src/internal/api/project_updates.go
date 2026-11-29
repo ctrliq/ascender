@@ -69,7 +69,7 @@ func init() {
 }
 
 func (s *Server) registerProjectUpdates(mux *http.ServeMux) {
-	s.route(mux, "/api/v2/projects/{id}/update/{$}", methodMap{"GET": s.projectUpdateView, "POST": policyLaunch(s.projectUpdateLaunch)}, nil)
+	s.route(mux, "/api/v2/projects/{id}/update/{$}", methodMap{"GET": s.projectUpdateView, "POST": s.policyLaunch(s.projectUpdateLaunch)}, nil)
 	s.route(mux, "/api/v2/projects/{id}/project_updates/{$}", methodMap{"GET": s.projectProjectUpdates}, nil)
 	s.route(mux, "/api/v2/project_updates/{$}", methodMap{"GET": s.projectUpdateList}, nil)
 	s.route(mux, "/api/v2/project_updates/{id}/{$}", methodMap{"GET": s.projectUpdateDetail, "DELETE": s.projectUpdateDelete}, nil)

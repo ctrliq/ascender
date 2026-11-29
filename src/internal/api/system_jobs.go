@@ -20,7 +20,7 @@ import (
 
 func init() {
 	resourceRegistrars = append(resourceRegistrars, func(s *Server, mux *http.ServeMux) {
-		s.route(mux, "/api/v2/system_job_templates/{id}/launch/{$}", methodMap{"GET": s.systemJobTemplateLaunchView, "POST": policyLaunch(s.systemJobTemplateLaunch)}, s.optionsFor("system_job_templates"))
+		s.route(mux, "/api/v2/system_job_templates/{id}/launch/{$}", methodMap{"GET": s.systemJobTemplateLaunchView, "POST": s.policyLaunch(s.systemJobTemplateLaunch)}, s.optionsFor("system_job_templates"))
 		s.route(mux, "/api/v2/system_job_templates/{id}/jobs/{$}", methodMap{"GET": s.systemJobTemplateJobs}, s.optionsFor("system_jobs"))
 		for _, kind := range []string{"started", "success", "error"} {
 			kind := kind

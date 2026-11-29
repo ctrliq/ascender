@@ -102,7 +102,7 @@ func (s *Server) registerJobs(mux *http.ServeMux) {
 	s.route(mux, "/api/v2/jobs/{id}/job_host_summaries/{$}", methodMap{"GET": s.jobHostSummaries}, nil)
 	s.route(mux, "/api/v2/jobs/{id}/stdout/{$}", methodMap{"GET": s.jobStdoutView}, nil)
 	s.route(mux, "/api/v2/jobs/{id}/cancel/{$}", methodMap{"GET": s.jobCancelView, "POST": s.jobCancel}, nil)
-	s.route(mux, "/api/v2/jobs/{id}/relaunch/{$}", methodMap{"GET": s.jobRelaunchView, "POST": policyLaunch(s.jobRelaunch)}, nil)
+	s.route(mux, "/api/v2/jobs/{id}/relaunch/{$}", methodMap{"GET": s.jobRelaunchView, "POST": s.policyLaunch(s.jobRelaunch)}, nil)
 	s.route(mux, "/api/v2/jobs/{id}/create_schedule/{$}", methodMap{"GET": s.jobCreateScheduleView, "POST": s.jobCreateSchedulePost}, s.optionsFor("jobs"))
 	s.route(mux, "/api/v2/jobs/{id}/credentials/{$}", methodMap{"GET": s.jobCredentials}, s.optionsFor("credentials"))
 	s.route(mux, "/api/v2/jobs/{id}/labels/{$}", methodMap{"GET": s.jobLabels}, s.optionsFor("labels"))

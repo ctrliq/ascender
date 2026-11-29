@@ -21,7 +21,7 @@ import (
 // (WorkflowJobTemplateSerializer and the views around it).
 
 func (s *Server) registerWorkflowTemplateWrites(mux *http.ServeMux) {
-	s.route(mux, "/api/v2/workflow_job_templates/{id}/launch/{$}", methodMap{"GET": s.workflowJobTemplateLaunchView, "POST": policyLaunch(s.workflowJobTemplateLaunch)}, s.optionsExact("workflow_job_template_launch"))
+	s.route(mux, "/api/v2/workflow_job_templates/{id}/launch/{$}", methodMap{"GET": s.workflowJobTemplateLaunchView, "POST": s.policyLaunch(s.workflowJobTemplateLaunch)}, s.optionsExact("workflow_job_template_launch"))
 	s.route(mux, "/api/v2/workflow_job_templates/{id}/copy/{$}", methodMap{"GET": s.workflowJobTemplateCopyView, "POST": s.workflowJobTemplateCopy}, s.optionsExact("workflow_job_template_copy"))
 	s.route(mux, "/api/v2/workflow_job_templates/{id}/survey_spec/{$}", methodMap{"GET": s.workflowJobTemplateSurveySpec, "POST": s.workflowJobTemplateSurveySpecSave, "DELETE": s.workflowJobTemplateSurveySpecDelete}, s.optionsExact("workflow_job_template_survey_spec"))
 	s.route(mux, "/api/v2/workflow_job_templates/{id}/webhook_key/{$}", methodMap{"GET": s.workflowJobTemplateWebhookKey, "POST": s.workflowJobTemplateWebhookKey}, nil)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/ctrliq/ascender/internal/db"
@@ -59,23 +60,71 @@ func orEmpty(l []string) []string {
 
 type policyLaunchKey struct{}
 
+// policyLaunchState collects a launch request's decisions, recorded once
+// its transactions have ended (policyLaunch).
+type policyLaunchState struct {
+	mu        sync.Mutex
+	decisions []*policy.Decision
+}
+
+func (st *policyLaunchState) add(d *policy.Decision) {
+	st.mu.Lock()
+	st.decisions = append(st.decisions, d)
+	st.mu.Unlock()
+}
+
 // WithPolicyLaunchCheck marks a context whose launch a user is waiting
 // for: the creators evaluate the new job before committing it and refuse
 // a denied one with a 400. Launches nobody waits on (schedules, workflow
 // nodes, webhooks, callbacks, dependencies) are checked when they start.
+// The decisions are recorded by RecordPolicyLaunchDecisions.
 func WithPolicyLaunchCheck(ctx context.Context) context.Context {
-	return context.WithValue(ctx, policyLaunchKey{}, true)
+	return context.WithValue(ctx, policyLaunchKey{}, &policyLaunchState{})
+}
+
+func policyLaunchStateOf(ctx context.Context) *policyLaunchState {
+	st, _ := ctx.Value(policyLaunchKey{}).(*policyLaunchState)
+	return st
 }
 
 func policyLaunchChecked(ctx context.Context) bool {
-	v, _ := ctx.Value(policyLaunchKey{}).(bool)
-	return v
+	return policyLaunchStateOf(ctx) != nil
 }
 
-// policyLaunch marks a launch handler's requests for the launch check.
-func policyLaunch(h HandlerFunc) HandlerFunc {
+// RecordPolicyLaunchDecisions writes the decisions a launch request made,
+// once its transactions have ended. A decision names its job only when the
+// job was kept: a refused launch, or one rolled back for another reason,
+// left none. A record that cannot be written is logged; the job is
+// evaluated, and recorded, again when it starts.
+func (s *Server) RecordPolicyLaunchDecisions(ctx context.Context) {
+	st := policyLaunchStateOf(ctx)
+	if st == nil {
+		return
+	}
+	st.mu.Lock()
+	decisions := st.decisions
+	st.decisions = nil
+	st.mu.Unlock()
+	ctx = context.WithoutCancel(ctx)
+	for _, d := range decisions {
+		keep := false
+		if d.Subject != nil && d.Subject.JobID != 0 {
+			_ = s.DB.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM main_unifiedjob WHERE id = $1)`, d.Subject.JobID).Scan(&keep)
+		}
+		if err := s.PolicyEngine().Record(ctx, d, keep); err != nil && s.Log != nil {
+			s.Log.ErrorContext(ctx, "record policy launch decision", "decision", d.ID, "err", err)
+		}
+	}
+}
+
+// policyLaunch marks a launch handler's requests for the launch check,
+// and records the decisions once the handler, and so its transactions,
+// are done.
+func (s *Server) policyLaunch(h HandlerFunc) HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
-		return h(w, r.WithContext(WithPolicyLaunchCheck(r.Context())))
+		r = r.WithContext(WithPolicyLaunchCheck(r.Context()))
+		defer s.RecordPolicyLaunchDecisions(r.Context())
+		return h(w, r)
 	}
 }
 
@@ -95,14 +144,20 @@ func policyRefusalOf(err error) map[string]any {
 }
 
 // policyLaunchCheck evaluates a job inside the transaction that inserted
-// it, when the request asked for it. A denial rolls the launch back.
+// it, when the request asked for it, reading only through that
+// transaction. A denial rolls the launch back. The decision is recorded
+// when the request is done (RecordPolicyLaunchDecisions).
 func (s *Server) policyLaunchCheck(ctx context.Context, tx db.Querier, jobID int64) error {
-	if !policyLaunchChecked(ctx) {
+	st := policyLaunchStateOf(ctx)
+	if st == nil {
 		return nil
 	}
-	d, err := s.PolicyEngine().Evaluate(ctx, policy.Request{Stage: policy.StageLaunch, JobID: jobID, Q: tx})
+	d, err := s.PolicyEngine().Evaluate(ctx, policy.Request{Stage: policy.StageLaunch, JobID: jobID, Q: tx, Defer: true})
+	if d != nil && d.ID != 0 {
+		st.add(d)
+	}
 	if err != nil {
-		// The decision could not be made or recorded: the launch fails.
+		// The decision could not be made: the launch fails.
 		return err
 	}
 	if d.Allowed() {
@@ -114,7 +169,7 @@ func (s *Server) policyLaunchCheck(ctx context.Context, tx db.Querier, jobID int
 // withoutPolicyLaunchCheck unmarks a context, for a creator whose job is
 // checked after the request changes it further.
 func withoutPolicyLaunchCheck(ctx context.Context) context.Context {
-	return context.WithValue(ctx, policyLaunchKey{}, false)
+	return context.WithValue(ctx, policyLaunchKey{}, (*policyLaunchState)(nil))
 }
 
 // policyLaunchCheckCommitted is the launch check of a job already

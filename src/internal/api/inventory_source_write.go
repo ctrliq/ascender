@@ -41,7 +41,7 @@ func init() {
 }
 
 func (s *Server) registerInventorySourceWrites(mux *http.ServeMux) {
-	s.route(mux, "/api/v2/inventory_sources/{id}/update/{$}", methodMap{"GET": s.inventorySourceUpdateView, "POST": policyLaunch(s.inventorySourceUpdateLaunch)}, s.optionsExact("inventory_source_update"))
+	s.route(mux, "/api/v2/inventory_sources/{id}/update/{$}", methodMap{"GET": s.inventorySourceUpdateView, "POST": s.policyLaunch(s.inventorySourceUpdateLaunch)}, s.optionsExact("inventory_source_update"))
 	s.route(mux, "/api/v2/inventory_sources/{id}/inventory_updates/{$}", methodMap{"GET": s.inventorySourceUpdates}, s.optionsFor("inventory_updates"))
 	s.route(mux, "/api/v2/inventory_sources/{id}/credentials/{$}", methodMap{"GET": s.inventorySourceCredentials, "POST": s.inventorySourceCredentialsAttach}, s.optionsFor("credentials"))
 	s.route(mux, "/api/v2/inventory_sources/{id}/instance_groups/{$}", methodMap{"GET": s.inventorySourceInstanceGroups, "POST": s.inventorySourceInstanceGroupsAttach}, nil)
@@ -55,7 +55,7 @@ func (s *Server) registerInventorySourceWrites(mux *http.ServeMux) {
 			return s.inventorySourceNotificationTemplatesAttach(w, r, kind)
 		}}, s.optionsFor("notification_templates"))
 	}
-	s.route(mux, "/api/v2/inventories/{id}/update_inventory_sources/{$}", methodMap{"GET": s.inventoryUpdateSourcesView, "POST": policyLaunch(s.inventoryUpdateSources)}, s.optionsExact("inventory_update_inventory_sources"))
+	s.route(mux, "/api/v2/inventories/{id}/update_inventory_sources/{$}", methodMap{"GET": s.inventoryUpdateSourcesView, "POST": s.policyLaunch(s.inventoryUpdateSources)}, s.optionsExact("inventory_update_inventory_sources"))
 	s.route(mux, "/api/v2/inventory_updates/{$}", methodMap{"GET": s.inventoryUpdateList}, s.optionsFor("inventory_updates"))
 	s.route(mux, "/api/v2/inventory_updates/{id}/{$}", methodMap{"GET": s.inventoryUpdateDetail, "DELETE": s.inventoryUpdateDelete}, s.optionsExact("inventory_update_detail"))
 	s.route(mux, "/api/v2/inventory_updates/{id}/events/{$}", methodMap{"GET": s.inventoryUpdateEvents}, nil)

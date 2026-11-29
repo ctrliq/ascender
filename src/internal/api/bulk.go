@@ -40,7 +40,7 @@ func (s *Server) registerBulk(mux *http.ServeMux) {
 	}
 	s.route(mux, "/api/v2/bulk/host_create/{$}", methodMap{"GET": detail("Bulk create hosts with this endpoint"), "POST": s.bulkHostCreate}, s.optionsFor("bulk_host_create"))
 	s.route(mux, "/api/v2/bulk/host_delete/{$}", methodMap{"GET": detail("Bulk delete hosts with this endpoint"), "POST": s.bulkHostDelete}, s.optionsFor("bulk_host_delete"))
-	s.route(mux, "/api/v2/bulk/job_launch/{$}", methodMap{"GET": detail("Specify a list of unified job templates to launch alongside their launchtime parameters"), "POST": policyLaunch(s.bulkJobLaunch)}, s.optionsFor("bulk_job_launch"))
+	s.route(mux, "/api/v2/bulk/job_launch/{$}", methodMap{"GET": detail("Specify a list of unified job templates to launch alongside their launchtime parameters"), "POST": s.policyLaunch(s.bulkJobLaunch)}, s.optionsFor("bulk_job_launch"))
 }
 
 func badBody(v any) error { return &APIError{Status: http.StatusBadRequest, Body: v} }

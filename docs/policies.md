@@ -120,6 +120,15 @@ unchecked, the relaunch variables are written, and then it is checked
 (`policyLaunchCheckCommitted`). A denial fails the new run where it stands
 and answers the same 400; its decision keeps the job id.
 
+The launch check reads everything (the settings, the policies, the job)
+through the launch's own transaction, so it takes no second pool
+connection while that transaction holds one. Its decision is written
+once the request is done (`RecordPolicyLaunchDecisions`), under an id
+reserved from the sequence inside the transaction, which a rollback does
+not return, so a refusal can name it. A decision names its job only when
+the job was kept. A launch decision that cannot be written is logged; the
+job is evaluated, and recorded, again when it starts.
+
 Because the launch check runs inside the launch's transaction, which holds
 its row locks and a connection, the external engine gets one attempt per
 query path at launch, within three seconds in all (`launchOPABudget`).
@@ -238,8 +247,7 @@ an invalid result): `fail_closed` (the default) refuses the job;
 `fail_open` lets it run, and the decision is recorded as `error` with
 `fail_open` true. A violation always wins over `fail_open`.
 
-When the decision cannot be recorded, the job is refused (at start) or
-the launch fails. When the policy settings cannot be read, the engine uses
+When a start decision cannot be recorded, the job is refused. When the policy settings cannot be read, the engine uses
 the mode they last gave: if enforcement was disabled, the job goes ahead
 without a decision, so a database error does not fail jobs where the
 feature is not in use; otherwise, or before the settings were ever read,
