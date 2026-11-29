@@ -224,3 +224,13 @@ func TestCELInputKeepsListNulls(t *testing.T) {
 		t.Fatalf("got %v, %v", ok, err)
 	}
 }
+
+func TestTruncateByCharacters(t *testing.T) {
+	name := strings.Repeat("名", 200)
+	if got := truncate(name, 512); got != name {
+		t.Fatalf("cut a name that fits: %d bytes", len(got))
+	}
+	if got := truncate(name, 3); got != "名名名" {
+		t.Fatalf("got %q", got)
+	}
+}

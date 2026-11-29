@@ -436,11 +436,17 @@ func (e *Engine) record(ctx context.Context, d *Decision, keepJob bool) error {
 		jsonList(d.Violations), jsonList(d.Warnings), jsonList(d.Errors), reserved).Scan(&d.ID)
 }
 
+// truncate keeps the first n characters (the columns' varchar limit
+// counts characters), never splitting one.
 func truncate(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}
-	return s[:n]
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n])
 }
 
 // TestExpression runs an expression on a document without recording
