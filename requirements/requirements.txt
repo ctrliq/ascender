@@ -217,7 +217,7 @@ multidict==6.0.5
     #   yarl
 netaddr==1.2.1
     # via pyrad
-oauthlib==4.0.0
+oauthlib==4.0.1
     # via
     #   django-oauth-toolkit
     #   requests-oauthlib
