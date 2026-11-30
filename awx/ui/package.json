@@ -153,6 +153,10 @@
     },
     "@babel/plugin-syntax-top-level-await": {
       "@babel/core": "$@babel/core"
+    },
+    "jest": {
+      "glob": "^14.0.4",
+      "minimatch": "^11.0.5"
     }
   },
   "scripts": {
