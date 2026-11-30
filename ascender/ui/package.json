@@ -18,7 +18,7 @@
     "@lezer/highlight": "^1.2.3",
     "@lingui/react": "^6.6.0",
     "@patternfly/patternfly": "^6.5.2",
-    "@patternfly/react-core": "^6.5.1",
+    "@patternfly/react-core": "^6.7.0",
     "@patternfly/react-icons": "^6.7.0",
     "@patternfly/react-table": "^6.5.1",
     "@tanstack/react-query": "^5.107.1",
