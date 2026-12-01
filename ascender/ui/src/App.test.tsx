@@ -92,6 +92,34 @@ describe('<App />', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  test('keeps a saved redirect that looks like another host in the app', async () => {
+    // React Router throws "External navigation is not allowed" on
+    // navigate('//host/x'), which would blank the app on return from SSO.
+    window.history.replaceState(null, '', '/');
+    window.sessionStorage.setItem(SESSION_REDIRECT_URL, '//example.com/x');
+
+    render(<App />);
+
+    await waitFor(() =>
+      expect(window.location.hash).toEqual('#/example.com/x')
+    );
+    expect(window.sessionStorage.getItem(SESSION_REDIRECT_URL)).toBeNull();
+
+    window.history.replaceState(null, '', '/');
+  });
+
+  test('puts a location that looks like another host back in the app', async () => {
+    window.history.replaceState(null, '', '/#//example.com/x?a=1');
+
+    render(<App />);
+
+    await waitFor(() =>
+      expect(window.location.hash).toEqual('#/example.com/x?a=1')
+    );
+
+    window.history.replaceState(null, '', '/');
+  });
+
   test('ignores a saved redirect to the home page', async () => {
     // "/" and "/home" are where the user lands anyway, so the key is
     // consumed without navigating.

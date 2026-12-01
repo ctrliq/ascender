@@ -14,7 +14,7 @@ import {
   useNavigate,
 } from 'react-router';
 import { ErrorBoundary } from 'react-error-boundary';
-import locationReplace, { isHttpUrl } from 'util/navigation';
+import locationReplace, { isHttpUrl, toInAppPath } from 'util/navigation';
 import { isSocialLoginUrl, submitSocialLoginForm } from 'util/socialLogin';
 import { I18nProvider } from '@lingui/react';
 import { i18n } from '@lingui/core';
@@ -184,7 +184,7 @@ function App() {
     applyTheme(getStoredThemeId());
   }, []);
   const navigate = useNavigate();
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
   const searchParams = Object.fromEntries(new URLSearchParams(search));
   const pseudolocalization =
     searchParams.pseudolocalization === 'true' || false;
@@ -214,10 +214,20 @@ function App() {
       return;
     }
     window.sessionStorage.removeItem(SESSION_REDIRECT_URL);
-    if (redirectURL !== '/' && redirectURL !== '/home') {
-      navigate(redirectURL, { replace: true });
+    const target = toInAppPath(redirectURL);
+    if (target !== '/' && target !== '/home') {
+      navigate(target, { replace: true });
     }
   }, [navigate]);
+
+  // A location such as #//host/x reads to the browser as another host, and
+  // React Router throws on any navigation to it, including the ones the
+  // routes below make from the current path (the login redirect, list
+  // sorting). Put it back in the app before any of them renders.
+  const inAppPath = toInAppPath(pathname);
+  if (inAppPath !== pathname) {
+    return <Navigate to={`${inAppPath}${search}`} replace />;
+  }
 
   if (isLoading) {
     return (
