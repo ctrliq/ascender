@@ -882,6 +882,80 @@ func (s *Server) accessTokenLifetime(ctx context.Context) int64 {
 	return 31536000000
 }
 
+// parseExpiresIn parses an expires_in override value: a duration string with
+// units ns, us, ms, s, m, h, d (days), w (weeks) and y (365 days), or a bare
+// number of seconds. It returns whole seconds and the subsecond remainder in
+// nanoseconds. Negative values are rejected.
+func parseExpiresIn(s string) (int64, int64, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, 0, nil
+	}
+	var total float64
+	for i := 0; i < len(s); {
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
+		if i == len(s) {
+			break
+		}
+		start := i
+		for i < len(s) && ((s[i] >= '0' && s[i] <= '9') || s[i] == '.') {
+			i++
+		}
+		if start == i {
+			return 0, 0, fmt.Errorf("expected a number at %q", s[start:])
+		}
+		num, err := strconv.ParseFloat(s[start:i], 64)
+		if err != nil {
+			return 0, 0, err
+		}
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+			i++
+		}
+		unitStart := i
+		for i < len(s) && ((s[i] >= 'a' && s[i] <= 'z') || (s[i] >= 'A' && s[i] <= 'Z')) {
+			i++
+		}
+		unit := strings.ToLower(s[unitStart:i])
+		var factor float64
+		switch unit {
+		case "ns":
+			factor = 1e-9
+		case "us":
+			factor = 1e-6
+		case "ms":
+			factor = 1e-3
+		case "", "s":
+			factor = 1
+		case "m":
+			factor = 60
+		case "h":
+			factor = 3600
+		case "d":
+			factor = 86400
+		case "w":
+			factor = 604800
+		case "y":
+			factor = 31536000
+		default:
+			return 0, 0, fmt.Errorf("unknown duration unit %q", unit)
+		}
+		total += num * factor
+	}
+	if total < 0 {
+		return 0, 0, fmt.Errorf("duration cannot be negative")
+	}
+	// Nothing may exceed the synthetic limit; clamp before converting so a
+	// huge value cannot overflow int64.
+	if total > 31536000000 {
+		total = 31536000000
+	}
+	secs := int64(total)
+	nanos := int64((total - float64(secs)) * 1e9)
+	return secs, nanos, nil
+}
+
 func (s *Server) tokenCreateFor(mode tokenMode) HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		return s.tokenCreate(w, r, mode)
@@ -1008,8 +1082,52 @@ func (s *Server) tokenCreate(w http.ResponseWriter, r *http.Request, mode tokenM
 	}
 	now := time.Now()
 	t.Token = models.GenerateToken(30)
-	// The default lifetime is a thousand years, past what time.Duration holds.
-	t.Expires = time.Unix(now.Unix()+s.accessTokenLifetime(ctx), int64(now.Nanosecond())).UTC()
+	// Allow any user to override the token lifetime with an optional
+	// `expires_in` duration string; zero or unset falls back to the global
+	// OAUTH2_PROVIDER.ACCESS_TOKEN_EXPIRE_SECONDS setting.  Regular users
+	// may not extend past that global default; superusers can set any value
+	// up to the hard cap below.
+	globalDefault := s.accessTokenLifetime(ctx)
+	var overrideSecs, overrideNanos int64
+	if val, ok := body.Get("expires_in"); ok && val != nil {
+		switch v := val.(type) {
+		case string:
+			secs, nanos, err := parseExpiresIn(v)
+			if err != nil {
+				return Detail(http.StatusBadRequest, fmt.Sprintf("invalid 'expires_in' value %q: %v", v, err))
+			}
+			overrideSecs = secs
+			overrideNanos = nanos
+		case json.Number:
+			n, err := v.Int64()
+			if err != nil {
+				return Detail(http.StatusBadRequest, fmt.Sprintf("invalid 'expires_in' value %q: %v", v, err))
+			}
+			if n < 0 {
+				return Detail(http.StatusBadRequest, "'expires_in' cannot be negative")
+			}
+			overrideSecs = n
+			overrideNanos = 0
+		default:
+			return Detail(http.StatusBadRequest, fmt.Sprintf("invalid 'expires_in' value type %T", val))
+		}
+	}
+	if globalDefault > 31536000000 {
+		globalDefault = 31536000000
+	}
+	if overrideSecs > 0 || overrideNanos > 0 {
+		if !u.IsSuperuser && (overrideSecs > globalDefault || (overrideSecs == globalDefault && overrideNanos > 0)) {
+			return Detail(http.StatusForbidden, fmt.Sprintf("non-superuser cannot set expires_in greater than the global default (%d seconds)", globalDefault))
+		}
+		if overrideSecs > 31536000000 {
+			overrideSecs = 31536000000
+			overrideNanos = 0
+		}
+		t.Expires = time.Unix(now.Unix()+overrideSecs, int64(now.Nanosecond())+overrideNanos).UTC()
+	} else {
+		// The default lifetime is a thousand years, past what time.Duration holds.
+		t.Expires = time.Unix(now.Unix()+globalDefault, int64(now.Nanosecond())).UTC()
+	}
 	err = s.DB.Tx(ctx, func(tx pgx.Tx) error {
 		if err := models.InsertOAuth2AccessToken(ctx, tx, t); err != nil {
 			return err
