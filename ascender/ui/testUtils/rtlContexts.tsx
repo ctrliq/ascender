@@ -51,6 +51,8 @@ const defaultContexts = {
     isSessionExpired: false,
     logout: () => {},
     setAuthRedirectTo: () => {},
+    // As the real provider starts out; Login renders <Navigate to={it}>.
+    authRedirectTo: '/',
   },
 };
 
