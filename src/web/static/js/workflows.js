@@ -123,15 +123,9 @@
   }
 
   // ---------------------------------------------------------------- cancel workflow
-  function cancelModal(title, message, onConfirm) {
-    var root = $('#ascender-modal-root');
-    var m = el('<div class="pf-v6-c-backdrop" data-modal><div class="pf-v6-l-bullseye"><div class="pf-v6-c-modal-box pf-m-danger pf-m-sm" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" aria-labelledby="cancel-workflow-title"><div class="pf-v6-c-modal-box__close"><button class="pf-v6-c-button pf-m-plain" type="button" aria-label="Close" data-close-modal><span class="pf-v6-c-button__icon">' + ICON.close + '</span></button></div><header class="pf-v6-c-modal-box__header"><h1 class="pf-v6-c-modal-box__title" id="cancel-workflow-title"><span class="pf-v6-c-modal-box__title-icon">' + ICON.warn + '</span><span class="pf-v6-c-modal-box__title-text">' + esc(title) + '</span></h1></header><div class="pf-v6-c-modal-box__body">' + esc(message) + '</div><footer class="pf-v6-c-modal-box__footer"><button id="cancel-job-confirm-button" aria-label="' + esc(t('Confirm cancel job')) + '" class="pf-v6-c-button pf-m-danger" type="button" data-confirm><span class="pf-v6-c-button__text">' + esc(t('Confirm cancellation')) + '</span></button><button id="cancel-job-return-button" aria-label="' + esc(t('Return')) + '" class="pf-v6-c-button pf-m-secondary" type="button" data-close-modal><span class="pf-v6-c-button__text">' + esc(t('Return')) + '</span></button></footer></div></div></div>');
-    root.innerHTML = ''; root.appendChild(m); U.openModal(m);
-    $('[data-confirm]', m).addEventListener('click', function () { U.closeModal(m); onConfirm(); });
-  }
   $$('[data-cancel-workflow]').forEach(function (b) {
     b.addEventListener('click', function () {
-      cancelModal(t('Cancel Workflow'), b.getAttribute('data-message'), function () {
+      U.jobCancelModal(t('Cancel Workflow'), b.getAttribute('data-message'), function () {
         api('POST', b.getAttribute('data-cancel-workflow')).then(function (r) {
           if (r.ok || r.status === 405) {
             if (b.getAttribute('data-toast')) flashAndReload(b.getAttribute('data-toast')); else location.reload();

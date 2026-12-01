@@ -22,7 +22,7 @@
 					</div>
 				{{end}}
 				<header class="pf-v6-c-login__header">
-					<img data-cy="brand-logo" class="pf-v6-c-brand" alt="{{.BrandName}}" src="{{if .Data.logo}}{{.Data.logo}}{{else}}/static/media/Ascender_logo.svg{{end}}">
+					<img data-cy="brand-logo" class="pf-v6-c-brand" alt="{{.BrandName}}" src="{{if .Data.logo}}{{.Data.logo}}{{else}}{{static "media/Ascender_logo.svg"}}{{end}}">
 				</header>
 				<form novalidate autocomplete="off" data-cy="login-form" class="pf-v6-c-form{{if .Data.error}} pf-m-error{{end}}" method="post" action="/login">
 					<input type="hidden" name="csrfmiddlewaretoken" value="{{.CSRF}}">

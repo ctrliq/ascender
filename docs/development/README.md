@@ -100,6 +100,17 @@ when it changes, and edits to templates, stylesheets and scripts show on the
 next page load without a restart. A change to Go code needs `make run-web`
 run again.
 
+The templates name static files with `{{static "js/app.js"}}`, which
+renders `/static/js/app.js?v=<tag>`, the tag being a hash of the file's
+content (on disk, hashed again when the file changes). A browser keeps a
+file fetched at its current tag for a year (`immutable`), so a page
+rendered after a deploy or an edit names the new tag and the browser fetches
+the new file; nothing runs the old scripts against new templates. A request
+without the tag, or with an old one, is served the current file with
+`no-cache` for scripts, stylesheets and other code (the browser asks again,
+answered 304 by ETag while unchanged) and an hour's cache for fonts and
+images, which the stylesheets and the topology worker name unversioned.
+
 
 ## Checks
 

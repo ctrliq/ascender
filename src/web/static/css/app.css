@@ -91,3 +91,11 @@ a.pf-v6-c-table__button { display: inline-block; }
 .ascender-policy-empty { color: var(--pf-t--global--text--color--subtle); font-style: italic; }
 .ascender-policy-preview { margin-top: var(--pf-t--global--spacer--sm); }
 [data-policy-show][hidden] { display: none !important; }
+/* A job's policy decisions (job details): one per row, its messages listed under it. */
+.ascender-policy-decisions { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--pf-t--global--spacer--md); }
+.ascender-policy-decision__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-t--global--spacer--sm); }
+.ascender-detail-list dd .ascender-policy-decision__head .pf-v6-c-label { margin-left: 0; }
+.ascender-policy-decision__stage { color: var(--pf-t--global--text--color--subtle); }
+.ascender-policy-decision__messages { list-style: disc; margin: var(--pf-t--global--spacer--xs) 0 0; padding-inline-start: var(--pf-t--global--spacer--lg); display: grid; gap: var(--pf-t--global--spacer--xs); }
+.ascender-policy-decision__warning { font-style: italic; }
+.ascender-policy-decision__error { color: var(--pf-t--global--text--color--status--danger--default); }

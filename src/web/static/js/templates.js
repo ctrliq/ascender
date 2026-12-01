@@ -250,6 +250,19 @@
   // Delegated: a live list re-renders its action cells (app.js, "live cells").
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-cancel-job]'); if (!b) return;
+    // A button with its own title is a JobCancelButton (a project's sync):
+    // its confirmation and error messages.
+    var title = b.getAttribute('data-cancel-title');
+    if (title) {
+      U.jobCancelModal(title, t('Are you sure you want to cancel this job?'), function () {
+        api('POST', b.getAttribute('data-cancel-job')).then(function (r) {
+          // In a live cell the websocket brings the canceled status, as the
+          // old UI's did: a reload could miss it while reconnecting.
+          if (r.ok) { if (!b.closest('[data-live]')) location.reload(); } else U.errorModal(b.getAttribute('data-cancel-error-title'), b.getAttribute('data-cancel-error') + ' ' + U.errorText(r));
+        });
+      });
+      return;
+    }
     cancelJobs([{ api: b.getAttribute('data-cancel-job'), name: b.getAttribute('data-name') }]);
   });
   var cancelSel = $('[data-cancel-selected]');

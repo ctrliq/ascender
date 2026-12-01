@@ -22,7 +22,7 @@
 </span>
 {{end}}
 {{define "policy_result_label"}}
-{{/* .page .value .failOpen */}}
+{{/* .page .value .failOpen .compact (a pill sized for a line of text) */}}
 {{$color := "green"}}
 {{if eq .value "denied"}}
 	{{$color = "red"}}
@@ -31,7 +31,7 @@
 {{else if eq .value "error"}}
 	{{$color = "red"}}
 {{end}}
-<span class="pf-v6-c-label pf-m-{{$color}} pf-m-filled ascender-status-label">
+<span class="pf-v6-c-label pf-m-{{$color}} pf-m-filled{{if .compact}} pf-m-compact{{end}} ascender-status-label">
 	<span class="pf-v6-c-label__content">
 		<span class="pf-v6-c-label__text">
 			{{t (index .page.Data.resultLabels .value)}}

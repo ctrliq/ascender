@@ -9,7 +9,9 @@ import "bytes"
 // match). needs names the scripts it calls into: templates.js's
 // promptWizard for the schedule form and the workflow visualizer,
 // advanced-search.js's search group for the host filter, instances.js's
-// bindInstanceControls for the topology's node details.
+// bindInstanceControls for the topology's node details. A sync button
+// loads templates.js too: a live cell swaps it for a cancel button
+// (data-cancel-job) when an update starts.
 //
 // A script that gains an entry point must list its attribute here, or the
 // pages with it go without the script.
@@ -18,7 +20,7 @@ var pageScripts = map[string]struct{ markers, needs []string }{
 	"host-filter":        {markers: []string{"data-host-filter"}, needs: []string{"advanced-search"}},
 	"credential-plugins": {markers: []string{"data-credential-form"}},
 	"instances-k8s":      {markers: []string{"data-instance-remove", "data-instance-remove-selected", "data-peer-associate", "data-peer-disassociate"}},
-	"templates": {markers: []string{"data-cancel-job", "data-cancel-selected", "data-relaunch", "data-launch", "data-output-scroll-container",
+	"templates": {markers: []string{"data-cancel-job", "data-project-sync", "data-source-sync", "data-cancel-selected", "data-relaunch", "data-launch", "data-output-scroll-container",
 		"data-job-template-form", "data-tag-select", "data-survey-toolbar", "data-survey-question-form", "data-wf-nav", "data-notification-toggle", "data-schedule-prompt"}},
 	"schedules":           {markers: []string{"data-schedule-toggle", "data-occurrence-toggle", "data-schedule-form"}},
 	"workflow-visualizer": {markers: []string{"data-wf-visualizer", "data-wf-output", "data-workflow-relaunch"}, needs: []string{"templates"}},

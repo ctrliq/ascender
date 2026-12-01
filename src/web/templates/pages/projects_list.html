@@ -99,13 +99,24 @@
 									<div class="ascender-actions-td__grid">
 										<div>
 											<div style="display: contents;">
-												<div>
+												<div data-live="sync-{{$id}}" data-live-on="ujt:{{$id}}">
 													{{if dig $caps "start"}}
-														<button aria-label="{{t "Sync Project"}}" class="pf-v6-c-button pf-m-plain" type="button" data-tooltip="{{t "Sync Project"}}" data-tooltip-pos="top" data-project-sync="{{$id}}">
-															<span class="pf-v6-c-button__text">
-																{{icon "sync-alt"}}
-															</span>
-														</button>
+														{{$job := or (dig $p "summary_fields" "current_job") (dig $p "summary_fields" "last_job")}}
+														{{$st := ""}}
+														{{if $job}}{{$st = str $job.status}}{{end}}
+														{{if or (eq $st "running") (eq $st "pending") (eq $st "waiting")}}
+															<button aria-label="{{t "Cancel Project Sync"}}" class="pf-v6-c-button pf-m-plain" type="button" data-tooltip="{{t "Cancel Project Sync"}}" data-tooltip-pos="top" data-cancel-job="/api/v2/project_updates/{{str $job.id}}/cancel/" data-name="{{$p.name}}" data-cancel-title="{{t "Cancel Project Sync"}}" data-cancel-error-title="{{t "Project Sync Error"}}" data-cancel-error="{{t "Failed to cancel Project Sync"}}">
+																<span class="pf-v6-c-button__icon">
+																	{{icon "minus-circle"}}
+																</span>
+															</button>
+														{{else}}
+															<button aria-label="{{t "Sync Project"}}" class="pf-v6-c-button pf-m-plain" type="button" data-tooltip="{{t "Sync Project"}}" data-tooltip-pos="top" data-project-sync="{{$id}}">
+																<span class="pf-v6-c-button__text">
+																	{{icon "sync-alt"}}
+																</span>
+															</button>
+														{{end}}
 													{{end}}
 												</div>
 											</div>

@@ -174,6 +174,14 @@
     var m = el('<div class="pf-v6-c-backdrop" data-modal><div class="pf-v6-l-bullseye"><div class="pf-v6-c-modal-box pf-m-danger pf-m-sm" role="dialog" aria-modal="true"><div class="pf-v6-c-modal-box__close"><button class="pf-v6-c-button pf-m-plain" type="button" aria-label="Close" data-close-modal><span class="pf-v6-c-button__icon">' + ICON.close + '</span></button></div><header class="pf-v6-c-modal-box__header"><h1 class="pf-v6-c-modal-box__title"><span class="pf-v6-c-modal-box__title-icon">' + ICON.warn + '</span><span class="pf-v6-c-modal-box__title-text">' + esc(title) + '</span></h1></header><div class="pf-v6-c-modal-box__body"><p>' + esc(detail) + '</p></div><footer class="pf-v6-c-modal-box__footer"><button class="pf-v6-c-button pf-m-primary" type="button" data-close-modal><span class="pf-v6-c-button__text">' + esc(t('Close')) + '</span></button></footer></div></div></div>');
     root.innerHTML = ''; root.appendChild(m); openModal(m);
   }
+  // JobCancelButton's confirmation: the button's title, one message,
+  // Confirm cancellation and Return.
+  function jobCancelModal(title, message, onConfirm) {
+    var root = $('#ascender-modal-root');
+    var m = el('<div class="pf-v6-c-backdrop" data-modal><div class="pf-v6-l-bullseye"><div class="pf-v6-c-modal-box pf-m-danger pf-m-sm" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" aria-labelledby="cancel-job-title"><div class="pf-v6-c-modal-box__close"><button class="pf-v6-c-button pf-m-plain" type="button" aria-label="Close" data-close-modal><span class="pf-v6-c-button__icon">' + ICON.close + '</span></button></div><header class="pf-v6-c-modal-box__header"><h1 class="pf-v6-c-modal-box__title" id="cancel-job-title"><span class="pf-v6-c-modal-box__title-icon">' + ICON.warn + '</span><span class="pf-v6-c-modal-box__title-text">' + esc(title) + '</span></h1></header><div class="pf-v6-c-modal-box__body">' + esc(message) + '</div><footer class="pf-v6-c-modal-box__footer"><button id="cancel-job-confirm-button" aria-label="' + esc(t('Confirm cancel job')) + '" class="pf-v6-c-button pf-m-danger" type="button" data-confirm><span class="pf-v6-c-button__text">' + esc(t('Confirm cancellation')) + '</span></button><button id="cancel-job-return-button" aria-label="' + esc(t('Return')) + '" class="pf-v6-c-button pf-m-secondary" type="button" data-close-modal><span class="pf-v6-c-button__text">' + esc(t('Return')) + '</span></button></footer></div></div></div>');
+    root.innerHTML = ''; root.appendChild(m); openModal(m);
+    $('[data-confirm]', m).addEventListener('click', function () { closeModal(m); onConfirm(); });
+  }
   function toast(variant, title) {
     var g = $('#ascender-toasts'); if (!g) return;
     var li = el('<li class="pf-v6-c-alert-group__item"><div class="pf-v6-c-alert pf-m-' + variant + '" aria-label="' + esc(variant) + ' alert"><div class="pf-v6-c-alert__icon">' + (variant === 'danger' ? ICON.warn : '') + '</div><p class="pf-v6-c-alert__title">' + esc(title) + '</p></div></li>');
@@ -196,7 +204,7 @@
 
   // Shared helpers for page scripts loaded after app.js (templates.js).
   window.ASCENDER = window.ASCENDER || {};
-  window.ASCENDER.ui = { tOr: tOr, api: api, sessionTouch: sessionTouch, el: el, esc: esc, credKindLabel: credKindLabel, openModal: openModal, closeModal: closeModal, confirmModal: confirmModal, errorModal: errorModal, toast: toast, errorText: errorText, lookupModal: lookupModal, optionsList: optionsList, draggableSelectedList: draggableSelectedList, setTooltip: setTooltip, clearTooltip: clearTooltip, pagerNav: pagerNav, alertModal: alertModal, errorDetail: errorDetail, helperError: helperError, statusIcon: statusIcon, pad: pad, applyTheme: applyTheme, deleteUsage: deleteUsage, deleteButtonModal: deleteButtonModal, withUsage: withUsage, usageMessage: usageMessage, ICON: ICON, $: $, $$: $$ };
+  window.ASCENDER.ui = { tOr: tOr, api: api, sessionTouch: sessionTouch, el: el, esc: esc, credKindLabel: credKindLabel, openModal: openModal, closeModal: closeModal, confirmModal: confirmModal, errorModal: errorModal, jobCancelModal: jobCancelModal, toast: toast, errorText: errorText, lookupModal: lookupModal, optionsList: optionsList, draggableSelectedList: draggableSelectedList, setTooltip: setTooltip, clearTooltip: clearTooltip, pagerNav: pagerNav, alertModal: alertModal, errorDetail: errorDetail, helperError: helperError, statusIcon: statusIcon, pad: pad, applyTheme: applyTheme, deleteUsage: deleteUsage, deleteButtonModal: deleteButtonModal, withUsage: withUsage, usageMessage: usageMessage, ICON: ICON, $: $, $$: $$ };
 
   // ---------------------------------------------------------------- tooltips
   // PatternFly tooltips (Tooltip) for any [data-tooltip], shown on hover
@@ -881,7 +889,9 @@
     var b = e.target.closest && e.target.closest('[data-project-sync]'); if (!b) return;
     api('POST', '/api/v2/projects/' + b.getAttribute('data-project-sync') + '/update/').then(function (r) {
       // ProjectSyncButton raised no alert; the status shows the update.
-      if (r.ok) location.reload(); else errorModal(t('Project Sync Error'), errorText(r));
+      // In a live cell the websocket brings the update's status (and the
+      // cancel button); a reload could miss a quick one while reconnecting.
+      if (r.ok) { if (!b.closest('[data-live]')) location.reload(); } else errorModal(t('Project Sync Error'), errorText(r));
     });
   });
   // timeOfDay is the old UI's (util/dates.ts): luxon's

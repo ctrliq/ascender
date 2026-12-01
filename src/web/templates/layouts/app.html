@@ -18,7 +18,7 @@
 				</button>
 			</span>
 			<a class="pf-v6-c-masthead__brand ascender-app-container__styled-masthead-brand" href="/">
-				<img class="ascender-brand-logo__img" alt="{{t "{brandName} logo" "brandName" .BrandName}}" src="{{if .HeaderLogo}}{{.HeaderLogo}}{{else}}/static/media/Ascender_logo.svg{{end}}">
+				<img class="ascender-brand-logo__img" alt="{{t "{brandName} logo" "brandName" .BrandName}}" src="{{if .HeaderLogo}}{{.HeaderLogo}}{{else}}{{static "media/Ascender_logo.svg"}}{{end}}">
 			</a>
 		</div>
 		<div class="pf-v6-c-masthead__content">

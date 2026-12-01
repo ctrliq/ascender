@@ -59,6 +59,8 @@ type UI struct {
 	// computed once.
 	staticFS http.FileSystem
 	static   *staticFiles
+	// diskVersions are the content tags of the files in staticFS.
+	diskVersions diskVersions
 	// staticTree is the embedded static tree, read for files the pages
 	// use as data (media/default.strings.json).
 	staticTree fs.FS
@@ -144,6 +146,8 @@ func (u *UI) baseFuncs() template.FuncMap {
 	return template.FuncMap{
 		"aboutBrand": u.aboutBrand,
 		"aboutText":  aboutText,
+		// static is a static file's URL with its content tag (assets.go).
+		"static":     u.assetURL,
 		"thisYear":   func() int { return time.Now().Year() },
 		"icon":       iconHTML,
 		"iconStyled": iconStyledHTML,
@@ -1162,12 +1166,12 @@ func parseForm(r *http.Request) error {
 func (u *UI) Routes() http.Handler {
 	mux := http.NewServeMux()
 	if u.static != nil {
-		mux.Handle("/static/", http.StripPrefix("/static/", cacheControl(u.static)))
+		mux.Handle("/static/", http.StripPrefix("/static/", u.cacheControl(u.static)))
 		mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 			u.static.serveFile(w, r, "media/favicon.ico")
 		})
 	} else {
-		mux.Handle("/static/", http.StripPrefix("/static/", cacheControl(http.FileServer(noDirs{u.staticFS}))))
+		mux.Handle("/static/", http.StripPrefix("/static/", u.cacheControl(http.FileServer(noDirs{u.staticFS}))))
 		mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 			r.URL.Path = "/media/favicon.ico"
 			http.FileServer(u.staticFS).ServeHTTP(w, r)
@@ -1313,13 +1317,6 @@ func (s *statsWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 func scriptNonce(r *http.Request) string {
 	n, _ := r.Context().Value(nonceKey{}).(string)
 	return n
-}
-
-func cacheControl(h http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "public, max-age=3600")
-		h.ServeHTTP(w, r)
-	})
 }
 
 // pageTitle builds "<custom title> | <screen>" as the old UI did.

@@ -164,6 +164,8 @@ Since this SCM type is intended to support the concept of unchanging artifacts, 
 
    ![Projects list view with the latest revision information of the projects that synced](/assets/images/projects-list-all.webp)
 
+   While the update is pending, waiting or running, the **Sync** icon becomes the **Cancel Project Sync** icon (a circle with a dash through it; **Cancel Sync** on the project's **Details** tab). Click it and confirm to cancel the update. The **Sync** icon returns when the update finishes.
+
 2. Click the project's status under the **Status** column to get further details about the update process.
 
    ![Projects list view with an example project that has a successful status](/assets/images/projects-list-status-more.webp)

@@ -35,24 +35,40 @@
 								{{t "Policy decisions"}}
 							</dt>
 							<dd class="ascender-detail-value ascender-detail-value--full-width">
-								{{range .Data.policyDecisions}}
-									<div>
-										<a href="/policy_decisions/{{str .id}}">
-											{{t "Decision"}} {{str .id}}
-										</a>
-										&nbsp;
-										{{template "policy_result_label" (dict "page" $ "value" (str .result) "failOpen" .fail_open)}}
-										&nbsp;
-										{{if eq (str .stage) "launch"}}
-											{{t "at launch"}}
-										{{else}}
-											{{t "at start"}}
-										{{end}}
-										{{range .violations}}<div>{{.}}</div>{{end}}
-										{{range .warnings}}<div><i>{{.}}</i></div>{{end}}
-										{{range .errors}}<div>{{.}}</div>{{end}}
-									</div>
-								{{end}}
+								<ul class="ascender-policy-decisions">
+									{{range .Data.policyDecisions}}
+										<li class="ascender-policy-decision">
+											<div class="ascender-policy-decision__head">
+												<a href="/policy_decisions/{{str .id}}">
+													{{t "Decision"}} {{str .id}}
+												</a>
+												{{template "policy_result_label" (dict "page" $ "value" (str .result) "failOpen" .fail_open "compact" true)}}
+												<span class="ascender-policy-decision__stage">
+													{{if eq (str .stage) "launch"}}
+														{{t "at launch"}}
+													{{else}}
+														{{t "at start"}}
+													{{end}}
+												</span>
+											</div>
+											{{if or .violations .warnings .errors}}
+												<ul class="ascender-policy-decision__messages">
+													{{range .violations}}<li>{{.}}</li>{{end}}
+													{{range .warnings}}
+														<li class="ascender-policy-decision__warning">
+															{{.}}
+														</li>
+													{{end}}
+													{{range .errors}}
+														<li class="ascender-policy-decision__error">
+															{{.}}
+														</li>
+													{{end}}
+												</ul>
+											{{end}}
+										</li>
+									{{end}}
+								</ul>
 							</dd>
 						</div>
 					{{end}}

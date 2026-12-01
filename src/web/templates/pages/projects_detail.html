@@ -23,7 +23,7 @@
 						{{if has $p.status}}
 							<div>
 								<dt class="ascender-detail-name">{{t "Last Job Status"}}</dt>
-								<dd class="ascender-detail-value">
+								<dd class="ascender-detail-value" data-live="status" data-live-on="ujt:{{$id}}">
 									<div style="display: contents;">
 										{{with or (dig $p "summary_fields" "current_job") (dig $p "summary_fields" "last_job")}}
 											<a href="/jobs/project/{{str (dig . "id")}}">
@@ -133,9 +133,22 @@
 							</a>
 						{{end}}
 						{{if dig $caps "start"}}
-							<button aria-label="{{t "Sync Project"}}" class="pf-v6-c-button pf-m-secondary" type="button" data-project-sync="{{$id}}">
-								<span class="pf-v6-c-button__text">{{t "Sync"}}</span>
-							</button>
+							<div style="display: contents;" data-live="sync" data-live-on="ujt:{{$id}}">
+								{{$job := or (dig $p "summary_fields" "current_job") (dig $p "summary_fields" "last_job")}}
+								{{$st := ""}}
+								{{if $job}}{{$st = str $job.status}}{{end}}
+								{{if or (eq $st "running") (eq $st "pending") (eq $st "waiting")}}
+									<button aria-label="{{t "Cancel Project Sync"}}" class="pf-v6-c-button pf-m-secondary" type="button" data-tooltip="{{t "Cancel Project Sync"}}" data-tooltip-pos="top" data-cancel-job="/api/v2/project_updates/{{str $job.id}}/cancel/" data-name="{{$p.name}}" data-cancel-title="{{t "Cancel Project Sync"}}" data-cancel-error-title="{{t "Project Sync Error"}}" data-cancel-error="{{t "Failed to cancel Project Sync"}}">
+										<span class="pf-v6-c-button__text">
+											{{t "Cancel Sync"}}
+										</span>
+									</button>
+								{{else}}
+									<button aria-label="{{t "Sync Project"}}" class="pf-v6-c-button pf-m-secondary" type="button" data-project-sync="{{$id}}">
+										<span class="pf-v6-c-button__text">{{t "Sync"}}</span>
+									</button>
+								{{end}}
+							</div>
 						{{end}}
 						{{if dig $caps "delete"}}
 							{{template "delete_button" (dict "name" (str $p.name) "title" (t "Delete Project") "api" (printf "/api/v2/projects/%v/" $id) "redirect" "/projects" "error" (t "Failed to delete project.") "disabled" (eq (str (dig (or (dig $p "summary_fields" "current_job") (dig $p "summary_fields" "last_job")) "status")) "running") "usageKind" "project" "usageId" $id "usageMessage" (t "This project is currently being used by other resources. Are you sure you want to delete it?"))}}
