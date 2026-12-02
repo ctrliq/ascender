@@ -55,6 +55,233 @@ def test_azure_authority_hosts_match_the_sdk():
     assert azure_kv.AUTHORITY_HOSTS['AzureUSGovernment'] == AzureAuthorityHosts.AZURE_GOVERNMENT
 
 
+AZURE_KV_URL = 'https://example.vault.azure.net'
+
+
+def test_azure_backend_client_secret_unchanged():
+    """A credential with Client ID, Client Secret and Tenant ID, as every
+    credential had to have before Managed Identity support, authenticates with
+    the client secret exactly as before."""
+    from ascender.main.credential_plugins import azure_kv
+
+    kwargs = {'tenant': 't', 'client': 'c', 'secret': 's', 'url': AZURE_KV_URL, 'secret_field': 'foo', 'secret_version': 'v1'}
+    with (
+        mock.patch('azure.identity.ClientSecretCredential') as csc,
+        mock.patch('azure.identity.ManagedIdentityCredential') as mic,
+        mock.patch('azure.keyvault.secrets.SecretClient') as sc,
+    ):
+        sc.return_value.get_secret.return_value.value = 'the-secret'
+        assert azure_kv.azure_keyvault_backend(**kwargs) == 'the-secret'
+    csc.assert_called_once_with(tenant_id='t', client_id='c', client_secret='s', authority='login.microsoftonline.com')
+    sc.assert_called_once_with(credential=csc.return_value, vault_url=AZURE_KV_URL)
+    sc.return_value.get_secret.assert_called_once_with(name='foo', version='v1')
+    mic.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    'missing, message',
+    [
+        (('tenant',), 'Tenant ID must be set'),
+        (('client',), 'Client ID must be set'),
+        (('client', 'tenant'), 'Client ID and Tenant ID must be set'),
+    ],
+)
+def test_azure_backend_client_secret_requires_client_and_tenant(missing, message):
+    from ascender.main.credential_plugins import azure_kv
+
+    kwargs = {'tenant': 't', 'client': 'c', 'secret': 's', 'url': AZURE_KV_URL, 'secret_field': 'foo'}
+    for field in missing:
+        kwargs[field] = ''
+    with mock.patch('azure.identity.ManagedIdentityCredential') as mic, pytest.raises(azure_kv.ClientSecretAuthIncomplete, match=message):
+        azure_kv.azure_keyvault_backend(**kwargs)
+    mic.assert_not_called()
+
+
+def test_azure_inputs_require_only_url_and_secret_field():
+    from ascender.main.credential_plugins import azure_kv
+
+    assert azure_kv.azure_keyvault_inputs['required'] == ['url', 'secret_field']
+
+
+@pytest.mark.django_db  # the setting is read for real: no database row, so its registered default
+def test_azure_backend_without_secret_is_refused_by_default():
+    """Without the setting, a lookup without a Client Secret never reaches the SDK, so it cannot run as the controller's identity."""
+    from ascender.main.credential_plugins import azure_kv
+
+    with mock.patch('azure.identity.ManagedIdentityCredential') as mic, mock.patch('azure.keyvault.secrets.SecretClient') as sc:
+        with pytest.raises(azure_kv.ManagedIdentityNotAllowed, match='AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY is off'):
+            azure_kv.azure_keyvault_backend(url=AZURE_KV_URL, secret_field='foo', secret='')
+    mic.assert_not_called()
+    sc.assert_not_called()
+
+
+@pytest.mark.django_db  # override_settings reads the setting back on exit
+@pytest.mark.parametrize('allow_managed_identity', [False, True], ids=['off', 'on'])
+def test_azure_backend_without_secret_needs_the_setting(allow_managed_identity):
+    """Without a Client Secret the lookup runs as the controller's identity, which only an administrator can allow."""
+    from ascender.main.credential_plugins import azure_kv
+
+    with (
+        override_settings(AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY=allow_managed_identity),
+        mock.patch('azure.identity.ManagedIdentityCredential') as mic,
+        mock.patch('azure.keyvault.secrets.SecretClient') as sc,
+    ):
+        sc.return_value.get_secret.return_value.value = 'the-secret'
+        if allow_managed_identity:
+            assert azure_kv.azure_keyvault_backend(url=AZURE_KV_URL, secret_field='foo', client='kv-reader') == 'the-secret'
+        else:
+            with pytest.raises(azure_kv.ManagedIdentityNotAllowed, match='AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY is off'):
+                azure_kv.azure_keyvault_backend(url=AZURE_KV_URL, secret_field='foo', client='kv-reader')
+    assert mic.called is allow_managed_identity
+    assert sc.called is allow_managed_identity
+    if allow_managed_identity:
+        mic.assert_called_once_with(client_id='kv-reader', retry_total=azure_kv.MANAGED_IDENTITY_RETRY_TOTAL)
+
+
+@pytest.fixture
+def allow_azure_managed_identity():
+    with override_settings(AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY=True):
+        yield
+
+
+@pytest.fixture
+def azure_workload_identity_env(tmp_path, monkeypatch, allow_azure_managed_identity):
+    """The environment the Azure Workload Identity webhook gives a pod."""
+    token_file = tmp_path / 'azure-identity-token'
+    token_file.write_text('fake-jwt')
+    for var in ('IDENTITY_ENDPOINT', 'IDENTITY_HEADER', 'IMDS_ENDPOINT', 'MSI_ENDPOINT', 'MSI_SECRET'):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv('AZURE_AUTHORITY_HOST', 'https://login.microsoftonline.com/')
+    monkeypatch.setenv('AZURE_TENANT_ID', 'env-tenant')
+    monkeypatch.setenv('AZURE_CLIENT_ID', 'env-client')
+    monkeypatch.setenv('AZURE_FEDERATED_TOKEN_FILE', str(token_file))
+    return token_file
+
+
+@pytest.mark.django_db  # override_settings reads the setting back on exit
+@pytest.mark.parametrize(
+    'client, expected_client_id',
+    [
+        ('', 'env-client'),  # no Client ID: the identity in AZURE_CLIENT_ID
+        ('kv-reader', 'kv-reader'),  # an explicit Client ID overrides AZURE_CLIENT_ID
+    ],
+)
+def test_azure_backend_workload_identity(azure_workload_identity_env, client, expected_client_id):
+    from ascender.main.credential_plugins import azure_kv
+
+    kwargs = {'client': client, 'secret': '', 'tenant': '', 'url': AZURE_KV_URL, 'secret_field': 'foo'}
+    # ManagedIdentityCredential is real: it has to pick Workload Identity from
+    # the environment, which is the behaviour under test
+    with mock.patch('azure.identity._credentials.workload_identity.WorkloadIdentityCredential') as wic, mock.patch('azure.keyvault.secrets.SecretClient') as sc:
+        sc.return_value.get_secret.return_value.value = 'the-secret'
+        assert azure_kv.azure_keyvault_backend(**kwargs) == 'the-secret'
+    wic.assert_called_once_with(
+        tenant_id='env-tenant',
+        client_id=expected_client_id,
+        token_file_path=str(azure_workload_identity_env),
+        retry_total=azure_kv.MANAGED_IDENTITY_RETRY_TOTAL,
+    )
+    sc.return_value.get_secret.assert_called_once_with(name='foo', version='')
+
+
+@pytest.mark.django_db  # override_settings reads the setting back on exit
+def test_azure_backend_workload_identity_without_any_client_id(azure_workload_identity_env, monkeypatch):
+    from ascender.main.credential_plugins import azure_kv
+
+    monkeypatch.delenv('AZURE_CLIENT_ID')
+    with pytest.raises(azure_kv.ManagedIdentityUnavailable, match='no Client ID is known') as excinfo:
+        azure_kv.azure_keyvault_backend(url=AZURE_KV_URL, secret_field='foo')
+    assert excinfo.value.__suppress_context__
+
+
+AZURE_ERROR_TEXT = 'AADSTS700016: application 11111111-2222-3333-4444-555555555555 was not found in tenant secret-tenant'
+
+
+def _azure_backend_failing_with(error, **kwargs):
+    """Run a managed identity lookup that fails with `error`; return the exception it raised, checked to carry none of the Azure error text."""
+    from ascender.main.credential_plugins import azure_kv
+
+    with (
+        override_settings(AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY=True),
+        mock.patch('azure.identity.ManagedIdentityCredential'),
+        mock.patch('azure.keyvault.secrets.SecretClient') as sc,
+    ):
+        sc.return_value.get_secret.side_effect = error
+        with pytest.raises(Exception) as excinfo:
+            azure_kv.azure_keyvault_backend(url=AZURE_KV_URL, secret_field='foo', **kwargs)
+    exc = excinfo.value
+    # job tracebacks are readable by users: neither the message nor a chained exception may carry Azure's text
+    assert AZURE_ERROR_TEXT not in str(exc)
+    assert exc.__cause__ is None and exc.__suppress_context__
+    return exc
+
+
+@pytest.mark.django_db  # override_settings reads the setting back on exit
+def test_azure_backend_managed_identity_unavailable():
+    from azure.identity import CredentialUnavailableError
+
+    from ascender.main.credential_plugins import azure_kv
+
+    exc = _azure_backend_failing_with(CredentialUnavailableError(AZURE_ERROR_TEXT))
+    assert isinstance(exc, azure_kv.ManagedIdentityUnavailable)
+    assert 'No Workload Identity or Managed Identity is available' in str(exc)
+
+
+@pytest.mark.django_db  # override_settings reads the setting back on exit
+def test_azure_backend_managed_identity_authentication_failure():
+    from azure.core.exceptions import ClientAuthenticationError
+
+    from ascender.main.credential_plugins import azure_kv
+
+    exc = _azure_backend_failing_with(ClientAuthenticationError(AZURE_ERROR_TEXT), client='kv-reader')
+    assert isinstance(exc, azure_kv.ManagedIdentityAuthenticationFailed)
+    assert str(exc) == 'Could not authenticate to Azure Key Vault as identity kv-reader.'
+
+
+@pytest.mark.django_db  # override_settings reads the setting back on exit
+@pytest.mark.parametrize(
+    'client, identity',
+    [
+        ('kv-reader', 'identity kv-reader'),
+        ('', 'the default identity of the environment'),
+    ],
+)
+def test_azure_backend_managed_identity_access_denied(client, identity):
+    from azure.core.exceptions import HttpResponseError
+
+    from ascender.main.credential_plugins import azure_kv
+
+    error = HttpResponseError(AZURE_ERROR_TEXT)
+    error.status_code = 403
+    exc = _azure_backend_failing_with(error, client=client)
+    assert isinstance(exc, azure_kv.ManagedIdentityAccessDenied)
+    assert f'Azure Key Vault denied access to {identity}' in str(exc)
+
+
+@pytest.mark.django_db  # override_settings reads the setting back on exit
+def test_azure_backend_managed_identity_other_http_errors_keep_only_the_status():
+    from azure.core.exceptions import ResourceNotFoundError
+
+    from ascender.main.credential_plugins import azure_kv
+
+    error = ResourceNotFoundError(AZURE_ERROR_TEXT)
+    error.status_code = 404
+    exc = _azure_backend_failing_with(error, client='kv-reader')
+    assert isinstance(exc, azure_kv.ManagedIdentityLookupError)
+    assert str(exc) == 'Azure Key Vault lookup as identity kv-reader failed: HTTP 404'
+
+
+@pytest.mark.django_db  # override_settings reads the setting back on exit
+def test_azure_backend_managed_identity_other_errors_keep_only_the_type():
+    from azure.core.exceptions import ServiceRequestError
+
+    from ascender.main.credential_plugins import azure_kv
+
+    exc = _azure_backend_failing_with(ServiceRequestError(AZURE_ERROR_TEXT), client='kv-reader')
+    assert isinstance(exc, azure_kv.ManagedIdentityLookupError)
+    assert str(exc) == 'Azure Key Vault lookup as identity kv-reader failed: ServiceRequestError'
+
+
 AWS_SM_METADATA = {'region_name': 'us-west-2', 'secret_name': 'some/secret'}
 AWS_ACCESS_KEY, AWS_SECRET_KEY = 'AKIAIOSFODNN7EXAMPLE', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
 
