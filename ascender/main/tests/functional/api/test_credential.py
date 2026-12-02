@@ -1352,6 +1352,82 @@ def test_aws_secretsmanager_credential_type_test_endpoint_without_keys(post, adm
     assert session.called is allow_default_credentials
 
 
+AZURE_KV_INPUTS = {'url': 'https://example.vault.azure.net', 'client': 'kv-reader'}
+AZURE_KV_METADATA = {'secret_field': 'foo'}
+
+
+def create_secretless_azure_kv_lookup(post, requester, **owner):
+    """Create an Azure Key Vault lookup with no Client Secret through the API, as `requester`, and return its test URL."""
+    akv = CredentialType.defaults['azure_kv']()
+    akv.save()
+    params = {'credential_type': akv.pk, 'name': 'key-vault', 'inputs': AZURE_KV_INPUTS, **owner}
+    response = post(reverse('api:credential_list'), params, requester, expect=201)
+    return reverse('api:credential_external_test', kwargs={'pk': response.data['id']})
+
+
+def post_secretless_azure_kv_test(post, url, user, data=None, error=None):
+    """POST the test endpoint with the Azure SDK mocked; return the response and the ManagedIdentityCredential mock."""
+    with mock.patch('azure.identity.ManagedIdentityCredential') as mic, mock.patch('azure.keyvault.secrets.SecretClient') as sc:
+        sc.return_value.get_secret.return_value.value = 'sentinel'
+        if error is not None:
+            sc.return_value.get_secret.side_effect = error
+        response = post(url, data or {'metadata': AZURE_KV_METADATA}, user)
+    return response, mic
+
+
+@pytest.mark.django_db
+def test_azure_kv_test_endpoint_refuses_a_non_admin_without_secret(post, alice):
+    """Any user can save a secretless lookup as their own credential; with the setting at its default, testing it must not
+    run as the controller's Azure identity."""
+    url = create_secretless_azure_kv_lookup(post, alice, user=alice.pk)
+    response, mic = post_secretless_azure_kv_test(post, url, alice)
+    assert response.status_code == 400
+    assert response.data == {'inputs': 'ManagedIdentityNotAllowed'}
+    mic.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_azure_kv_test_endpoint_without_secret_once_an_admin_allows_it(patch, post, admin, alice):
+    """Only an administrator can turn the setting on; once the stored value is on, the same lookup uses the managed identity."""
+    url = create_secretless_azure_kv_lookup(post, alice, user=alice.pk)
+    settings_url = reverse('api:setting_singleton_detail', kwargs={'category_slug': 'system'})
+    patch(settings_url, {'AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY': True}, alice, expect=403)
+    assert post_secretless_azure_kv_test(post, url, alice)[0].status_code == 400
+
+    patch(settings_url, {'AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY': True}, admin, expect=200)
+    response, mic = post_secretless_azure_kv_test(post, url, alice)
+    assert response.status_code == 202, response.data
+    assert mic.call_args.kwargs['client_id'] == 'kv-reader'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('allow_managed_identity, expected', [(False, 400), (True, 202)], ids=['off', 'on'])
+def test_azure_kv_credential_type_test_endpoint_without_secret(post, admin, allow_managed_identity, expected):
+    """The other test endpoint, which takes the inputs in the request rather than from a saved credential. The setting
+    binds superusers too."""
+    akv = CredentialType.defaults['azure_kv']()
+    akv.save()
+    url = reverse('api:credential_type_external_test', kwargs={'pk': akv.pk})
+    with override_settings(AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY=allow_managed_identity):
+        response, mic = post_secretless_azure_kv_test(post, url, admin, {'inputs': dict(AZURE_KV_INPUTS), 'metadata': AZURE_KV_METADATA})
+    assert response.status_code == expected, response.data
+    assert mic.called is allow_managed_identity
+
+
+@pytest.mark.django_db
+def test_azure_kv_test_endpoint_names_the_cause_of_a_failure(post, admin, organization):
+    """The test endpoints show only the class name of a failed lookup, so it is what tells the user what went wrong."""
+    from azure.core.exceptions import HttpResponseError
+
+    url = create_secretless_azure_kv_lookup(post, admin, organization=organization.pk)
+    error = HttpResponseError('Forbidden')
+    error.status_code = 403
+    with override_settings(AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY=True):
+        response, _ = post_secretless_azure_kv_test(post, url, admin, error=error)
+    assert response.status_code == 400
+    assert response.data == {'inputs': 'ManagedIdentityAccessDenied'}
+
+
 @pytest.mark.django_db
 def test_external_credential_rbac_test_endpoint(post, alice, external_credential):
     url = reverse('api:credential_external_test', kwargs={'pk': external_credential.pk})
