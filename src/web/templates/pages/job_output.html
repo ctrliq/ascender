@@ -129,15 +129,19 @@
 					</div>
 				</div>
 				<div class="ascender-output-wrapper ascender-job-output__wrapper">
-					{{if not .Data.lines}}
+					{{if not .Data.hasLines}}
 						{{if .Data.flat}}
 							{{template "job_output_search_empty"}}
 						{{else}}
 							{{template "job_output_empty" .}}
 						{{end}}
 					{{end}}
-					<div tabindex="-1" class="ascender-output-scroll ascender-job-output__scroll-container" style="--ascender-job-output-gutter-width: 85px;" data-output-scroll-container data-job-api="/api/v2/{{.Data.coll}}/{{$id}}/"{{if not .Data.lines}} hidden{{end}}>
-						{{range .Data.lines}}{{template "job_output_line" .}}{{end}}
+					<div tabindex="-1" class="ascender-output-scroll ascender-job-output__scroll-container" style="--ascender-job-output-gutter-width: 85px;" data-output-scroll-container data-job-api="/api/v2/{{.Data.coll}}/{{$id}}/"{{if not .Data.flat}} data-output-lines="{{.Data.linesURL}}"{{end}} data-max-counter="{{.Data.maxCounter}}"{{if not .Data.hasLines}} hidden{{end}}>
+						{{range .Data.chunks}}
+							<div class="ascender-job-output__chunk" style="--ascender-job-output-chunk-lines: {{.Count}};" data-output-chunk{{if .Pending}} data-range-start="{{.Start}}" data-range-end="{{.End}}"{{end}}>
+								{{range .Lines}}{{template "job_output_line" .}}{{end}}
+							</div>
+						{{end}}
 					</div>
 					<template data-host-modal-parts>
 						<span data-status="ok">{{template "status_label" "ok"}}</span>
@@ -214,7 +218,7 @@
 {{end}}
 {{end}}
 {{define "job_output_line"}}
-<div class="ascender-job-event-line" data-output-line data-level="{{.Level}}"{{if .UUID}} data-uuid="{{.UUID}}"{{end}}{{if .Parent}} data-parent="{{.Parent}}"{{end}}{{if .Toggle}} data-toggle-line{{end}}{{if .Host}} data-host-event="{{.Counter}}"{{end}}>
+<div class="ascender-job-event-line" data-output-line data-line="{{.Number}}" data-level="{{.Level}}"{{if .Boundary}} data-boundary{{end}}{{if .UUID}} data-uuid="{{.UUID}}"{{end}}{{if .Parent}} data-parent="{{.Parent}}"{{end}}{{if .Toggle}} data-toggle-line{{end}}{{if .Host}} data-host-event="{{.Counter}}"{{end}}>
 	<div class="ascender-job-event-line-toggle__wrapper">
 		{{if .Toggle}}
 			<button class="ascender-job-event-line-toggle__button" type="button" aria-label="{{t "Toggle"}}" data-output-toggle>
@@ -266,6 +270,10 @@
 		</div>
 	</div>
 </div>
+{{end}}
+{{define "job_output_lines"}}
+{{/* The lines of a placeholder block, fetched as it comes near the view */}}
+{{range .Data.lines}}{{template "job_output_line" .}}{{end}}
 {{end}}
 {{define "job_output_live"}}
 {{$j := .Data.job}}

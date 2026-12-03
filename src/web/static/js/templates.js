@@ -756,54 +756,254 @@
   // ---------------------------------------------------------------- job output
   var out = $('[data-output-scroll-container]');
   if (out) {
-    var lines = $$('[data-output-line]', out);
+    var CHUNK_LINES = 250, LINE_PX = 22.5, chunks = [];
+    // Set while the job runs: what to do after a block's lines arrive.
+    var onBlockLoaded = null;
+    function lineNo(l) { return parseInt(l.getAttribute('data-line'), 10); }
+    function chunkLines(c) { return Array.prototype.slice.call(c.children); }
     // The old output was a virtual list that placed each event at its
     // measured height rounded to whole pixels (22.5px lines landed 23px
     // apart). Each event's last line takes the rounding as bottom margin.
-    function roundEventHeights() {
-      var group = [], sum = 0;
+    // All heights are read before any margin is written (a rect's height
+    // leaves the margin out), so a pass costs one layout, not one per line.
+    function roundLines(list) {
+      var hs = list.map(function (l) { return l.hidden || l.style.display === 'none' ? -1 : l.getBoundingClientRect().height; });
+      var margins = [], group = [], sum = 0, i;
       function flush() {
-        if (group.length) group[group.length - 1].style.marginBottom = (Math.round(sum) - sum) + 'px';
+        if (group.length) margins[group[group.length - 1]] = (Math.round(sum) - sum) + 'px';
         group = []; sum = 0;
       }
-      lines.forEach(function (l) {
-        l.style.marginBottom = '';
-        if (l.hidden || l.style.display === 'none') return;
-        var uuid = l.getAttribute('data-uuid');
-        if (group.length && (!uuid || group[0].getAttribute('data-uuid') !== uuid)) flush();
-        group.push(l); sum += l.getBoundingClientRect().height;
+      for (i = 0; i < list.length; i++) {
+        if (hs[i] < 0) continue;
+        list[i]._h = hs[i];
+        var uuid = list[i].getAttribute('data-uuid');
+        if (group.length && (!uuid || list[group[0]].getAttribute('data-uuid') !== uuid)) flush();
+        group.push(i); sum += hs[i];
         if (!uuid) flush();
-      });
+      }
       flush();
+      // The list holds whole blocks. Each block's height while the browser
+      // skips it (and for a new block until its first frame) becomes its
+      // measured height, margins included, so a scroll to the end lands at
+      // the real end.
+      var blocks = [];
+      for (i = 0; i < list.length; i++) {
+        var m = margins[i] || '', c = list[i].parentNode;
+        if (list[i].style.marginBottom !== m) list[i].style.marginBottom = m;
+        if (c !== blocks[blocks.length - 1]) { blocks.push(c); c._height = 0; }
+        if (hs[i] > 0) c._height += hs[i] + (parseFloat(m) || 0);
+      }
+      blocks.forEach(function (c) { if (c.hasAttribute('data-output-chunk')) c.style.setProperty('--ascender-job-output-chunk-height', c._height + 'px'); });
     }
-    roundEventHeights();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(roundEventHeights);
-    window.addEventListener('resize', roundEventHeights);
-    out.addEventListener('ascender:output-changed', function () { lines = $$('[data-output-line]', out); roundEventHeights(); });
-    function childrenOf(uuid) { return lines.filter(function (l) { return l.getAttribute('data-parent') === uuid; }); }
-    function setCollapsed(line, collapsed) {
-      var uuid = line.getAttribute('data-uuid'); if (!uuid) return;
-      line.setAttribute('data-collapsed', collapsed ? '1' : '0');
-      var btn = $('[data-output-toggle]', line); if (btn) btn.innerHTML = collapsed ? ICON.angleRight : ICON.angleDown;
-      var stack = childrenOf(uuid);
-      while (stack.length) {
-        var c = stack.pop();
-        if (c === line) continue;
-        c.hidden = collapsed;
-        if (!collapsed && c.getAttribute('data-collapsed') === '1') continue;
-        if (c.getAttribute('data-uuid')) stack = stack.concat(childrenOf(c.getAttribute('data-uuid')));
+
+    // ---- sections and collapsing
+    // A play or task line collapses the lines after it up to the next
+    // section at its level or above (the next play, task or the stats), by
+    // line number, so lines not fetched yet collapse too. Sections are
+    // learned from the lines the page holds (data-boundary on a section's
+    // first line, data-toggle-line on a play's or task's last) and, at the
+    // first collapse, from the outline of the whole output.
+    var bounds = [], boundAt = {}, toggles = {}, collapsed = {}, hiddenRanges = [], outline = null;
+    function addBound(start, level) {
+      if (boundAt[start] !== undefined) return;
+      boundAt[start] = level;
+      var lo = 0, hi = bounds.length;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (bounds[mid][0] < start) lo = mid + 1; else hi = mid; }
+      bounds.splice(lo, 0, [start, level]);
+    }
+    function noteLine(l) {
+      var n = lineNo(l), level = parseInt(l.getAttribute('data-level'), 10) || 0;
+      if (l.hasAttribute('data-boundary')) addBound(n, level);
+      if (l.hasAttribute('data-toggle-line')) toggles[n] = level;
+    }
+    // The last line a collapsed toggle at line n hides.
+    function sectionEnd(n) {
+      var level = toggles[n], lo = 0, hi = bounds.length;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (bounds[mid][0] <= n) lo = mid + 1; else hi = mid; }
+      for (var i = lo; i < bounds.length; i++) if (bounds[i][1] <= level) return bounds[i][0] - 1;
+      return Infinity;
+    }
+    function computeHidden() {
+      var rs = Object.keys(collapsed).map(function (k) { return [+k + 1, sectionEnd(+k)]; })
+        .filter(function (r) { return r[1] >= r[0]; }).sort(function (a, b) { return a[0] - b[0]; });
+      hiddenRanges = [];
+      rs.forEach(function (r) {
+        var last = hiddenRanges[hiddenRanges.length - 1];
+        if (last && r[0] <= last[1] + 1) last[1] = Math.max(last[1], r[1]); else hiddenRanges.push([r[0], r[1]]);
+      });
+    }
+    function isHidden(n) {
+      var lo = 0, hi = hiddenRanges.length;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (hiddenRanges[mid][1] < n) lo = mid + 1; else hi = mid; }
+      return lo < hiddenRanges.length && hiddenRanges[lo][0] <= n;
+    }
+    // How many of the lines [a, b) are hidden.
+    function hiddenIn(a, b) {
+      var n = 0;
+      hiddenRanges.forEach(function (r) { n += Math.max(0, Math.min(b - 1, r[1]) - Math.max(a, r[0]) + 1); });
+      return n;
+    }
+    // A line as the collapsed sections have it: hidden or not, and for a
+    // toggle line its state and icon. A line of an event with no parent (a
+    // warning or verbose output outside any task) is never hidden, as when
+    // collapsing hid an event's descendants.
+    function applyLine(l) {
+      var n = lineNo(l), h = l.hasAttribute('data-parent') && isHidden(n);
+      if (l.hidden !== h) l.hidden = h;
+      if (!l.hasAttribute('data-toggle-line')) return;
+      var v = collapsed[n] ? '1' : '0';
+      if ((l.getAttribute('data-collapsed') || '0') === v) return;
+      l.setAttribute('data-collapsed', v);
+      var btn = $('[data-output-toggle]', l); if (btn) btn.innerHTML = collapsed[n] ? ICON.angleRight : ICON.angleDown;
+    }
+    function applyCollapse() {
+      computeHidden();
+      chunks.forEach(function (c) {
+        if (c._pending) {
+          // A placeholder whose lines are all collapsed is not fetched until
+          // some of them show again.
+          c._visible = c._end - c._start - hiddenIn(c._start, c._end);
+          c.style.height = (c._visible * LINE_PX) + 'px';
+          if (c._visible > 0 && c._shown) queue.push(c);
+          return;
+        }
+        var est = 0;
+        chunkLines(c).forEach(function (l) { applyLine(l); if (!l.hidden) est += l._h || LINE_PX; });
+        if (!c._shown) c.style.setProperty('--ascender-job-output-chunk-height', est + 'px');
+      });
+      roundShown();
+      pump();
+    }
+    // The outline: every section of the output the page opened with, which
+    // the server reads from the events (jobOutputOutline). A page holding
+    // all its lines (search results) knows them already.
+    var linesURL = out.getAttribute('data-output-lines'), maxCounter = out.getAttribute('data-max-counter') || '0';
+    function ensureOutline() {
+      if (outline) return outline;
+      if (!linesURL) { outline = Promise.resolve(); return outline; }
+      outline = fetch(linesURL.replace(/lines$/, 'outline') + '?max=' + maxCounter, { credentials: 'same-origin' }).then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (d) {
+        ((d && d.sections) || []).forEach(function (sec) { addBound(sec[0], sec[1]); if (sec[2] >= 0) toggles[sec[2]] = sec[1]; });
+      }).catch(function () {});
+      return outline;
+    }
+
+    function markClickable(l) { if (l.hasAttribute('data-host-event')) l.classList.add('ascender-job-event-line--clickable'); }
+    // A line that arrives (fetched or live): clickable, its time in the
+    // browser's zone, its sections noted.
+    function prepareLine(l) {
+      markClickable(l);
+      $$('[data-time]', l).forEach(function (sp) {
+        var d = new Date(sp.getAttribute('data-time'));
+        if (!isNaN(d)) sp.textContent = U.pad(d.getHours()) + ':' + U.pad(d.getMinutes()) + ':' + U.pad(d.getSeconds());
+      });
+      noteLine(l);
+    }
+    $$('[data-output-line]', out).forEach(function (l) { markClickable(l); noteLine(l); });
+
+    // ---- blocks
+    // The lines are in blocks (outputChunks and outputRanges on the server)
+    // that the browser lays out only while they are near the view. A block
+    // ends where an event does, so a block is rounded on its own: when it
+    // comes near the view, and, while it is there, when lines change.
+    // Measuring a block the browser skips would lay it out, so those wait.
+    // A placeholder block (data-range-start) is fetched when it comes near.
+    // An IntersectionObserver tells which blocks are near (it reports every
+    // block's state when it starts watching, unlike the content-visibility
+    // event, which has fired for the first blocks before this script runs);
+    // without one every block counts as near.
+    var queue = [], loading = 0;
+    var near = window.IntersectionObserver && new IntersectionObserver(function (entries) {
+      var list = [];
+      entries.forEach(function (e) {
+        var c = e.target, was = c._shown;
+        c._shown = e.isIntersecting;
+        if (c._shown && c._pending) queue.push(c);
+        else if (c._shown && !was) list = list.concat(chunkLines(c));
+      });
+      if (list.length) roundLines(list);
+      pump();
+    }, { root: out, rootMargin: '100% 0px' });
+    function watchChunk(c) {
+      c._pending = c.hasAttribute('data-range-start');
+      if (c._pending) { c._start = parseInt(c.getAttribute('data-range-start'), 10); c._end = parseInt(c.getAttribute('data-range-end'), 10); }
+      c._shown = !near;
+      if (near) near.observe(c); else if (c._pending) queue.push(c);
+      chunks.push(c);
+    }
+    // Two fetches at a time, for the blocks still near when their turn
+    // comes; one that has gone is fetched when it comes back.
+    function pump() {
+      while (loading < 2 && queue.length) {
+        var c = queue.shift();
+        if (!c._pending || c._fetching || !c._shown || c._visible === 0) continue;
+        loading++; c._fetching = true; loadBlock(c);
       }
     }
-    function markClickable(l) { if (l.hasAttribute('data-host-event')) l.classList.add('ascender-job-event-line--clickable'); }
-    lines.forEach(markClickable);
+    function loadBlock(c) {
+      fetch(linesURL + '?start=' + c._start + '&end=' + c._end + '&max=' + maxCounter, { credentials: 'same-origin', headers: { Accept: 'text/html' } }).then(function (r) {
+        var timeout = r.headers.get('Session-Timeout');
+        if (timeout && window.ASCENDER.ui.sessionTouch) window.ASCENDER.ui.sessionTouch(Number(timeout));
+        return r.ok ? r.text() : Promise.reject();
+      }).then(function (html) {
+        var tpl = document.createElement('template');
+        tpl.innerHTML = html;
+        var ls = $$('[data-output-line]', tpl.content);
+        ls.forEach(function (l) { prepareLine(l); applyLine(l); c.appendChild(l); });
+        c._pending = false;
+        c.removeAttribute('data-range-start'); c.removeAttribute('data-range-end');
+        c.style.height = '';
+        c.style.setProperty('--ascender-job-output-chunk-lines', ls.length);
+        if (c._shown) roundLines(ls);
+        if (onBlockLoaded) onBlockLoaded();
+      }).catch(function () {
+        // Tried again a little later while it is still near.
+        setTimeout(function () { if (c._pending && c._shown) { queue.push(c); pump(); } }, 3000);
+      }).then(function () { c._fetching = false; loading--; pump(); });
+    }
+    $$('[data-output-chunk]', out).forEach(watchChunk);
+    function roundShown() {
+      var list = [];
+      chunks.forEach(function (c) { if (c._shown && !c._pending) list = list.concat(chunkLines(c)); });
+      roundLines(list);
+    }
+    // The block a new line goes in: the last one, until it holds
+    // CHUNK_LINES lines and an event ends.
+    function chunkFor(l) {
+      var c = chunks[chunks.length - 1], prev = c && c.lastElementChild, uuid = l.getAttribute('data-uuid');
+      if (!c || c._pending || (c.childElementCount >= CHUNK_LINES && (!uuid || !prev || prev.getAttribute('data-uuid') !== uuid))) {
+        c = document.createElement('div');
+        c.className = 'ascender-job-output__chunk';
+        c.setAttribute('data-output-chunk', '');
+        watchChunk(c);
+        // A new block is at the end, where follow keeps the view: it is
+        // rounded with its lines, before the scroll to the end, rather than
+        // when the observer first reports it, which would leave the
+        // rounding below the view. The observer corrects this if not.
+        c._shown = true;
+        out.appendChild(c);
+      }
+      return c;
+    }
+    roundShown();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(roundShown);
+    var resizeFrame = 0;
+    window.addEventListener('resize', function () {
+      if (resizeFrame) return;
+      resizeFrame = requestAnimationFrame(function () { resizeFrame = 0; roundShown(); });
+    });
     // Toggles and host events are handled for lines present now and lines
-    // that arrive while the job runs.
+    // that arrive later.
     out.addEventListener('click', function (e) {
       var line = e.target.closest('[data-output-line]');
       if (!line) return;
       if (e.target.closest('[data-output-toggle]')) {
-        setCollapsed(line, line.getAttribute('data-collapsed') !== '1');
-        roundEventHeights();
+        var n = lineNo(line);
+        ensureOutline().then(function () {
+          if (collapsed[n]) delete collapsed[n]; else collapsed[n] = true;
+          applyCollapse();
+        });
         return;
       }
       if (!line.hasAttribute('data-host-event')) return;
@@ -919,11 +1119,15 @@
     }
     var collapseAll = $('[data-output-collapse-all]');
     if (collapseAll) collapseAll.addEventListener('click', function () {
-      var anyOpen = lines.some(function (l) { return l.hasAttribute('data-toggle-line') && l.getAttribute('data-collapsed') !== '1'; });
-      lines.filter(function (l) { return l.hasAttribute('data-toggle-line'); }).forEach(function (l) { setCollapsed(l, anyOpen); });
-      roundEventHeights();
-      collapseAll.innerHTML = '<span class="pf-v6-c-button__icon">' + (anyOpen ? ICON.angleRight : ICON.angleDown) + '</span>';
-      collapseAll.setAttribute('aria-label', anyOpen ? t('Expand job events') : t('Collapse all job events'));
+      ensureOutline().then(function () {
+        var all = Object.keys(toggles);
+        var anyOpen = all.some(function (k) { return !collapsed[k]; });
+        collapsed = {};
+        if (anyOpen) all.forEach(function (k) { collapsed[k] = true; });
+        applyCollapse();
+        collapseAll.innerHTML = '<span class="pf-v6-c-button__icon">' + (anyOpen ? ICON.angleRight : ICON.angleDown) + '</span>';
+        collapseAll.setAttribute('aria-label', anyOpen ? t('Expand job events') : t('Collapse all job events'));
+      });
     });
 
     // ------------------------------------------------------------ live output
@@ -946,6 +1150,7 @@
         $('.pf-v6-c-button__text', followBtn).textContent = on ? t('Unfollow') : t('Follow');
       }
       function scrollEnd() { out.scrollTop = out.scrollHeight; lastTop = out.scrollTop; }
+      onBlockLoaded = function () { if (follow) scrollEnd(); };
       if (followBtn) followBtn.addEventListener('click', function () {
         if (follow) setFollow(false); else { setFollow(true); scrollEnd(); }
       });
@@ -1000,19 +1205,25 @@
         if (added.length) {
           if (empty) empty.remove();
           out.hidden = false;
+          // Only the new lines are touched: they are prepared, then, as
+          // new sections can end the open ones, take the collapsed
+          // sections' state, and each goes in the last block, or a new one
+          // when that is full.
+          var touched = [];
+          added.forEach(prepareLine);
+          if (hiddenRanges.length || Object.keys(collapsed).length) computeHidden();
           added.forEach(function (l) {
-            var parent = l.getAttribute('data-parent'), p = parent && $('[data-output-line][data-uuid="' + parent + '"]', out);
-            if (p && (p.hidden || p.getAttribute('data-collapsed') === '1')) l.hidden = true;
-            markClickable(l);
-            out.appendChild(l);
+            applyLine(l);
+            var c = chunkFor(l);
+            c.appendChild(l);
+            if (touched.indexOf(c) < 0) touched.push(c);
           });
-          $$('[data-time]', out).forEach(function (s) {
-            if (s.hasAttribute('data-time-local')) return;
-            var d = new Date(s.getAttribute('data-time'));
-            if (!isNaN(d)) s.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
-            s.setAttribute('data-time-local', '');
+          var shownLines = [];
+          touched.forEach(function (c) {
+            c.style.setProperty('--ascender-job-output-chunk-lines', c.childElementCount);
+            if (c._shown) shownLines = shownLines.concat(chunkLines(c));
           });
-          out.dispatchEvent(new Event('ascender:output-changed'));
+          roundLines(shownLines);
         }
         var d = $('[data-live]', frag);
         counter = Math.max(counter, parseInt(d.getAttribute('data-counter') || '0', 10) || 0);

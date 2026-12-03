@@ -1855,8 +1855,28 @@
   }
   var copy = document.querySelector('[data-copy-output]');
   if (copy) copy.addEventListener('click', function () {
-    var text = allLines().map(function (l) { var t = l.querySelector('.ascender-job-event-line-text'); var clone = t.cloneNode(true); var tm = clone.querySelector('.time'); if (tm) tm.remove(); return clone.textContent; }).join('\n');
-    if (navigator.clipboard) navigator.clipboard.writeText(text);
+    // The page holds only the lines fetched so far (data-output-lines), so
+    // the whole output comes from the API's text download; search results
+    // are all on the page and are copied from it.
+    var text;
+    if (c.hasAttribute('data-output-lines')) {
+      // As on the page: without the password prompts it never shows
+      // (hiddenPasswordPrompts) and without the closing line break.
+      var prompts = ['SSH password: ', 'BECOME password[defaults to SSH password]: '];
+      text = fetch(c.getAttribute('data-job-api') + 'stdout/?format=txt_download', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : Promise.reject(new Error(String(r.status))); }).then(function (s) {
+        return s.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').filter(function (l) { return prompts.indexOf(l) < 0; }).join('\n');
+      });
+    } else {
+      text = Promise.resolve(allLines().map(function (l) { var t = l.querySelector('.ascender-job-event-line-text'); var clone = t.cloneNode(true); var tm = clone.querySelector('.time'); if (tm) tm.remove(); return clone.textContent; }).join('\n'));
+    }
+    // A ClipboardItem takes the text as a promise, so the write still counts
+    // as part of the click while the download runs.
+    if (navigator.clipboard) {
+      var plain = function () { return text.then(function (s) { return navigator.clipboard.writeText(s); }); };
+      if (window.ClipboardItem && navigator.clipboard.write) {
+        navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(function (s) { return new Blob([s], { type: 'text/plain' }); }) })]).catch(plain).catch(function () {});
+      } else plain().catch(function () {});
+    }
     // OutputToolbar's tooltip said Copied for two seconds.
     var tipUI = (window.ASCENDER || {}).ui || {}, was = copy.getAttribute('data-tooltip');
     if (tipUI.setTooltip) { tipUI.setTooltip(copy, t('Copied')); setTimeout(function () { tipUI.setTooltip(copy, was); }, 2000); }

@@ -182,4 +182,22 @@ to fetching every 1.5 seconds.
 **The output page.** Each fetch reads the new events through the API, 200
 per request, and renders them on the server; the browser then adds them to
 the page. A burst of events makes the fetches larger rather than more
-frequent, since the page makes one at a time.
+frequent, since the page makes one at a time. The browser's work for a fetch
+grows with the lines it brings, not with the lines already shown.
+
+The page holds the output in blocks of 250 lines, and the browser lays out
+and paints only the blocks near the view (CSS `content-visibility`). Opening
+the page reads the highest event counter and the last line up to it, then
+renders one block: the first, or the last while the job runs. Every other
+block is a placeholder one line high per line. As a placeholder comes near
+the view the browser fetches its lines (`/jobs/<type>/<id>/output/lines`),
+which reads the events that start in its line range, up to that counter,
+through the events API, ordered by start line and counter. So a job of any
+size opens with a few small requests. Later events come through the live
+fetch. Collapsing a play or task hides lines by line number up to the next
+play, task or stats event, so lines not fetched yet collapse too. The page
+learns those sections from `/jobs/<type>/<id>/output/outline` the first time
+it collapses anything. Lines of events with no parent (a warning outside any
+task) are never hidden. Copy Output copies the API's text download, since
+the page may not hold every line. A search shows every matching event at
+once, as before.

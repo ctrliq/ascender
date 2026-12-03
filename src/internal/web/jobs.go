@@ -1,11 +1,13 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
 	"html"
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -34,6 +36,8 @@ func (u *UI) registerJobs(mux *http.ServeMux) {
 	}))
 	mux.HandleFunc("/jobs/{type}/{id}/output", u.protected(u.jobOutput))
 	mux.HandleFunc("/jobs/{type}/{id}/output/live", u.protected(u.jobOutputLive))
+	mux.HandleFunc("/jobs/{type}/{id}/output/lines", u.protected(u.jobOutputLines))
+	mux.HandleFunc("/jobs/{type}/{id}/output/outline", u.protected(u.jobOutputOutline))
 	mux.HandleFunc("/jobs/{type}/{id}/details", u.protected(u.jobDetails))
 }
 
@@ -205,6 +209,9 @@ type outputLine struct {
 	// Counter is the event counter, Host the host the event belongs to.
 	Counter int
 	Host    bool
+	// Boundary marks the first line of an event that starts a section
+	// (outlineEvents), for the page to learn sections from live lines.
+	Boundary bool
 }
 
 func (u *UI) jobOutput(w http.ResponseWriter, r *http.Request, uc *userContext) {
@@ -256,11 +263,7 @@ func (u *UI) outputData(r *http.Request, p *page, job map[string]any, coll strin
 	if maxCounter < 0 {
 		maxCounter = 0
 	}
-	eventsPath := "events"
-	if coll == "jobs" {
-		eventsPath = "job_events"
-	}
-	query := "order_by=start_line"
+	query := "order_by=start_line,counter"
 	if after >= 0 {
 		query = fmt.Sprintf("counter__gt=%d&order_by=counter", after)
 	}
@@ -282,45 +285,82 @@ func (u *UI) outputData(r *http.Request, p *page, job map[string]any, coll strin
 	p.Data["flat"] = flat
 	p.Data["searchKeys"] = jobOutputSearchKeys(str(job["type"]))
 	p.Data["filters"] = activeFilters(r.URL.Query(), "job_output", searchLabels(jobOutputSearchKeys(str(job["type"]))))
-	p.Data["eventsAPI"] = fmt.Sprintf("/api/v2/%s/%s/%s/", coll, str(job["id"]), eventsPath)
-	for page := 1; page < 200; page++ {
-		res, err := u.apiCall(r, "GET", fmt.Sprintf("/api/v2/%s/%s/%s/?%s&page_size=200&page=%d", coll, str(job["id"]), eventsPath, query, page), nil)
-		if err != nil || res.Status != 200 {
-			break
+	eventsAPI := outputEventsAPI(coll, job)
+	p.Data["eventsAPI"] = eventsAPI
+	p.Data["linesURL"] = fmt.Sprintf("/jobs/%s/%s/output/lines", r.PathValue("type"), str(job["id"]))
+	running := jobRunning(str(job["status"]))
+	tb := str(job["result_traceback"])
+	var chunks []outputChunk
+	if after < 0 && !flat {
+		// The page opens with one block of lines, the first (the last
+		// while the job runs, where follow keeps the view), and a
+		// placeholder of the right height for each other block, which the
+		// browser fetches by its line range as it comes near the view
+		// (jobOutputLines). The ranges cover the events up to the highest
+		// counter now; later events come through the live fetch.
+		var total int
+		maxCounter, total = u.outputExtent(r, eventsAPI)
+		chunks = outputRanges(total, running)
+		for i := range chunks {
+			if !chunks[i].Pending {
+				chunks[i].Lines = u.rangeLines(r, eventsAPI, chunks[i].Start, chunks[i].End, maxCounter)
+			}
 		}
-		results, _ := res.Data["results"].([]any)
-		for _, ev := range results {
-			e, _ := ev.(map[string]any)
-			if c := num(e["counter"]); c > maxCounter {
-				maxCounter = c
+		// prependTraceback, as below, when the first block is shown.
+		if tb != "" && (len(chunks) == 0 || !chunks[0].Pending) && !u.hasFirstEvent(r, eventsAPI) {
+			if len(chunks) == 0 {
+				chunks = []outputChunk{{}}
 			}
-			if num(e["counter"]) == 1 {
-				firstEvent = true
+			chunks[0].Lines = append(tracebackLines(tb), chunks[0].Lines...)
+		}
+	} else {
+		for page := 1; page < 200; page++ {
+			res, err := u.apiCall(r, "GET", fmt.Sprintf("%s?%s&page_size=200&page=%d", eventsAPI, query, page), nil)
+			if err != nil || res.Status != 200 {
+				break
 			}
-			evLines := eventLines(e)
-			if flat {
-				for i := range evLines {
-					evLines[i].Toggle = false
+			results, _ := res.Data["results"].([]any)
+			for _, ev := range results {
+				e, _ := ev.(map[string]any)
+				if c := num(e["counter"]); c > maxCounter {
+					maxCounter = c
 				}
+				if num(e["counter"]) == 1 {
+					firstEvent = true
+				}
+				evLines := eventLines(e)
+				if flat {
+					for i := range evLines {
+						evLines[i].Toggle = false
+						evLines[i].Boundary = false
+					}
+				}
+				lines = append(lines, evLines...)
 			}
-			lines = append(lines, evLines...)
+			if res.Data["next"] == nil {
+				break
+			}
 		}
-		if res.Data["next"] == nil {
-			break
+		// prependTraceback: with no first event the traceback is a line of
+		// its own at line 0. The old page also wrote it over the first
+		// event's first line, but then reloaded the visible rows without
+		// it, so a job with a first event showed that event's own lines.
+		if after < 0 && tb != "" && !firstEvent {
+			lines = append(tracebackLines(tb), lines...)
+		}
+		for _, c := range outputChunks(lines) {
+			chunks = append(chunks, outputChunk{Lines: c})
 		}
 	}
-	// prependTraceback: with no first event the traceback is a line of its
-	// own at line 0. The old page also wrote it over the first event's first
-	// line, but then reloaded the visible rows without it, so a job with a
-	// first event showed that event's own lines.
-	if tb := str(job["result_traceback"]); after < 0 && tb != "" && !firstEvent {
-		var tbLines []outputLine
-		for i, part := range strings.Split(tb, "\r\n") {
-			tbLines = append(tbLines, outputLine{Number: i, HTML: ansiToHTML(part), Counter: 1})
+	hasLines := false
+	for _, c := range chunks {
+		if c.Pending || len(c.Lines) > 0 {
+			hasLines = true
 		}
-		lines = append(tbLines, lines...)
 	}
 	p.Data["lines"] = lines
+	p.Data["chunks"] = chunks
+	p.Data["hasLines"] = hasLines
 	p.Data["maxCounter"] = maxCounter
 	p.Data["running"] = jobRunning(str(job["status"]))
 	counts, _ := job["host_status_counts"].(map[string]any)
@@ -335,6 +375,219 @@ func (u *UI) outputData(r *http.Request, p *page, job map[string]any, coll strin
 	p.Data["dark"] = num(counts["dark"])
 	p.Data["failures"] = num(counts["failures"])
 	p.Data["showCounts"] = !outputNoCountTypes[str(job["type"])]
+}
+
+// outputChunk is a block of the output page: its lines, or, Pending, a
+// placeholder for the lines of the events that start in [Start, End),
+// which the browser fetches when it comes near the view.
+type outputChunk struct {
+	Start, End int
+	Pending    bool
+	Lines      []outputLine
+}
+
+// Count is the number of lines the block holds, or for a placeholder the
+// number it stands for (its height is that many lines).
+func (c outputChunk) Count() int {
+	if c.Pending {
+		return c.End - c.Start
+	}
+	return len(c.Lines)
+}
+
+// outputRanges cuts the lines [0, total) into blocks of outputChunkLines,
+// all placeholders but the first, or the last while the job runs.
+func outputRanges(total int, running bool) []outputChunk {
+	var chunks []outputChunk
+	for start := 0; start < total; start += outputChunkLines {
+		chunks = append(chunks, outputChunk{Start: start, End: min(start+outputChunkLines, total), Pending: true})
+	}
+	if len(chunks) > 0 {
+		i := 0
+		if running {
+			i = len(chunks) - 1
+		}
+		chunks[i].Pending = false
+	}
+	return chunks
+}
+
+// outputEventsAPI is the API list of a job's events.
+func outputEventsAPI(coll string, job map[string]any) string {
+	eventsPath := "events"
+	if coll == "jobs" {
+		eventsPath = "job_events"
+	}
+	return fmt.Sprintf("/api/v2/%s/%s/%s/", coll, str(job["id"]), eventsPath)
+}
+
+// firstEventOf is the first event a query of the events list returns.
+func (u *UI) firstEventOf(r *http.Request, eventsAPI, query string) map[string]any {
+	res, err := u.apiCall(r, "GET", eventsAPI+"?"+query+"&page_size=1", nil)
+	if err != nil || res.Status != 200 {
+		return nil
+	}
+	results, _ := res.Data["results"].([]any)
+	if len(results) == 0 {
+		return nil
+	}
+	e, _ := results[0].(map[string]any)
+	return e
+}
+
+// outputExtent is the highest event counter and the number of output lines
+// of the events up to it (the highest end_line).
+func (u *UI) outputExtent(r *http.Request, eventsAPI string) (maxCounter, total int) {
+	e := u.firstEventOf(r, eventsAPI, "order_by=-counter")
+	if e == nil {
+		return 0, 0
+	}
+	maxCounter = num(e["counter"])
+	if e := u.firstEventOf(r, eventsAPI, fmt.Sprintf("counter__lte=%d&order_by=-end_line", maxCounter)); e != nil {
+		total = num(e["end_line"])
+	}
+	return maxCounter, total
+}
+
+// hasFirstEvent is whether the job has its event with counter 1.
+func (u *UI) hasFirstEvent(r *http.Request, eventsAPI string) bool {
+	return u.firstEventOf(r, eventsAPI, "counter=1") != nil
+}
+
+// tracebackLines are the job's traceback as output lines from line 0.
+func tracebackLines(tb string) []outputLine {
+	var lines []outputLine
+	for i, part := range strings.Split(tb, "\r\n") {
+		lines = append(lines, outputLine{Number: i, HTML: ansiToHTML(part), Counter: 1})
+	}
+	return lines
+}
+
+// rangeLines are the lines of the events, up to a counter, that start in
+// the lines [start, end). An event's lines past end come with it, and the
+// next range starts with the next event, so ranges never share a line.
+// Events with no lines share a start_line with the next event, so the
+// counter breaks ties: without it the order of tied rows is not fixed, and
+// a page boundary between them can repeat one row and drop another.
+func (u *UI) rangeLines(r *http.Request, eventsAPI string, start, end, maxCounter int) []outputLine {
+	var lines []outputLine
+	for page := 1; page < 200; page++ {
+		res, err := u.apiCall(r, "GET", fmt.Sprintf("%s?start_line__gte=%d&start_line__lt=%d&counter__lte=%d&order_by=start_line,counter&page_size=200&page=%d", eventsAPI, start, end, maxCounter, page), nil)
+		if err != nil || res.Status != 200 {
+			break
+		}
+		results, _ := res.Data["results"].([]any)
+		for _, ev := range results {
+			e, _ := ev.(map[string]any)
+			lines = append(lines, eventLines(e)...)
+		}
+		if res.Data["next"] == nil {
+			break
+		}
+	}
+	return lines
+}
+
+// jobOutputLines serves the lines of a placeholder block of the output
+// page: those of the events up to max that start in [start, end).
+func (u *UI) jobOutputLines(w http.ResponseWriter, r *http.Request, uc *userContext) {
+	job, coll, ok := u.loadJob(w, r, uc)
+	if !ok {
+		return
+	}
+	if coll == "workflow_jobs" {
+		http.NotFound(w, r)
+		return
+	}
+	q := r.URL.Query()
+	start, err1 := strconv.Atoi(q.Get("start"))
+	end, err2 := strconv.Atoi(q.Get("end"))
+	maxCounter, err3 := strconv.Atoi(q.Get("max"))
+	if err1 != nil || err2 != nil || err3 != nil || start < 0 || end <= start {
+		http.Error(w, "Bad Request", http.StatusBadRequest)
+		return
+	}
+	p := u.newPage(r, uc, "Output")
+	p.Data["lines"] = u.rangeLines(r, outputEventsAPI(coll, job), start, end, maxCounter)
+	u.renderFragment(w, r, "job_output", "job_output_lines", p)
+}
+
+// outlineEvents start the sections a play or task line collapses: a
+// section runs to the next of these at its level or above.
+var outlineEvents = map[string]bool{"playbook_on_start": true, "playbook_on_play_start": true, "playbook_on_task_start": true, "playbook_on_stats": true}
+
+// jobOutputOutline serves the sections of the output up to max, which the
+// page needs to collapse lines it has not fetched: for each event that
+// starts one, its first line, its level and its toggle line (-1 for none),
+// as {"sections": [[start, level, toggle], ...]} in line order.
+func (u *UI) jobOutputOutline(w http.ResponseWriter, r *http.Request, uc *userContext) {
+	job, coll, ok := u.loadJob(w, r, uc)
+	if !ok {
+		return
+	}
+	if coll == "workflow_jobs" {
+		http.NotFound(w, r)
+		return
+	}
+	maxCounter, err := strconv.Atoi(r.URL.Query().Get("max"))
+	if err != nil {
+		http.Error(w, "Bad Request", http.StatusBadRequest)
+		return
+	}
+	names := make([]string, 0, len(outlineEvents))
+	for n := range outlineEvents {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	eventsAPI := outputEventsAPI(coll, job)
+	sections := [][3]int{}
+	for page := 1; page < 1000; page++ {
+		res, err := u.apiCall(r, "GET", fmt.Sprintf("%s?event__in=%s&counter__lte=%d&order_by=start_line,counter&page_size=200&page=%d", eventsAPI, strings.Join(names, ","), maxCounter, page), nil)
+		if err != nil || res.Status != 200 {
+			break
+		}
+		results, _ := res.Data["results"].([]any)
+		for _, ev := range results {
+			e, _ := ev.(map[string]any)
+			toggle := -1
+			for _, l := range eventLines(e) {
+				if l.Toggle {
+					toggle = l.Number
+				}
+			}
+			sections = append(sections, [3]int{num(e["start_line"]), num(e["event_level"]), toggle})
+		}
+		if res.Data["next"] == nil {
+			break
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]any{"sections": sections})
+}
+
+// outputChunkLines is how many lines the output page puts in a block. Each
+// block is laid out and painted only while it is on screen (CSS
+// content-visibility), which keeps a long output quick to scroll and to
+// append to; js/templates.js fills blocks by the same rule as the live
+// lines arrive.
+const outputChunkLines = 250
+
+// outputChunks splits the lines into blocks of at least outputChunkLines,
+// each ending where an event does, so an event's lines are never split.
+func outputChunks(lines []outputLine) [][]outputLine {
+	var chunks [][]outputLine
+	start := 0
+	for i := range lines {
+		if i-start >= outputChunkLines && (lines[i].UUID == "" || lines[i].UUID != lines[i-1].UUID) {
+			chunks = append(chunks, lines[start:i])
+			start = i
+		}
+	}
+	if start < len(lines) {
+		chunks = append(chunks, lines[start:])
+	}
+	return chunks
 }
 
 // jobOutputSearchKeys are JobOutputSearch's columns: Stdout, and Event for
@@ -477,6 +730,7 @@ func eventLines(e map[string]any) []outputLine {
 			continue
 		}
 		l := outputLine{Number: start + i, HTML: ansiToHTML(part), Event: str(e["event"]), Level: level, UUID: str(e["uuid"]), Parent: str(e["parent_uuid"]), Counter: num(e["counter"]), Host: e["host"] != nil}
+		l.Boundary = i == 0 && outlineEvents[l.Event]
 		// getLineTextHtml stamped the second line of a play, task or
 		// stats event, which is the header line after its leading break.
 		if stamp != "" && i == 1 {
