@@ -113,14 +113,28 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeDropdowns(); closeModal(); closePopover(); } });
 
   // ---------------------------------------------------------------- navigation
+  // PatternFly shows the sidebar with pf-m-expanded and hides it with
+  // pf-m-collapsed. From the xl breakpoint (75rem) up it sits beside the
+  // page and remembers being hidden; below it overlays the page, starts
+  // closed and follows the desktop state again when the window widens.
   var navToggle = $('#nav-toggle');
+  var navWide = window.matchMedia('(min-width: 75rem)');
+  function setNav(open) {
+    var sb = $('#page-sidebar'); if (!sb) return;
+    sb.classList.toggle('pf-m-expanded', open); sb.classList.toggle('pf-m-collapsed', !open);
+    sb.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (navToggle) navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function savedNav() {
+    try { return JSON.parse(sessionStorage.getItem('ascender.nav') || '{}'); } catch (e) { return {}; }
+  }
   if (navToggle) {
     navToggle.addEventListener('click', function () {
-      var sb = $('#page-sidebar'); var collapsed = sb.classList.toggle('pf-m-collapsed');
-      sb.setAttribute('aria-hidden', collapsed ? 'true' : 'false');
-      navToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      setNav(!$('#page-sidebar').classList.contains('pf-m-expanded'));
       saveNav();
     });
+    var onWide = function (e) { setNav(e.matches && !savedNav().hidden); };
+    if (navWide.addEventListener) navWide.addEventListener('change', onWide); else navWide.addListener(onWide);
   }
   $$('[data-nav-toggle]').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -136,7 +150,9 @@
   function saveNav() {
     var sb = $('#page-sidebar'); if (!sb) return;
     var collapsed = $$('[data-nav-group]:not(.pf-m-expanded) [data-nav-toggle]').map(function (b) { return b.id.replace('pf-nav-expandable-', ''); });
-    try { sessionStorage.setItem('ascender.nav', JSON.stringify({ hidden: sb.classList.contains('pf-m-collapsed'), collapsed: collapsed, scroll: sb.scrollTop })); } catch (e) {}
+    // Only the wide layout's hidden state carries to the next page.
+    var hidden = navWide.matches ? sb.classList.contains('pf-m-collapsed') : !!savedNav().hidden;
+    try { sessionStorage.setItem('ascender.nav', JSON.stringify({ hidden: hidden, collapsed: collapsed, scroll: sb.scrollTop })); } catch (e) {}
   }
   window.addEventListener('pagehide', saveNav);
 

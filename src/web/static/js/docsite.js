@@ -31,13 +31,17 @@
     var toggle = document.getElementById('nav-toggle');
     var sidebar = document.getElementById('page-sidebar');
     if (toggle && sidebar) {
-      if (window.matchMedia('(max-width: 1199px)').matches) {
-        sidebar.classList.add('pf-m-collapsed');
-        toggle.setAttribute('aria-expanded', 'false');
-      }
+      // PatternFly shows the sidebar with pf-m-expanded; below the xl
+      // breakpoint it is off screen without it.
+      var setNav = function (open) {
+        sidebar.classList.toggle('pf-m-expanded', open);
+        sidebar.classList.toggle('pf-m-collapsed', !open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      };
+      var wide = window.matchMedia('(min-width: 75rem)');
+      setNav(wide.matches);
       toggle.addEventListener('click', function () {
-        var collapsed = sidebar.classList.toggle('pf-m-collapsed');
-        toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        setNav(!sidebar.classList.contains('pf-m-expanded'));
       });
     }
 

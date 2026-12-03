@@ -131,7 +131,7 @@
 			</div>
 		</div>
 	</header>
-	<div id="page-sidebar" class="pf-v6-c-page__sidebar" aria-hidden="false">
+	<div id="page-sidebar" class="pf-v6-c-page__sidebar pf-m-expanded" aria-hidden="false">
 		<div class="pf-v6-c-page__sidebar-main">
 			<div class="pf-v6-c-page__sidebar-body">
 				<nav class="pf-v6-c-nav" aria-label="{{t "Navigation"}}">
@@ -176,15 +176,17 @@
 		<script nonce="{{.Nonce}}">
 // Restore the sidebar (hidden, collapsed groups, scroll) that app.js saved
 // on the previous page, before the first paint so nothing flickers. The
-// group holding the current page always stays open. The script sits inside
-// the sidebar: PatternFly places the main container by its being the
-// sidebar's next sibling (.pf-m-collapsed + .pf-v6-c-page__main-container).
+// group holding the current page always stays open. Below PatternFly's xl
+// breakpoint the sidebar overlays the page and starts closed, as
+// PatternFly React's managed sidebar did. The script sits inside the
+// sidebar: PatternFly places the main container by its being the sidebar's
+// next sibling (.pf-m-collapsed + .pf-v6-c-page__main-container).
 (function () {
   try {
     var s = JSON.parse(sessionStorage.getItem('ascender.nav') || '{}');
     var sb = document.getElementById('page-sidebar');
-    if (s.hidden) {
-      sb.classList.add('pf-m-collapsed'); sb.setAttribute('aria-hidden', 'true');
+    if (s.hidden || !window.matchMedia('(min-width: 75rem)').matches) {
+      sb.classList.remove('pf-m-expanded'); sb.classList.add('pf-m-collapsed'); sb.setAttribute('aria-hidden', 'true');
       document.getElementById('nav-toggle').setAttribute('aria-expanded', 'false');
     }
     (s.collapsed || []).forEach(function (id) {
