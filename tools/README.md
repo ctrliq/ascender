@@ -7,6 +7,7 @@ leaves `tools/` out of the build context).
 
 | Tool | For |
 |------|-----|
+| [Bitwarden](bitwarden/README.md) | The `bitwarden_sm` credential plugin (a Secrets Manager emulator) |
 | [NetBox](netbox/README.md) | The `netbox` inventory source |
 
 ## How the tools work

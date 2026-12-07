@@ -11,7 +11,7 @@
 # deploy/README.md, "The database schema").
 services:
   postgres:
-    image: quay.io/sclorg/postgresql-18-c9s:latest@sha256:1732d0a342e2790afc100e1fe741704e5c4413dfba9a3ab3b571c26b8cb0da6f
+    image: quay.io/sclorg/postgresql-18-c9s:latest
     container_name: ascender_postgres
     environment:
       POSTGRESQL_DATABASE: ${ASCENDER_DB_NAME:-ascender}

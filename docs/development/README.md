@@ -194,11 +194,14 @@ whose header gives the server image and the `ldapadd` command.
 `tools/` at the top level holds services to develop and test integrations
 against, each run beside the development stack as a compose project of its
 own and driven by `tools/Makefile` (run from `tools/`; `make help` there
-lists the targets). There is one so far:
+lists the targets). There are two so far:
 
 - **NetBox**, for the `netbox` inventory source: a NetBox with an estate to
   sync, and an execution environment that has the `netbox.netbox`
   collection.
+- **Bitwarden**, for the `bitwarden_sm` credential plugin: an emulator of
+  Bitwarden Secrets Manager's endpoints, with a machine account's access
+  token and secrets to look up.
 
 See [the tools' README](../../tools/README.md), which links to each tool's
 own.

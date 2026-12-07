@@ -1,7 +1,8 @@
 ---
-# Every uses: in the workflows and every base image is pinned (a commit SHA
-# or a digest, the version beside it); Dependabot bumps both together. Go
-# modules get version updates too.
+# Every uses: in the workflows is pinned to a commit SHA, the version beside
+# it; Dependabot bumps both together. Base images are referenced by tag
+# only (their registries delete old digests), so Dependabot moves the tag
+# to a new version. Go modules get version updates too.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -32,9 +33,9 @@ updates:
         patterns:
           - "golang.org/x/*"
 
-  # The images' base images are pinned by digest (tag@sha256); this moves
-  # the digest when the tag moves, so security updates of the base reach
-  # the images.
+  # The images' base images are referenced by tag alone, so a build picks
+  # up the base's security updates by itself; this moves the tag to a new
+  # version (golang 1.27 to 1.28, say).
   - package-ecosystem: docker
     directory: /deploy
     schedule:

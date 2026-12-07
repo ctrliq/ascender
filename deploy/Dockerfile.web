@@ -9,7 +9,7 @@
 # The binary is cross-compiled on the build host's platform, so a
 # multi-platform build runs only the root filesystem's package installs
 # under emulation.
-FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS build
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27-bookworm AS build
 ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY src/go.mod src/go.sum ./
@@ -23,8 +23,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 # user. The external log queue spools in /var/lib/ascender
 # (LOG_AGGREGATOR_MAX_DISK_USAGE_PATH); refused records go to
 # /var/log/ascender/rsyslog.err.
-FROM quay.io/rockylinux/rockylinux:9-ubi-micro@sha256:223e4ec87e98351ed4af2bc63c1f09a19332af2f6419b89f5a5e03aa4ead4208 AS micro
-FROM quay.io/rockylinux/rockylinux:9@sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4 AS rootfs
+FROM quay.io/rockylinux/rockylinux:9-ubi-micro AS micro
+FROM quay.io/rockylinux/rockylinux:9 AS rootfs
 COPY --from=micro / /rootfs
 RUN dnf -y --installroot=/rootfs --releasever=9 --setopt=install_weak_deps=0 --nodocs install ca-certificates \
     && dnf -y --installroot=/rootfs --releasever=9 --setopt=install_weak_deps=0 --nodocs update \

@@ -7,6 +7,7 @@ weight: 22
 Users and admins upload machine and cloud credentials so that automation can access machines and external services on their behalf. By default, sensitive credential values (such as SSH passwords, SSH private keys, API tokens for cloud services) are stored in the database after being encrypted. With external credentials backed by credential plugins, you can map credential fields (like a password or an SSH Private key) to values stored in a secret management system instead of providing them to Ascender directly. Ascender provides a secret management system that includes integrations for:
 
 - [AWS Secrets Manager Lookup](#aws-secrets-manager-lookup)
+- [Bitwarden Secrets Manager Lookup](#bitwarden-secrets-manager-lookup)
 - [Centrify Vault Credential Provider Lookup](#centrify-vault-credential-provider-lookup)
 - [CyberArk Central Credential Provider (CCP) Lookup](#cyberark-central-credential-provider-ccp-lookup)
 - [CyberArk Conjur Secrets Manager Lookup](#cyberark-conjur-secrets-manager-lookup)
@@ -30,6 +31,7 @@ Use the Ascender User Interface to configure and use each of the supported 3rd-p
 1. First, create an external credential for authenticating with the secret management system. At minimum, provide a name for the external credential and select one of the following for the **Credential Type**:
 
    - [AWS Secrets Manager Lookup](#aws-secrets-manager-lookup)
+   - [Bitwarden Secrets Manager Lookup](#bitwarden-secrets-manager-lookup)
    - [Centrify Vault Credential Provider Lookup](#centrify-vault-credential-provider-lookup)
    - [CyberArk Central Credential Provider (CCP) Lookup](#cyberark-central-credential-provider-ccp-lookup)
    - [CyberArk Conjur Secrets Manager Lookup](#cyberark-conjur-secrets-manager-lookup)
@@ -51,6 +53,8 @@ Use the Ascender User Interface to configure and use each of the supported 3rd-p
    | --- | --- | --- |
    | *AWS Secrets Manager lookup* | AWS Secrets Manager Region (required) | The region where the secrets manager is located. |
    | | AWS Secret Name (required) | The name of the secret in AWS Secrets Manager. |
+   | *Bitwarden Secrets Manager Lookup* | Secret ID (required) | The ID of the secret, a UUID such as `2863ced6-eba1-48b4-b5c0-afa30104877a`. |
+   | | Secret Field | `value` (the default) for the secret's value, `key` for its name, or `note` for its note. |
    | *Centrify Vault Credential Provider Lookup* | Account Name (required) | The local system account or domain account name enrolled in Centrify Vault, for example `root` or `DOMAIN/Administrator`. |
    | | System Name (required) | The machine name enrolled in the Centrify portal. |
    | *CyberArk Central Credential Provider Lookup* | Object Query (required) | Lookup query for the object, for example `Safe=TestSafe;Object=testAccountName123`. |
@@ -106,6 +110,28 @@ Both keys are optional. If you leave both empty, the lookup authenticates as the
 Below shows an example of a configured AWS Secret Manager credential.
 
 ![Example new AWS Secret Manager credential lookup dialog](/assets/images/credentials-create-aws-secret-credential.webp)
+
+### Bitwarden Secrets Manager Lookup
+
+This plugin reads secrets from [Bitwarden Secrets Manager](https://bitwarden.com/help/secrets-manager-overview/), Bitwarden's product for keeping the secrets of machines and applications, in the Bitwarden cloud or on a self-hosted Bitwarden server. It reads Secrets Manager secrets only: items in a Bitwarden Password Manager vault cannot be looked up.
+
+Ascender logs in to Secrets Manager as a *machine account*. Before configuring the lookup, in the Secrets Manager web app:
+
+1. Create a machine account, or choose an existing one, under **Machine accounts**.
+2. On the machine account's **Projects** tab, give it **Can read** access to the projects that hold the secrets Ascender should read.
+3. On its **Access tokens** tab, create an access token. Copy the token when it is shown: Bitwarden shows it only once.
+
+When **Bitwarden Secrets Manager Lookup** is selected for **Credential Type**, provide the following attributes to properly configure your lookup:
+
+- **Server URL** (required): the Bitwarden server. Use `https://vault.bitwarden.com` (the default) for the US cloud, `https://vault.bitwarden.eu` for the EU cloud, or the URL of your self-hosted server. Ascender reaches the identity service at `/identity` and the API at `/api` under it
+- **Access Token** (required): the machine account's access token
+- **API URL**: only when the API is not at the Server URL's `/api`, for example `https://api.bitwarden.com`
+- **Identity URL**: only when the identity service is not at the Server URL's `/identity`, for example `https://identity.bitwarden.com`
+- **CA Certificate**: for a self-hosted server whose certificate is not signed by a publicly trusted authority, include the `BEGIN CERTIFICATE` and `END CERTIFICATE` lines when pasting the CA certificate
+
+When linking a field to the credential, give the **Secret ID** of the secret, shown in the Secrets Manager web app when you open the secret and by `bws secret list`. **Secret Field** chooses which part of the secret fills the field: its value (the default), its key (the secret's name), or its note.
+
+A lookup that fails reports why: `HTTP 400` when Bitwarden refuses the access token (a wrong, expired or revoked token), `HTTP 404` when the secret does not exist or the machine account has no access to its project, and `ValueError` when the access token or the Secret ID is not in the right form.
 
 ### Centrify Vault Credential Provider Lookup
 

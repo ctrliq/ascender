@@ -38,6 +38,7 @@ of that type holds what is needed to reach and log in to the secret store; the
 | Thycotic Secret Server | `thycotic_tss` | `secret_id`, `secret_field` |
 | AWS Secrets Manager lookup | `aws_secretsmanager_credential` | `region_name`, `secret_name` |
 | Microsoft Azure Key Vault | `azure_kv` | `secret_field`, `secret_version` |
+| Bitwarden Secrets Manager Lookup | `bitwarden_sm` | `secret_id`, `secret_field` (`value`, `key` or `note`) |
 | GitHub App Installation Access Token Lookup | `github_app_lookup` | `description` (see [github_app.md](github_app.md)) |
 
 `GET /api/v2/credential_types/<id>/` shows a type's input fields under
@@ -299,6 +300,52 @@ The credential logs in as a Microsoft Entra application (`client`, `secret`
 and `tenant`) in the cloud chosen by `cloud_name`, and reads the secret named
 by `secret_field`, at `secret_version` or the current version. The vault URL
 must be `https`.
+
+### Bitwarden Secrets Manager
+
+The old application had no Bitwarden plugin. This one reads secrets from
+[Bitwarden Secrets Manager](https://bitwarden.com/products/secrets-manager/),
+the Bitwarden product for machines, with the access token of a *machine
+account*; it does not read the items of a Password Manager vault. It speaks
+the protocol of Bitwarden's Secrets Manager SDK (the client behind `sdk-go`,
+the `bws` CLI and the `bitwarden.secrets` Ansible collection) itself, in
+`src/internal/credplugins/bitwarden.go`, so no Bitwarden library is linked in:
+
+1. The access token, `0.<access token id>.<client secret>:<key>`, is split
+   into the machine account's OAuth client credentials and a 16-byte key
+   seed. A token in any other shape fails with `ValueError` before anything
+   is sent, and the error never quotes the token.
+2. `POST <identity URL>/connect/token` logs the machine account in
+   (`grant_type=client_credentials`, `scope=api.secrets`). The answer holds
+   a bearer token and `encrypted_payload`, the organization's key encrypted
+   with a key derived from the seed (HMAC-SHA256 keyed `bitwarden-accesstoken`,
+   then HKDF-SHA256 with info `sm-access-token`).
+3. `GET <API URL>/secrets/<secret_id>` reads the secret. Its key, value and
+   note are each encrypted with the organization's key (AES-256-CBC with an
+   HMAC-SHA256, Bitwarden's type 2 encrypted strings); only the field
+   `secret_field` names is decrypted and returned, the value by default.
+
+The identity and API URLs are the credential's `identity_url` and `api_url`,
+or else `<server_url>/identity` and `<server_url>/api`, which is where both
+the cloud (`https://vault.bitwarden.com`, or `https://vault.bitwarden.eu`)
+and a self-hosted server serve them. `cacert` replaces the trusted roots for
+a self-hosted server. Neither request follows a redirect, since the first
+carries the client secret and the second the bearer token. `secret_id` must
+be a UUID, so it can never add a path to the request. A secret the machine
+account cannot read answers `404`, as one that does not exist does; a login
+refused (a wrong or revoked token) answers `400`. A token whose key does not
+match its organization, or a secret encrypted with another key, fails its
+integrity check with `ValueError`.
+
+Each lookup logs in again: nothing is cached between lookups, so a job with
+three linked fields logs in three times.
+
+The plugin's tests decrypt the access token, login payload and secret that
+Bitwarden's own fake server (`crates/fake-server` in
+`github.com/bitwarden/sdk-sm`) answers with, so the key derivation and
+decryption match the SDK's. `tools/bitwarden` runs an emulator of the
+Secrets Manager endpoints to try the plugin against (see
+`tools/bitwarden/README.md`).
 
 ### CyberArk
 

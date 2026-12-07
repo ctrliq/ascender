@@ -8,7 +8,7 @@
 # image (microdnf, no Python), the distribution the old image used, and
 # everything comes from Rocky's own repositories. The binary is
 # cross-compiled on the build host's platform, as in Dockerfile.web.
-FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS build
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27-bookworm AS build
 ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY src/go.mod src/go.sum ./
@@ -16,9 +16,10 @@ RUN go mod download
 COPY src/ .
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/ascender-task ./cmd/ascender-task
 
-FROM quay.io/rockylinux/rockylinux:9-minimal@sha256:96aef88435673089451d3ca68780d3f68936f19a03b15b685bff54e55b6ef3a5
-# Base images are pinned by digest (tag kept for reading); Dependabot
-# moves both.
+FROM quay.io/rockylinux/rockylinux:9-minimal
+# Base images are referenced by tag, not digest: Rocky Linux rebuilds its
+# tags often and deletes the old digests, so a pinned digest soon fails to
+# pull.
 # Ownership metadata for image inventories: who owns the image and where
 # its source lives.
 LABEL owner="ctrliq" repo="https://github.com/ctrliq/ascender"

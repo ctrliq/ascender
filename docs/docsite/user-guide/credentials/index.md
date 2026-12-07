@@ -77,7 +77,7 @@ A credential with a set of permissions associated with one organization will rem
 
 The following credential types are supported with Ascender.
 
-The credential types associated with AWS Secrets Manager, Centrify, CyberArk, GitHub App, HashiCorp Vault, Microsoft Azure Key Management System (KMS), and Thycotic are part of the credential plugins capability that allows an external system to look up your secrets information. See the [Secret Management System](../secret-management) section for further detail.
+The credential types associated with AWS Secrets Manager, Bitwarden Secrets Manager, Centrify, CyberArk, GitHub App, HashiCorp Vault, Microsoft Azure Key Management System (KMS), and Thycotic are part of the credential plugins capability that allows an external system to look up your secrets information. See the [Secret Management System](../secret-management) section for further detail.
 
 ### Amazon Web Services
 
@@ -128,6 +128,10 @@ Bitbucket Data Center HTTP access token credentials have the following input:
 - **Token** (required): The HTTP access token from your Bitbucket user settings.
 
 This credential is used as the webhook credential on job templates and workflow job templates that use Bitbucket Data Center as their webhook service. When a job triggered by a Bitbucket Data Center webhook changes state, Ascender uses the token to post the job's build status (in progress, successful, or failed) back to the commit in Bitbucket. See [Webhooks](../webhooks) for detail.
+
+### Bitwarden Secrets Manager Lookup
+
+This is considered part of the secret management capability. See [Bitwarden Secrets Manager Lookup](../secret-management#bitwarden-secrets-manager-lookup) for more detail.
 
 ### Centrify Vault Credential Provider Lookup
 
