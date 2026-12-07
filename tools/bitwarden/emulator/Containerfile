@@ -1,0 +1,14 @@
+# The Bitwarden Secrets Manager emulator (main.go), built from source.
+FROM docker.io/library/golang:1.27-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS build
+WORKDIR /src
+COPY go.mod main.go ./
+RUN CGO_ENABLED=0 go build -trimpath -o /bitwarden-emulator .
+
+FROM quay.io/rockylinux/rockylinux:9-minimal@sha256:96aef88435673089451d3ca68780d3f68936f19a03b15b685bff54e55b6ef3a5
+COPY --from=build /bitwarden-emulator /usr/local/bin/bitwarden-emulator
+RUN mkdir /data && chown 1000:1000 /data
+ENV STATE_DIR=/data LISTEN=:8080
+VOLUME /data
+EXPOSE 8080
+USER 1000
+ENTRYPOINT ["/usr/local/bin/bitwarden-emulator"]

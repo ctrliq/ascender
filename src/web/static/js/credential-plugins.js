@@ -120,8 +120,10 @@
     var box = el('<div data-plugin-test-alert><ul role="list" class="pf-v6-c-alert-group pf-m-toast"><li class="pf-v6-c-alert-group__item"><div class="pf-v6-c-alert pf-m-' + variant + '"><div class="pf-v6-c-alert__icon">' + (ok ? IC.checkCircle : IC.exclamationCircle) + '</div><h4 class="pf-v6-c-alert__title"><span class="pf-v6-screen-reader">' + title + '</span><b id="credential-plugin-test-name">' + esc(name) + '</b><p id="credential-plugin-test-message">' + esc(msg) + '</p>' + claimsHTML + '</h4><div class="pf-v6-c-alert__action"><button aria-label="Close ' + title + ' alert: [object Object]" class="pf-v6-c-button pf-m-plain" type="button" data-alert-close><span class="pf-v6-c-button__icon">' + IC.close + '</span></button></div></div></li></ul></div>');
     document.body.appendChild(box);
     $('[data-alert-close]', box).addEventListener('click', function () { box.remove(); });
-    var t = $('[data-claims-toggle]', box);
-    if (t) t.addEventListener('click', function () { var open = t.getAttribute('aria-expanded') !== 'true'; t.setAttribute('aria-expanded', String(open)); $('[data-claims]', box).classList.toggle('pf-m-expanded', open); $('.pf-v6-c-expandable-section__content', box).hidden = !open; });
+    // Not named t: a var is hoisted, and would hide the translation function
+    // t() from the start of this function.
+    var toggle = $('[data-claims-toggle]', box);
+    if (toggle) toggle.addEventListener('click', function () { var open = toggle.getAttribute('aria-expanded') !== 'true'; toggle.setAttribute('aria-expanded', String(open)); $('[data-claims]', box).classList.toggle('pf-m-expanded', open); $('.pf-v6-c-expandable-section__content', box).hidden = !open; });
   }
   // withTestJobTemplate: the template picked goes by id, and only to the test.
   function withTestJobTemplate(meta, jt) { var out = Object.assign({}, meta); if (jt) out.job_template_id = jt.id; return out; }

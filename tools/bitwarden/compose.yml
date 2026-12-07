@@ -1,0 +1,40 @@
+# A Bitwarden Secrets Manager emulator for developing and testing the
+# bitwarden_sm credential plugin, beside the development stack. Driven from
+# tools/ (README.md in this directory):
+#
+#   make bitwarden-start    # after make start at the top level
+#   make bitwarden-info     # the access token and the secrets' IDs
+#   make bitwarden-stop
+#
+# It is a compose project of its own (ascender-bitwarden), so starting and
+# stopping it never touches the development stack, but its container joins
+# that stack's network (ascender; ASCENDER_NETWORK overrides it), which must
+# therefore exist first. It answers on http://bitwarden:8080 from the
+# Ascender containers, which is the Server URL that goes in the credential,
+# and on localhost:${BITWARDEN_PORT:-8085} from the host.
+#
+# Its organization key, access token and secrets are made on the first start
+# and kept in the bitwarden-data volume; they are development values.
+name: ascender-bitwarden
+
+services:
+  bitwarden:
+    build:
+      context: ./emulator
+      dockerfile: Containerfile
+    image: localhost/ascender-bitwarden-emulator:dev
+    container_name: ascender_bitwarden
+    hostname: bitwarden
+    ports:
+      - "${BITWARDEN_BIND:-127.0.0.1}:${BITWARDEN_PORT:-8085}:8080"
+    volumes:
+      - bitwarden-data:/data
+    restart: unless-stopped
+
+volumes:
+  bitwarden-data:
+
+networks:
+  default:
+    name: ${ASCENDER_NETWORK:-ascender}
+    external: true
