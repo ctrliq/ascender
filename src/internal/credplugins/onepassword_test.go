@@ -128,6 +128,14 @@ func TestOnePasswordConnect(t *testing.T) {
 	wantClass(t, "missing item", err, "ValueError")
 	_, err = look(kw.with("item", " "))
 	wantClass(t, "blank item", err, "ValueError")
+	// Names, titles and labels are not trimmed: with spaces around them
+	// they name nothing here.
+	_, err = look(kw.with("vault", " Production "))
+	wantClass(t, "vault name with spaces", err, "ValueError")
+	_, err = look(kw.with("item", ` DB "prod" `))
+	wantClass(t, "item title with spaces", err, "ValueError")
+	_, err = look(kw.with("field", " username "))
+	wantClass(t, "field label with spaces", err, "KeyError")
 	_, err = look(kw.with("vault", opOtherVault).with("item", opItem))
 	if he, ok := err.(*HTTPError); !ok || he.StatusCode != 403 {
 		t.Errorf("vault not allowed: %v", err)

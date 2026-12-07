@@ -185,11 +185,12 @@ func onePasswordConnectBackend(ctx context.Context, env Env, kw Kwargs) (any, er
 	if err != nil {
 		return nil, err
 	}
-	vault, itemQuery = strings.TrimSpace(vault), strings.TrimSpace(itemQuery)
-	if vault == "" || itemQuery == "" {
+	// Names, titles and labels are matched as given: trimmed, one could
+	// name another vault, item or field than the one asked for.
+	if strings.TrimSpace(vault) == "" || strings.TrimSpace(itemQuery) == "" {
 		return nil, exc("ValueError", "The vault and the item must be given")
 	}
-	fieldQuery := strings.TrimSpace(kw.get("field", ""))
+	fieldQuery := kw.get("field", "")
 	if fieldQuery == "" {
 		fieldQuery = "password"
 	}
