@@ -58,8 +58,10 @@ stripped), so a multi-platform build with `docker buildx build --platform
 linux/amd64,linux/arm64` runs only the package installs of the other
 platform under emulation.
 
-Base images are pinned by digest, with the tag kept beside it for reading;
-Dependabot (`.github/dependabot.yml`) moves both. They are named in full:
+Base images are referenced by tag, not by digest: Rocky Linux rebuilds its
+tags often and deletes the digests it replaces, so a pinned digest soon stops
+pulling. A build takes whatever the tag names at the time, and Dependabot
+(`.github/dependabot.yml`) moves a tag to a new version. They are named in full:
 Rocky Linux from `quay.io/rockylinux/rockylinux`, Go from the Docker
 official image, `docker.io/library/golang`.
 
