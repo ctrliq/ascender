@@ -39,6 +39,7 @@ of that type holds what is needed to reach and log in to the secret store; the
 | AWS Secrets Manager lookup | `aws_secretsmanager_credential` | `region_name`, `secret_name` |
 | Microsoft Azure Key Vault | `azure_kv` | `secret_field`, `secret_version` |
 | Bitwarden Secrets Manager Lookup | `bitwarden_sm` | `secret_id`, `secret_field` (`value`, `key` or `note`) |
+| 1Password Connect Server Lookup | `onepassword_connect` | `vault`, `item`, `field`, `section` |
 | GitHub App Installation Access Token Lookup | `github_app_lookup` | `description` (see [github_app.md](github_app.md)) |
 
 `GET /api/v2/credential_types/<id>/` shows a type's input fields under
@@ -346,6 +347,46 @@ Bitwarden's own fake server (`crates/fake-server` in
 decryption match the SDK's. `tools/bitwarden` runs an emulator of the
 Secrets Manager endpoints to try the plugin against (see
 `tools/bitwarden/README.md`).
+
+### 1Password Connect
+
+The old application had no 1Password plugin. This one reads items through a
+[1Password Connect server](https://developer.1password.com/docs/connect/),
+which an organization runs itself and which serves, over a REST API, the
+items of the vaults its access token may read, already decrypted
+(`src/internal/credplugins/onepassword.go`). It does not use 1Password
+service accounts, which have no such API.
+
+A lookup makes up to three requests, with the token as a bearer token:
+
+1. The vault: `vault` is used as is when it is an ID (26 lower-case letters
+   and digits), and otherwise looked up by name,
+   `GET <url>/v1/vaults?filter=title eq "<vault>"`. Anything but exactly one
+   vault fails with `ValueError`.
+2. The item: an `item` shaped like an ID is read straight away,
+   `GET <url>/v1/vaults/<vault id>/items/<item>`; a title, or an ID-shaped
+   title that is not an item's ID (`404`), is looked up with
+   `GET <url>/v1/vaults/<vault id>/items?filter=title eq "<item>"`, then read.
+   Anything but exactly one item fails with `ValueError`. Names and titles
+   are quoted in the filter as JSON strings, so they may hold quotes.
+3. The field: a field whose ID is `field` wins; otherwise the one field
+   whose label is `field`, in any case. With a `section` (its ID or label),
+   only that section's fields count. A label more than one field has fails
+   with `ValueError`, naming the section as the way to choose; no match fails
+   with `KeyError`. An empty `field` is `password`, the password of a Login
+   item (its other built-in fields are `username` and `notesPlain`).
+
+These are the rules of 1Password's own Connect clients (`connect-sdk-go` and
+the `onepassword.connect` Ansible collection), except that a label two fields
+share is an error rather than the first of them.
+
+A wrong or revoked token answers `401`, and a vault the token may not read
+`403`. `cacert` replaces the trusted roots for a server with a private CA. No
+redirect is followed, since every request carries the token.
+
+`tools/onepassword` runs an emulator of the Connect API's read endpoints, or a
+real Connect server for a 1Password account (see
+`tools/onepassword/README.md`).
 
 ### CyberArk
 

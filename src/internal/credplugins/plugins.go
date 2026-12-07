@@ -59,6 +59,7 @@ var backends = map[string]Backend{
 	"aws_secretsmanager_credential": awsSecretsManagerBackend,
 	"azure_kv":                      azureKeyVaultBackend,
 	"bitwarden_sm":                  bitwardenSecretsManagerBackend,
+	"onepassword_connect":           onePasswordConnectBackend,
 }
 
 // Lookup runs the backend of the plugin namespace names.

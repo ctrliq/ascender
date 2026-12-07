@@ -1,0 +1,14 @@
+# The 1Password Connect emulator (main.go), built from source.
+FROM docker.io/library/golang:1.27-bookworm AS build
+WORKDIR /src
+COPY go.mod main.go ./
+RUN CGO_ENABLED=0 go build -trimpath -o /onepassword-emulator .
+
+FROM quay.io/rockylinux/rockylinux:9-minimal
+COPY --from=build /onepassword-emulator /usr/local/bin/onepassword-emulator
+RUN mkdir /data && chown 1000:1000 /data
+ENV STATE_DIR=/data LISTEN=:8080
+VOLUME /data
+EXPOSE 8080
+USER 1000
+ENTRYPOINT ["/usr/local/bin/onepassword-emulator"]

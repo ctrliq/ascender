@@ -144,6 +144,7 @@ The UI is then at http://localhost:8070/ and the API at http://localhost:8070/ap
 
 Services to develop integrations against (a NetBox for the `netbox`
 inventory source, a Bitwarden Secrets Manager emulator for the `bitwarden_sm`
+credential plugin, a 1Password Connect emulator for the `onepassword_connect`
 credential plugin) run beside these containers from `tools/`, which has its own
 Makefile and `.env`: see `tools/README.md`.
 
