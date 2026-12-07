@@ -37,4 +37,4 @@ bitwarden-secret: ## Add a secret: KEY=name VALUE=text [NOTE=text]; prints its I
 	@# of its command line), so no quoting can break them.
 	@test -n "$$KEY" || { echo 'usage: make bitwarden-secret KEY=name VALUE=text [NOTE=text]' >&2; exit 1; }
 	@python3 -I -c 'import json, os; print(json.dumps({k.lower(): os.environ.get(k, "") for k in ("KEY", "VALUE", "NOTE")}))' \
-		| curl -fsS -X POST -H 'Content-Type: application/json' --data-binary @- '$(BITWARDEN_URL)/emulator/secrets'; echo
+		| curl -fsS -X POST -H 'Content-Type: application/json' --data-binary @- '$(BITWARDEN_URL)/emulator/secrets' && echo
