@@ -209,5 +209,5 @@ func onePasswordConnectBackend(ctx context.Context, env Env, kw Kwargs) (any, er
 	if err != nil {
 		return nil, err
 	}
-	return it.field(fieldQuery, strings.TrimSpace(kw.get("section", "")))
+	return it.field(fieldQuery, kw.get("section", ""))
 }

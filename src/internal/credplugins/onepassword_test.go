@@ -136,6 +136,8 @@ func TestOnePasswordConnect(t *testing.T) {
 	wantClass(t, "item title with spaces", err, "ValueError")
 	_, err = look(kw.with("field", " username "))
 	wantClass(t, "field label with spaces", err, "KeyError")
+	_, err = look(kw.with("section", " Replica "))
+	wantClass(t, "section label with spaces", err, "KeyError")
 	_, err = look(kw.with("vault", opOtherVault).with("item", opItem))
 	if he, ok := err.(*HTTPError); !ok || he.StatusCode != 403 {
 		t.Errorf("vault not allowed: %v", err)
