@@ -53,7 +53,7 @@ development stack's network. From the host it answers on
 
 | Request | What it does |
 |---------|--------------|
-| `GET /v1/vaults` | The vaults, or with `filter=title eq "<name>"` the one so named |
+| `GET /v1/vaults` | The vaults, or with `filter=name eq "<name>"` the ones so named |
 | `GET /v1/vaults/{vault}` | A vault |
 | `GET /v1/vaults/{vault}/items` | The vault's items (without their fields), or with `filter=title eq "<title>"` the one so titled |
 | `GET /v1/vaults/{vault}/items/{item}` | An item with its sections and fields |
@@ -63,8 +63,8 @@ development stack's network. From the host it answers on
 | `DELETE /emulator/items/{id}` | Removes an item |
 
 A request without the token answers `401`. The token reads every vault:
-per-vault access is not emulated, nor are filters other than `title eq`,
-files, or writes.
+per-vault access is not emulated, nor are filters other than `name eq` for
+vaults and `title eq` for items, files, or writes.
 
 ## A real Connect server
 

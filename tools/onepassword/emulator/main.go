@@ -4,7 +4,7 @@
 // Connect API (https://developer.1password.com/docs/connect/connect-api-reference/):
 //
 //	GET /heartbeat, /health
-//	GET /v1/vaults[?filter=title eq "<name>"]
+//	GET /v1/vaults[?filter=name eq "<name>"]
 //	GET /v1/vaults/{vault}
 //	GET /v1/vaults/{vault}/items[?filter=title eq "<title>"]
 //	GET /v1/vaults/{vault}/items/{item}
@@ -180,19 +180,20 @@ func apiError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]any{"status": status, "message": msg})
 }
 
-// titleFilter reads the only filter the emulator knows, title eq "<s>"
-// (a SCIM filter, whose strings are JSON strings). ok is false for any
+// eqFilter reads the only filter the emulator knows, <attr> eq "<s>" (a
+// SCIM filter, whose strings are JSON strings): name for vaults and title
+// for items, as the API reference documents them. ok is false for any
 // other filter.
-func titleFilter(r *http.Request) (title string, present, ok bool) {
+func eqFilter(r *http.Request, attr string) (value string, present, ok bool) {
 	f := r.URL.Query().Get("filter")
 	if f == "" {
 		return "", false, true
 	}
-	rest, found := strings.CutPrefix(f, "title eq ")
-	if !found || json.Unmarshal([]byte(rest), &title) != nil {
+	rest, found := strings.CutPrefix(f, attr+" eq ")
+	if !found || json.Unmarshal([]byte(rest), &value) != nil {
 		return "", true, false
 	}
-	return title, true, true
+	return value, true, true
 }
 
 // authorized checks the bearer token; the caller holds s.mu.
@@ -241,14 +242,14 @@ func (s *server) listVaults(w http.ResponseWriter, r *http.Request) {
 	if !s.authorized(w, r) {
 		return
 	}
-	title, present, ok := titleFilter(r)
+	name, present, ok := eqFilter(r, "name")
 	if !ok {
-		apiError(w, 400, "Invalid filter: the emulator knows only title eq \"...\"")
+		apiError(w, 400, "Invalid filter: the emulator knows only name eq \"...\" for vaults")
 		return
 	}
 	out := []any{}
 	for _, v := range s.st.Vaults {
-		if !present || v.Name == title {
+		if !present || v.Name == name {
 			out = append(out, s.vaultModel(v))
 		}
 	}
@@ -280,9 +281,9 @@ func (s *server) listItems(w http.ResponseWriter, r *http.Request) {
 		apiError(w, 404, "Invalid Vault UUID")
 		return
 	}
-	title, present, ok := titleFilter(r)
+	title, present, ok := eqFilter(r, "title")
 	if !ok {
-		apiError(w, 400, "Invalid filter: the emulator knows only title eq \"...\"")
+		apiError(w, 400, "Invalid filter: the emulator knows only title eq \"...\" for items")
 		return
 	}
 	out := []any{}

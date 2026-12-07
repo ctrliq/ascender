@@ -46,14 +46,13 @@ func onePasswordServer(t *testing.T, requests *atomic.Int32) *httptest.Server {
 		case r.URL.Path == "/redirect/v1/vaults":
 			http.Redirect(w, r, "/v1/vaults", http.StatusFound)
 		case r.URL.Path == "/v1/vaults":
-			switch filter {
-			case `title eq "Production"`:
-				writeJSON(w, 200, []any{map[string]any{"id": opVault, "name": "Production"}})
-			case `title eq "Twice"`:
-				writeJSON(w, 200, []any{map[string]any{"id": opVault}, map[string]any{"id": opOtherVault}})
-			default:
-				writeJSON(w, 200, []any{})
+			// The plugin matches vault names itself and sends no filter.
+			if filter != "" {
+				writeJSON(w, 400, map[string]any{"status": 400, "message": "Invalid filter"})
+				return
 			}
+			writeJSON(w, 200, []any{map[string]any{"id": opVault, "name": "Production"}, map[string]any{"id": opOtherVault, "name": "Twice"},
+				map[string]any{"id": "twice00000000000000000000b", "name": "Twice"}, map[string]any{"id": "lower0000000000000000000000", "name": "production"}})
 		case r.URL.Path == "/v1/vaults/"+opVault+"/items":
 			switch filter {
 			case `title eq "DB \"prod\""`:
@@ -124,6 +123,10 @@ func TestOnePasswordConnect(t *testing.T) {
 	wantClass(t, "missing vault", err, "ValueError")
 	_, err = look(kw.with("vault", "Twice"))
 	wantClass(t, "two vaults", err, "ValueError")
+	// Names are matched in their case: "production" is another vault,
+	// whose items this server does not have.
+	_, err = look(kw.with("vault", "PRODUCTION"))
+	wantClass(t, "vault name in another case", err, "ValueError")
 	_, err = look(kw.with("item", "Nope"))
 	wantClass(t, "missing item", err, "ValueError")
 	_, err = look(kw.with("item", " "))

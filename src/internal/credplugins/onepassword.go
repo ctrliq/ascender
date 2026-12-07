@@ -14,7 +14,7 @@ import (
 // the vaults its access token may read, decrypted, over a REST API
 // (https://developer.1password.com/docs/connect/connect-api-reference/):
 //
-//	GET /v1/vaults?filter=title eq "<name>"               a vault by name
+//	GET /v1/vaults                                         the vaults, to find one by name
 //	GET /v1/vaults/<vault id>/items?filter=title eq "<title>"  an item by title
 //	GET /v1/vaults/<vault id>/items/<item id>              the item and its fields
 //
@@ -67,14 +67,25 @@ func (c *onePasswordSession) vaultID(ctx context.Context, query string) (string,
 	if onePasswordIDRe.MatchString(query) {
 		return query, nil
 	}
+	// Every vault the token may read, matched by name here, as the
+	// onepassword.connect Ansible collection does: 1Password's clients
+	// disagree on the vault filter (the API reference documents name eq,
+	// connect-sdk-go sends title eq and checks the names it gets back), and
+	// a token reads few vaults.
 	var vaults []onePasswordRef
-	if _, err := c.get(ctx, "/v1/vaults?filter="+url.QueryEscape("title eq "+scimString(query)), &vaults); err != nil {
+	if _, err := c.get(ctx, "/v1/vaults", &vaults); err != nil {
 		return "", err
 	}
-	if len(vaults) != 1 {
-		return "", exc("ValueError", "Found %d vaults named %s; the access token may not be allowed to read it", len(vaults), scimString(query))
+	var ids []string
+	for _, v := range vaults {
+		if v.Name == query {
+			ids = append(ids, v.ID)
+		}
 	}
-	return vaults[0].ID, nil
+	if len(ids) != 1 {
+		return "", exc("ValueError", "Found %d vaults named %s; the access token may not be allowed to read it", len(ids), scimString(query))
+	}
+	return ids[0], nil
 }
 
 type onePasswordSection struct {

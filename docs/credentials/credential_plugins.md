@@ -360,14 +360,18 @@ service accounts, which have no such API.
 A lookup makes up to three requests, with the token as a bearer token:
 
 1. The vault: `vault` is used as is when it is an ID (26 lower-case letters
-   and digits), and otherwise looked up by name,
-   `GET <url>/v1/vaults?filter=title eq "<vault>"`. Anything but exactly one
-   vault fails with `ValueError`.
+   and digits). Otherwise `GET <url>/v1/vaults` lists the vaults the token
+   may read, and the one whose name is `vault`, exactly, is used. No filter
+   is sent: 1Password's own clients do not agree on the vault filter (the
+   API reference documents `name eq`, `connect-sdk-go` sends `title eq` and
+   checks the names it gets back, the `onepassword.connect` Ansible
+   collection lists the vaults as this plugin does). Anything but exactly one
+   vault so named fails with `ValueError`.
 2. The item: an `item` shaped like an ID is read straight away,
    `GET <url>/v1/vaults/<vault id>/items/<item>`; a title, or an ID-shaped
    title that is not an item's ID (`404`), is looked up with
    `GET <url>/v1/vaults/<vault id>/items?filter=title eq "<item>"`, then read.
-   Anything but exactly one item fails with `ValueError`. Names and titles
+   Anything but exactly one item fails with `ValueError`. Titles
    are quoted in the filter as JSON strings, so they may hold quotes.
 3. The field: a field whose ID is `field` wins; otherwise the one field
    whose label is `field`, in any case. With a `section` (its ID or label),
