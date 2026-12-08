@@ -1,0 +1,40 @@
+# A 1Password Connect emulator for developing and testing the
+# onepassword_connect credential plugin, beside the development stack.
+# Driven from tools/ (README.md in this directory):
+#
+#   make onepassword-start    # after make start at the top level
+#   make onepassword-info     # the access token, the vaults and items
+#   make onepassword-stop
+#
+# It is a compose project of its own (ascender-onepassword), so starting and
+# stopping it never touches the development stack, but its container joins
+# that stack's network (ascender; ASCENDER_NETWORK overrides it), which must
+# therefore exist first. It answers on http://onepassword:8080 from the
+# Ascender containers, which is the Connect Server URL that goes in the
+# credential, and on localhost:${ONEPASSWORD_PORT:-8086} from the host.
+#
+# Its access token and items are made on the first start and kept in the
+# onepassword-data volume; they are development values.
+name: ascender-onepassword
+
+services:
+  onepassword:
+    build:
+      context: ./emulator
+      dockerfile: Containerfile
+    image: localhost/ascender-onepassword-emulator:dev
+    container_name: ascender_onepassword
+    hostname: onepassword
+    ports:
+      - "${ONEPASSWORD_BIND:-127.0.0.1}:${ONEPASSWORD_PORT:-8086}:8080"
+    volumes:
+      - onepassword-data:/data
+    restart: unless-stopped
+
+volumes:
+  onepassword-data:
+
+networks:
+  default:
+    name: ${ASCENDER_NETWORK:-ascender}
+    external: true

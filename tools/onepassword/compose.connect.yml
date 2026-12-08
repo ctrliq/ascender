@@ -1,0 +1,50 @@
+# A real 1Password Connect server, beside the development stack, for trying
+# the onepassword_connect credential plugin against a 1Password account.
+# Driven from tools/ (README.md in this directory):
+#
+#   make onepassword-connect-start   # needs 1password-credentials.json
+#   make onepassword-connect-stop
+#
+# The two containers are 1Password's own: connect-sync keeps a copy of the
+# vaults the server may read, and connect-api answers the API from it. They
+# read the server's credentials (the 1password-credentials.json 1Password
+# gives when the Connect server is set up) from OP_SESSION, which
+# onepassword.mk fills with the file's content, base64-encoded, so the file
+# needs no permissions for the containers' user. The API answers on
+# http://onepassword-connect:8080 from the Ascender containers and on
+# localhost:${ONEPASSWORD_CONNECT_PORT:-8087} from the host.
+name: ascender-onepassword-connect
+
+x-connect: &connect
+  environment:
+    OP_SESSION: ${OP_SESSION:?set by make onepassword-connect-start}
+  # Both share the encrypted copy of the vaults, and find each other on the
+  # network by broadcast, which takes a capability containers lack by
+  # default.
+  volumes:
+    - connect-data:/home/opuser/.op/data
+  cap_add:
+    - NET_BROADCAST
+  restart: unless-stopped
+
+services:
+  onepassword-connect:
+    <<: *connect
+    image: docker.io/1password/connect-api:1.8
+    container_name: ascender_onepassword_connect
+    hostname: onepassword-connect
+    ports:
+      - "${ONEPASSWORD_BIND:-127.0.0.1}:${ONEPASSWORD_CONNECT_PORT:-8087}:8080"
+  onepassword-connect-sync:
+    <<: *connect
+    image: docker.io/1password/connect-sync:1.8
+    container_name: ascender_onepassword_connect_sync
+    hostname: onepassword-connect-sync
+
+volumes:
+  connect-data:
+
+networks:
+  default:
+    name: ${ASCENDER_NETWORK:-ascender}
+    external: true

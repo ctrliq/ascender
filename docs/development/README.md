@@ -194,7 +194,7 @@ whose header gives the server image and the `ldapadd` command.
 `tools/` at the top level holds services to develop and test integrations
 against, each run beside the development stack as a compose project of its
 own and driven by `tools/Makefile` (run from `tools/`; `make help` there
-lists the targets). There are two so far:
+lists the targets). There are three so far:
 
 - **NetBox**, for the `netbox` inventory source: a NetBox with an estate to
   sync, and an execution environment that has the `netbox.netbox`
@@ -202,6 +202,9 @@ lists the targets). There are two so far:
 - **Bitwarden**, for the `bitwarden_sm` credential plugin: an emulator of
   Bitwarden Secrets Manager's endpoints, with a machine account's access
   token and secrets to look up.
+- **1Password**, for the `onepassword_connect` credential plugin: an
+  emulator of a 1Password Connect server, with vaults and items to look up,
+  or a real Connect server for a 1Password account.
 
 See [the tools' README](../../tools/README.md), which links to each tool's
 own.

@@ -6,6 +6,7 @@ weight: 22
 
 Users and admins upload machine and cloud credentials so that automation can access machines and external services on their behalf. By default, sensitive credential values (such as SSH passwords, SSH private keys, API tokens for cloud services) are stored in the database after being encrypted. With external credentials backed by credential plugins, you can map credential fields (like a password or an SSH Private key) to values stored in a secret management system instead of providing them to Ascender directly. Ascender provides a secret management system that includes integrations for:
 
+- [1Password Connect Server Lookup](#1password-connect-server-lookup)
 - [AWS Secrets Manager Lookup](#aws-secrets-manager-lookup)
 - [Bitwarden Secrets Manager Lookup](#bitwarden-secrets-manager-lookup)
 - [Centrify Vault Credential Provider Lookup](#centrify-vault-credential-provider-lookup)
@@ -30,6 +31,7 @@ Use the Ascender User Interface to configure and use each of the supported 3rd-p
 
 1. First, create an external credential for authenticating with the secret management system. At minimum, provide a name for the external credential and select one of the following for the **Credential Type**:
 
+   - [1Password Connect Server Lookup](#1password-connect-server-lookup)
    - [AWS Secrets Manager Lookup](#aws-secrets-manager-lookup)
    - [Bitwarden Secrets Manager Lookup](#bitwarden-secrets-manager-lookup)
    - [Centrify Vault Credential Provider Lookup](#centrify-vault-credential-provider-lookup)
@@ -51,6 +53,10 @@ Use the Ascender User Interface to configure and use each of the supported 3rd-p
 
    | Input Source | Metadata | Description |
    | --- | --- | --- |
+   | *1Password Connect Server Lookup* | Vault (required) | The name or ID of the vault that holds the item. |
+   | | Item (required) | The title or ID of the item. |
+   | | Field | The label (in any case) or ID of the field to return. Leave it empty for the item's password; the other fields of a Login item are `username` and `notesPlain` (its notes). |
+   | | Section | The label or ID of the section the field is in, needed only when more than one field of the item has the same label. |
    | *AWS Secrets Manager lookup* | AWS Secrets Manager Region (required) | The region where the secrets manager is located. |
    | | AWS Secret Name (required) | The name of the secret in AWS Secrets Manager. |
    | *Bitwarden Secrets Manager Lookup* | Secret ID (required) | The ID of the secret, a UUID such as `2863ced6-eba1-48b4-b5c0-afa30104877a`. |
@@ -95,6 +101,26 @@ Use the Ascender User Interface to configure and use each of the supported 3rd-p
 6. When done, click **OK**. This closes the prompt window and returns you to the Details screen of your target credential. **Repeat these steps**, starting with step 3 above to complete the remaining input fields for the target credential. By linking the information in this manner, Ascender retrieves sensitive information, such as username, password, keys, certificates, and tokens from the 3rd-party management systems and populates that data into the remaining fields of the target credential form.
 7. If necessary, supply any information manually for those fields that do not use linking as a way of retrieving sensitive information. Refer to the appropriate [Credential Types](../credentials#credential-types) for more detail about each of the fields.
 8. Click **Save** when done.
+
+### 1Password Connect Server Lookup
+
+This plugin reads items from 1Password through a [1Password Connect server](https://developer.1password.com/docs/connect/), a server your organization runs that serves the items of selected vaults to applications over a REST API. It does not use 1Password service accounts.
+
+Set up the Connect server and an access token before configuring the lookup:
+
+1. In 1Password, create a Connect server, choose the vaults it may serve, and save its `1password-credentials.json` file.
+2. Deploy the server with that file (1Password publishes the `1password/connect-api` and `1password/connect-sync` container images), where Ascender can reach it.
+3. Create an access token for the server, with read access to the vaults holding the secrets Ascender should read. Copy the token when it is shown.
+
+When **1Password Connect Server Lookup** is selected for **Credential Type**, provide the following attributes to properly configure your lookup:
+
+- **Connect Server URL** (required): the URL of your Connect server, for example `https://connect.example.com:8080`
+- **Access Token** (required): the Connect server access token
+- **CA Certificate**: for a Connect server whose certificate is not signed by a publicly trusted authority, include the `BEGIN CERTIFICATE` and `END CERTIFICATE` lines when pasting the CA certificate
+
+When linking a field to the credential, name the **Vault** and the **Item** by their names or IDs, and the **Field** by its label as 1Password shows it, or leave the field empty for the item's password. If an item has two fields with the same label, for example a second password in a section, give that section's name as the **Section**.
+
+A lookup that fails reports why: `HTTP 401` when the Connect server refuses the access token, `HTTP 403` when the token may not read the vault, `ValueError` when no vault or item, or more than one, has the name given (or a label is shared by more than one field), and `KeyError` when the item has no such field.
 
 ### AWS Secrets Manager Lookup
 
