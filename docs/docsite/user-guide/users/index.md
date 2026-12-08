@@ -37,7 +37,7 @@ A new password takes effect at once. Changing a user's password logs that user o
 
 <Hint type="note">
 
-The initial user (usually "admin") created by the installation process is a Superuser. One Superuser must always exist. To delete the "admin" user account, you must first create another Superuser account.
+The initial user (usually "admin") created by the installation process is a Superuser. One Superuser must always exist: the last one cannot be deleted, changed to another user type, or removed from the System Administrator role ("Cannot remove the last System Administrator."). To delete the "admin" user account, or make it a Normal User, you must first create another Superuser account.
 
 </Hint>
 

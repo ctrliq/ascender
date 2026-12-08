@@ -245,6 +245,31 @@ func (s *Server) canDeleteUser(ctx context.Context, viewer, target *auth.User) b
 	return s.canAdminUserObj(ctx, viewer, target, true)
 }
 
+// errLastSuperuser refuses taking the System Administrator role from the
+// only user who holds it, as canDeleteUser refuses deleting them: an
+// instance without one has no way back through the API or the UI. The old
+// API had the delete guard only.
+var errLastSuperuser = Detail(http.StatusForbidden, "Cannot remove the last System Administrator.")
+
+// checkNotLastSuperuser returns errLastSuperuser when userID is the only
+// superuser. It locks the superuser rows, so two requests demoting the
+// last two administrators at once cannot both pass: the second waits for
+// the first and then counts again.
+func checkNotLastSuperuser(ctx context.Context, tx pgx.Tx, userID int64) error {
+	rows, err := tx.Query(ctx, `SELECT id FROM auth_user WHERE is_superuser ORDER BY id FOR UPDATE`)
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return err
+	}
+	if len(ids) == 1 && ids[0] == userID {
+		return errLastSuperuser
+	}
+	return nil
+}
+
 // userCaps is the edit/delete pair UserSerializer showed.
 func (s *Server) userCaps(ctx context.Context, viewer, target *auth.User) (bool, bool) {
 	if !s.Settings.Bool(ctx, "MANAGE_ORGANIZATION_AUTH") {
@@ -721,6 +746,11 @@ func (s *Server) userUpdate(w http.ResponseWriter, r *http.Request) error {
 	before := userChanges(target)
 	passwordChanged := false
 	err = s.DB.Tx(ctx, func(tx pgx.Tx) error {
+		if target.IsSuperuser && !v.IsSuperuser {
+			if err := checkNotLastSuperuser(ctx, tx, target.ID); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(ctx, `UPDATE auth_user SET username = $2, first_name = $3, last_name = $4, email = $5, is_superuser = $6 WHERE id = $1`,
 			target.ID, v.Username, v.FirstName, v.LastName, v.Email, v.IsSuperuser); err != nil {
 			return err

@@ -544,6 +544,11 @@ func (s *Server) setRoleMember(ctx context.Context, actor *auth.User, rr *roleRo
 		if add && exists {
 			return nil
 		}
+		if sysAdmin && !add {
+			if err := checkNotLastSuperuser(ctx, tx, userID); err != nil {
+				return err
+			}
+		}
 		if add {
 			if _, err := tx.Exec(ctx, `INSERT INTO main_rbac_roles_members (role_id, user_id) VALUES ($1, $2)`, rr.ID, userID); err != nil {
 				return err

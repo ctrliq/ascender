@@ -62,6 +62,11 @@ with the database (`src/internal/db/baseline/first_run.sql`):
   `/api/v2/roles/<id>/users/` or `/api/v2/users/<id>/roles/` sets
   `is_superuser`, and removing one clears it, even for a user who was not a
   member. The code checks `is_superuser`, which passes every access check.
+  The last superuser keeps the role: `403` with `Cannot remove the last
+  System Administrator.` refuses setting their `is_superuser` to false or
+  removing them from the role by either endpoint (the old API refused only
+  deleting them). The check locks the superuser rows, so two requests
+  demoting the last two at once cannot both succeed.
 * `system_auditor` ("System Auditor"). A user's `is_system_auditor` is
   membership of this role, and setting it through `/api/v2/users/` changes
   the membership.
