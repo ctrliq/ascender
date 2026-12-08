@@ -416,9 +416,7 @@ class PodLogStream:
                 if self._final_pass_done:
                     raise PodLogIncomplete(f'the log of pod {self.pod_name} could not be read to its end: {exc!r}') from exc
                 if isinstance(exc, ReadTimeoutError):
-                    logger.debug(
-                        f'Log stream of pod {self.pod_name} for {self.job.log_format} idle for {self._idle_seconds()}s; reopening it'
-                    )
+                    logger.debug(f'Log stream of pod {self.pod_name} for {self.job.log_format} idle for {self._idle_seconds()}s; reopening it')
                 else:
                     logger.info(f'Log stream of pod {self.pod_name} for {self.job.log_format} dropped ({exc!r}); reconnecting')
                 line = b''
