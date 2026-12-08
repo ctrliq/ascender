@@ -616,6 +616,9 @@ class InstanceGroupAccess(BaseAccess):
         # only managed by system administrators, so only they may point a group at one.
         if data and 'mesh_node' in data and get_pk_from_dict(data, 'mesh_node') != obj.mesh_node_id:
             return False
+        # These end up in podman flags, host mounts and the environment on the execution nodes
+        if data and any(field in data and data[field] != getattr(obj, field) for field in InstanceGroup.EXECUTION_SETTINGS_FIELDS):
+            return False
         return self.can_admin(obj)
 
     @check_superuser

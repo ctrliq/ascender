@@ -19,6 +19,7 @@ import {
 import useRequest, { useDismissableError } from 'hooks/useRequest';
 import { InstanceGroupsAPI } from 'api';
 import { relatedResourceDeleteRequests } from 'util/getRelatedResourceDeleteDetails';
+import ExecutionSettingsDetails from '../shared/ExecutionSettingsDetails';
 import './InstanceGroupDetails.css';
 
 export interface InstanceGroupDetailsProps {
@@ -107,6 +108,7 @@ function InstanceGroupDetails({ instanceGroup }: InstanceGroupDetailsProps) {
             dataCy="instance-group-used-capacity"
           />
         )}
+        <ExecutionSettingsDetails instanceGroup={instanceGroup} />
         <UserDateDetail
           label={t`Created`}
           date={instanceGroup.created}

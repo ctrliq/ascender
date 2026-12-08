@@ -21,6 +21,7 @@ import useRequest, { useDismissableError } from 'hooks/useRequest';
 import { jsonToYaml, isJsonString } from 'util/yaml';
 import { InstanceGroupsAPI } from 'api';
 import { relatedResourceDeleteRequests } from 'util/getRelatedResourceDeleteDetails';
+import ExecutionSettingsDetails from '../shared/ExecutionSettingsDetails';
 
 export interface ContainerGroupDetailsProps {
   instanceGroup: InstanceGroup;
@@ -115,6 +116,7 @@ function ContainerGroupDetails({ instanceGroup }: ContainerGroupDetailsProps) {
           date={instanceGroup.modified}
           user={instanceGroup.summary_fields.modified_by}
         />
+        <ExecutionSettingsDetails instanceGroup={instanceGroup} />
         {instanceGroup.pod_spec_override && (
           <VariablesDetail
             label={t`Pod spec override`}

@@ -20,6 +20,7 @@ from ascender.main.models import (
     CredentialType,
     ExecutionEnvironment,
     Inventory,
+    InstanceGroup,
     InventorySource,
     InventoryUpdate,
     Job,
@@ -649,6 +650,69 @@ class TestGenericRun:
         with mock.patch('ascender.main.tasks.jobs.settings.ASCENDER_TASK_ENV', {'FOO': 'BAR'}):
             env = task.build_env(job, private_data_dir)
         assert env['FOO'] == 'BAR'
+
+    def test_instance_group_task_env(self, patch_Job, private_data_dir, execution_environment, mock_me):
+        job = Job(project=Project(), inventory=Inventory())
+        job.execution_environment = execution_environment
+        job.instance_group = InstanceGroup(name='old-podman', task_env={'FOO': 'GROUP', 'NO_PROXY': '.lab'})
+
+        task = jobs.RunJob()
+        task.instance = job
+        task._write_extra_vars_file = mock.Mock()
+
+        with mock.patch('ascender.main.tasks.jobs.settings.ASCENDER_TASK_ENV', {'FOO': 'BAR', 'KEEP': 'me'}):
+            env = task.build_env(job, private_data_dir)
+        # the group's variables go on top of the global ones
+        assert env['FOO'] == 'GROUP'
+        assert env['NO_PROXY'] == '.lab'
+        assert env['KEEP'] == 'me'
+
+    @pytest.mark.parametrize(
+        'group_options, expected',
+        [
+            # the group follows the global setting until it sets its own
+            (None, ['--network', 'slirp4netns:enable_ipv6=true']),
+            # its own options replace the global ones, so the slirp4netns network can be dropped
+            (['--network', 'pasta'], ['--network', 'pasta']),
+            ([], []),
+        ],
+    )
+    def test_instance_group_container_run_options(self, private_data_dir, execution_environment, group_options, expected):
+        job = Job(project=Project(), inventory=Inventory())
+        job.execution_environment = execution_environment
+        job.instance_group = InstanceGroup(name='east', container_run_options=group_options)
+
+        with (
+            mock.patch.object(settings, 'DEFAULT_CONTAINER_RUN_OPTIONS', ['--network', 'slirp4netns:enable_ipv6=true']),
+            mock.patch.object(settings, 'IS_K8S', False),
+        ):
+            params = jobs.RunJob().build_execution_environment_params(job, private_data_dir)
+        assert params['container_options'] == ['--user=root'] + expected
+
+    @pytest.mark.parametrize(
+        'group_paths, expected',
+        [
+            (None, ['/etc/pki:/etc/pki:z']),
+            (['/opt/old-certs:/etc/pki:O'], ['/opt/old-certs:/etc/pki:O']),
+            ([], None),
+        ],
+    )
+    def test_instance_group_isolation_show_paths(self, private_data_dir, execution_environment, group_paths, expected):
+        job = Job(project=Project(), inventory=Inventory())
+        job.execution_environment = execution_environment
+        job.instance_group = InstanceGroup(name='east', isolation_show_paths=group_paths)
+
+        with mock.patch.object(settings, 'ASCENDER_ISOLATION_SHOW_PATHS', ['/etc/pki']), mock.patch.object(settings, 'IS_K8S', False):
+            params = jobs.RunJob().build_execution_environment_params(job, private_data_dir)
+        assert params.get('container_volume_mounts') == expected
+
+    def test_no_instance_group_uses_global_settings(self, private_data_dir, execution_environment):
+        job = Job(project=Project(), inventory=Inventory())
+        job.execution_environment = execution_environment
+
+        with mock.patch.object(settings, 'DEFAULT_CONTAINER_RUN_OPTIONS', ['--log-level', 'debug']), mock.patch.object(settings, 'IS_K8S', False):
+            params = jobs.RunJob().build_execution_environment_params(job, private_data_dir)
+        assert params['container_options'] == ['--user=root', '--log-level', 'debug']
 
 
 @pytest.mark.django_db
@@ -1557,6 +1621,14 @@ class TestProjectUpdateGalaxyCredentials(TestJobExecution):
         assert task.__vars__['requirements_cache_salt']['task_env'] != task_env_fingerprint
         assert 'sekrit' not in json.dumps(task.__vars__['requirements_cache_salt'])
 
+        # and so does the environment of the instance group the update runs on
+        task_env_fingerprint = task.__vars__['requirements_cache_salt']['task_env']
+        project_update.instance_group = InstanceGroup(name='east', task_env={'ANSIBLE_GALAXY_SERVER_SERVER0_TOKEN': 'other-sekrit'})
+        task.build_extra_vars_file(project_update, private_data_dir)
+        assert task.__vars__['requirements_cache_salt']['task_env'] != task_env_fingerprint
+        assert 'other-sekrit' not in json.dumps(task.__vars__['requirements_cache_salt'])
+        project_update.instance_group = None
+
         # a refresh keys its own install, so every node installs afresh after it
         assert task.__vars__['requirements_cache_salt']['refresh_generation'] == project_update.pk
         assert sorted([(k, v) for k, v in env.items() if k.startswith('ANSIBLE_GALAXY')]) == [
@@ -2449,7 +2521,7 @@ def test_project_update_no_ee(mock_me):
     task.instance = project_update
 
     with pytest.raises(RuntimeError) as e:
-        task.build_env(job, {})
+        task.build_env(project_update, {})
 
     assert 'The ProjectUpdate could not run because there is no Execution Environment' in str(e.value)
 

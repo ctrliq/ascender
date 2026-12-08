@@ -29,6 +29,7 @@ from ascender.main.utils.common import (
 from ascender.main.constants import MAX_ISOLATED_PATH_COLON_DELIMITER
 from ascender.main.tasks.signals import signal_state, signal_callback, SignalExit
 from ascender.main.models import Instance, InstanceLink, UnifiedJob, ReceptorAddress, JobMonitorLease, LeaseLost
+from ascender.main.models.ha import effective_isolation_show_paths
 from ascender.main.dispatch import get_task_queuename
 from ascender.main.dispatch.publish import task
 from ascender.main.utils.pglock import advisory_lock
@@ -1015,11 +1016,12 @@ class AWXReceptorJob:
         # This assumes the node and SA supports hostPath volumes
         # type is not passed due to backward compatibility,
         # which means that no checks will be performed before mounting the hostPath volume.
-        if settings.ASCENDER_MOUNT_ISOLATED_PATHS_ON_K8S and settings.ASCENDER_ISOLATION_SHOW_PATHS:
+        show_paths = effective_isolation_show_paths(self.task.instance.instance_group) if self.task else []
+        if settings.ASCENDER_MOUNT_ISOLATED_PATHS_ON_K8S and show_paths:
             spec_volume_mounts = []
             spec_volumes = []
 
-            for idx, this_path in enumerate(settings.ASCENDER_ISOLATION_SHOW_PATHS):
+            for idx, this_path in enumerate(show_paths):
                 mount_option = None
                 if this_path.count(':') == MAX_ISOLATED_PATH_COLON_DELIMITER:
                     src, dest, mount_option = this_path.split(':')

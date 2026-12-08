@@ -268,6 +268,39 @@ For container groups, using the ``max_forks`` value is useful given that all job
 
 To set the maximum values for the concurrent jobs and forks in an instance group, see :ref:`ug_instance_groups_create` in the |atu|.
 
+.. _ag_instancegrp_execution_settings:
+
+Execution settings per instance group
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.. index::
+   pair: instance groups; container run options
+   pair: instance groups; isolated paths
+   pair: instance groups; environment variables
+
+Three of the Jobs settings shape the container a job runs in: **Container Run Options** (``DEFAULT_CONTAINER_RUN_OPTIONS``), **Paths to Expose to Isolated Jobs** (``ASCENDER_ISOLATION_SHOW_PATHS``) and **Extra Environment Variables** (``ASCENDER_TASK_ENV``). They apply to every job, which gets in the way when the execution nodes are not all alike. A common case is podman: newer releases use ``pasta`` for rootless networking and may not ship ``slirp4netns`` at all, while the default Container Run Options ask for ``slirp4netns``. Changing the global setting for the new nodes breaks the jobs on the old ones.
+
+Each instance group can set its own value for any of the three. A group that leaves one unset (``null``, the default) keeps following the global setting, so existing groups behave exactly as before.
+
+``container_run_options``
+	A list of options for ``podman run``. It replaces the global Container Run Options for the jobs of the group, so it can drop the ``slirp4netns`` network. An empty list passes no options at all. Container groups run their jobs in pods rather than through podman, so they do not take this field; use the pod spec override instead (see :ref:`ag_customize_pod_spec`).
+
+``isolation_show_paths``
+	A list of paths in the ``HOST-DIR[:CONTAINER-DIR[:OPTIONS]]`` format. It replaces the global list for the jobs of the group. Container groups mount these paths in their pods only when ``ASCENDER_MOUNT_ISOLATED_PATHS_ON_K8S`` is enabled, just as they do with the global list.
+
+``task_env``
+	A dictionary of environment variables. Unlike the other two, it is added on top of the global Extra Environment Variables, and a variable set on the group wins over the global one. A group cannot remove a global variable, only give it another value.
+
+The group a job runs on decides which values it gets, so the settings reach playbook runs, project updates, inventory updates and ad hoc commands alike. For example, with the execution nodes upgraded to podman 5 in their own group:
+
+::
+
+	PATCH /api/v2/instance_groups/<id>/
+	{"container_run_options": ["--network", "pasta"]}
+
+The groups with the older nodes keep the global ``slirp4netns`` options. Setting ``container_run_options`` back to ``null`` makes the group follow the global setting again.
+
+These settings end up as podman flags, host mounts and environment on the execution nodes, so only system administrators may change them, even on groups where other users hold the admin role. For the same reason, only system administrators and system auditors can see them, as with the global Jobs settings. In the user interface they appear under **Execution settings** in the instance group and container group forms.
+
 .. _ag_instancegrp_deprovision:
 
 Deprovision Instance Groups

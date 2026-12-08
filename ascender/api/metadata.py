@@ -28,7 +28,8 @@ from rest_framework.request import clone_request
 from ascender.api.fields import ChoiceNullField
 from ascender.main.constants import ASCENDER_URL_BASE_PLACEHOLDER
 from ascender.main.fields import ImplicitRoleField
-from ascender.main.models import NotificationTemplate
+from ascender.main.models import InstanceGroup, NotificationTemplate
+from ascender.main.models.ha import effective_container_run_options, effective_isolation_show_paths
 from ascender.main.utils.execution_environments import get_default_pod_spec
 
 # Polymorphic
@@ -216,6 +217,14 @@ class Metadata(metadata.SimpleMetadata):
 
                 if field == "pod_spec_override":
                     meta['default'] = get_default_pod_spec()
+
+                # What an instance group follows while it leaves these unset, for the form to start from.
+                # Only system administrators may set them, and only they read the global settings.
+                if getattr(getattr(serializer, 'Meta', None), 'model', None) is InstanceGroup and request.user.is_superuser:
+                    if field == 'container_run_options':
+                        meta['default'] = effective_container_run_options(None)
+                    elif field == 'isolation_show_paths':
+                        meta['default'] = effective_isolation_show_paths(None)
 
                 # Add type choices if available from the serializer.
                 if field == 'type' and hasattr(serializer, 'get_type_choices'):

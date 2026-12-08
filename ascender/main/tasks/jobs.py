@@ -91,6 +91,7 @@ from django.utils.dateparse import parse_datetime
 from django.utils.timezone import now
 from ascender.main.utils.update_model import update_model, NotOwner
 from ascender.main.models.monitor import JobMonitorLease
+from ascender.main.models.ha import effective_container_run_options, effective_isolation_show_paths, effective_task_env
 from ascender.main.tasks.monitor import LeaseKeeper, discard_abandoned_events, job_can_detach, plan_resume, requeue_job, REQUEUE, RESUME, FAIL, WAIT
 from ascender.main.utils import workload_identity
 from rest_framework.exceptions import PermissionDenied
@@ -198,8 +199,8 @@ class BaseTask(object):
             "container_options": ['--user=root'],
         }
 
-        if settings.DEFAULT_CONTAINER_RUN_OPTIONS:
-            params['container_options'].extend(settings.DEFAULT_CONTAINER_RUN_OPTIONS)
+        # The group can carry its own options, for nodes whose podman needs something else
+        params['container_options'].extend(effective_container_run_options(instance.instance_group))
 
         if instance.execution_environment.credential:
             cred = instance.execution_environment.credential
@@ -216,9 +217,10 @@ class BaseTask(object):
         if pull:
             params['container_options'].append(f'--pull={pull}')
 
-        if settings.ASCENDER_ISOLATION_SHOW_PATHS:
+        show_paths = effective_isolation_show_paths(instance.instance_group)
+        if show_paths:
             params['container_volume_mounts'] = []
-            for this_path in settings.ASCENDER_ISOLATION_SHOW_PATHS:
+            for this_path in show_paths:
                 # Verify if a mount path and SELinux context has been passed
                 # Using z allows the dir to be mounted by multiple containers
                 # Uppercase Z restricts access (in weird ways) to 1 container at a time
@@ -339,8 +341,9 @@ class BaseTask(object):
         for attr in dir(settings):
             if attr == attr.upper() and attr.startswith('ANSIBLE_') and not attr.startswith('ANSIBLE_BASE_'):
                 env[attr] = str(getattr(settings, attr))
-        # Also set environment variables configured in ASCENDER_TASK_ENV setting.
-        for key, value in settings.ASCENDER_TASK_ENV.items():
+        # Also set environment variables configured in ASCENDER_TASK_ENV setting,
+        # and those of the instance group the job runs on, which win.
+        for key, value in effective_task_env(instance.instance_group).items():
             env[key] = str(value)
 
         env['AWX_PRIVATE_DATA_DIR'] = private_data_dir
@@ -1782,7 +1785,7 @@ class RunProjectUpdate(BaseTask):
                     # build_env hands these to every task, ansible-galaxy included
                     'task_env': _fingerprint(
                         {
-                            'ASCENDER_TASK_ENV': settings.ASCENDER_TASK_ENV,
+                            'ASCENDER_TASK_ENV': effective_task_env(project_update.instance_group),
                             'settings': {attr: getattr(settings, attr) for attr in dir(settings) if attr.startswith('ANSIBLE_GALAXY_')},
                         }
                     ),

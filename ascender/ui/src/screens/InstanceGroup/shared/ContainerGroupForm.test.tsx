@@ -129,6 +129,19 @@ describe('<ContainerGroupForm/>', () => {
     ).toHaveValue('test');
   });
 
+  test('offers no podman options, since its jobs run in pods', async () => {
+    const { container } = setup();
+    expect(
+      await screen.findByText('Add environment variables')
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector('#instance-group-override-container-run-options')
+    ).not.toBeInTheDocument();
+    expect(
+      container.querySelector('#instance-group-override-isolation-show-paths')
+    ).toBeInTheDocument();
+  });
+
   test('checking customize pod specification reveals the pod spec editor', async () => {
     const { user, container } = setup();
     const overrideCheckbox = container.querySelector(

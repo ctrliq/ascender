@@ -146,9 +146,9 @@ msgstr "{selectedItemsCount, plural, one {चयनित इंस्टें�
 msgid "Denied - {0}.  See the Activity Stream for more information."
 msgstr "अस्वीकृत - {0}. अधिक जानकारी के लिए गतिविधि स्ट्रीम देखें।"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:72
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:89
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:109
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:73
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:90
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:115
 msgid "Maximum number of forks to allow across all jobs running concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "इस समूह पर एक साथ चल रहे सभी जॉब्स में अनुमत फ़ोर्क्स की अधिकतम संख्या।\n"
@@ -192,7 +192,7 @@ msgstr "प्रोजेक्ट्स"
 msgid "Saturday"
 msgstr "शनिवार"
 
-#: components/CodeEditor/CodeEditor.tsx:369
+#: components/CodeEditor/CodeEditor.tsx:459
 msgid "Press Enter to edit. Press ESC to stop editing."
 msgstr "संपादित करने के लिए Enter दबाएं। संपादन रोकने के लिए ESC दबाएं।"
 
@@ -263,7 +263,7 @@ msgstr "पिछला स्क्रॉल करें"
 msgid "Failed to copy project."
 msgstr "प्रोजेक्ट कॉपी करने में विफल।"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Hide description"
 msgstr "विवरण छिपाएं"
@@ -363,8 +363,8 @@ msgstr "चेकआउट करने के लिए ब्रांच। �
 #: screens/ExecutionEnvironment/ExecutionEnvironmentTemplate/ExecutionEnvironmentTemplateList.tsx:98
 #: screens/ExecutionEnvironment/ExecutionEnvironmentTemplate/ExecutionEnvironmentTemplateList.tsx:120
 #: screens/ExecutionEnvironment/ExecutionEnvironmentTemplate/ExecutionEnvironmentTemplateListItem.tsx:27
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:58
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:57
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:59
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:58
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupList.tsx:195
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:74
 #: screens/Inventory/ConstructedInventoryDetail/ConstructedInventoryDetail.tsx:182
@@ -424,7 +424,7 @@ msgid "Timed out"
 msgstr "समय समाप्त"
 
 #. placeholder {0}: header || t`Items`
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 msgid "Select {0}"
 msgstr "{0} चुनें"
 
@@ -500,8 +500,8 @@ msgstr "फ़ाइल को पार्स करने में त्र�
 msgid "This field must not exceed {max} characters"
 msgstr "इस फ़ील्ड में {max} से अधिक वर्ण नहीं होने चाहिए"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:150
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:138
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:152
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:140
 msgid "Delete instance group"
 msgstr "इंस्टेंस समूह हटाएं"
 
@@ -583,8 +583,8 @@ msgstr "सेट करें कि कितने दिनों का ड
 msgid "Waiting for job output…"
 msgstr "जॉब आउटपुट की प्रतीक्षा हो रही है…"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:59
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:60
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:60
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:61
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:76
 msgid "Container group"
 msgstr "कंटेनर समूह"
@@ -597,7 +597,7 @@ msgstr "{0, plural, one {आप निम्न जॉब को रद्द �
 #: components/NotificationList/NotificationList.tsx:265
 #: components/NotificationList/NotificationListItem.tsx:64
 #: screens/Credential/shared/TypeInputsSubForm.tsx:60
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:112
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:118
 #: screens/Instances/Shared/InstanceForm.tsx:106
 #: screens/Inventory/shared/ConstructedInventoryForm.tsx:177
 #: screens/Inventory/shared/InventoryForm.tsx:100
@@ -662,7 +662,7 @@ msgstr "स्रोत वेरिएबल्स"
 msgid "View Miscellaneous Authentication settings"
 msgstr "विविध प्रमाणीकरण सेटिंग्स देखें"
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:61
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:62
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:77
 msgid "Instance group"
 msgstr "इंस्टेंस समूह"
@@ -716,6 +716,10 @@ msgstr "एक या अधिक इंस्टेंस समूह हट�
 #: screens/Inventory/shared/Inventory.helptext.tsx:49
 msgid "JSON:"
 msgstr "JSON:"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:221
+msgid "Override container run options"
+msgstr "कंटेनर रन विकल्पों को ओवरराइड करें"
 
 #: routeConfig.tsx:56
 #: screens/ActivityStream/ActivityStream.tsx:167
@@ -819,8 +823,8 @@ msgstr "गतिविधि स्ट्रीम देखें"
 msgid "Copy Notification Template"
 msgstr "सूचना टेम्पलेट कॉपी करें"
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:73
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:35
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:74
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:42
 msgid "Policy instance percentage"
 msgstr "नीति इंस्टेंस प्रतिशत"
 
@@ -885,7 +889,7 @@ msgid "LDAP 5"
 msgstr "LDAP 5"
 
 #: components/Lookup/HostFilterLookup.tsx:386
-#: components/Lookup/Lookup.tsx:238
+#: components/Lookup/Lookup.tsx:271
 msgid "Lookup modal"
 msgstr "लुकअप मोडल"
 
@@ -913,6 +917,10 @@ msgstr "Hipchat"
 #: screens/User/UserTokens/UserTokens.tsx:79
 msgid "Refresh Token"
 msgstr "रिफ़्रेश टोकन"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:250
+msgid "JSON list of options passed to podman run, for example [\"--network\", \"pasta\"]. An empty list passes none."
+msgstr "podman run को दिए जाने वाले विकल्पों की JSON सूची, उदाहरण के लिए [\"--network\", \"pasta\"]। खाली सूची कोई विकल्प नहीं देती।"
 
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:146
 msgid "These are the variables the workflow ran with. Whatever is left here replaces them for the nodes that run again; nodes carried forward keep the results they already had."
@@ -1084,7 +1092,7 @@ msgstr "अपडेट करने से पहले स्थानीय �
 msgid "Setting category"
 msgstr "सेटिंग श्रेणी"
 
-#: screens/Credential/Credential.tsx:81
+#: screens/Credential/Credential.tsx:83
 msgid "Back to Credentials"
 msgstr "क्रेडेंशियल्स पर वापस"
 
@@ -1150,9 +1158,9 @@ msgstr "अधिकतम पुनः प्रयास"
 msgid "Provide a host pattern to further constrain the list of hosts that will be managed or affected by the workflow. Multiple patterns are allowed. Refer to Ansible documentation for more information and examples on patterns."
 msgstr "होस्ट की उस सूची को और सीमित करने के लिए एक होस्ट पैटर्न प्रदान करें जिसे वर्कफ़्लो द्वारा प्रबंधित या प्रभावित किया जाएगा। कई पैटर्न की अनुमति है। पैटर्न पर अधिक जानकारी और उदाहरणों के लिए Ansible दस्तावेज़ीकरण देखें।"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:65
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:82
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:100
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:66
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:83
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:106
 msgid "Maximum number of jobs to run concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "इस समूह पर एक साथ चलाने के लिए जॉब्स की अधिकतम संख्या।\n"
@@ -1162,7 +1170,7 @@ msgstr "इस समूह पर एक साथ चलाने के ल�
 msgid "Select a credential Type"
 msgstr "एक क्रेडेंशियल प्रकार चुनें"
 
-#: components/CodeEditor/VariablesDetail.tsx:111
+#: components/CodeEditor/VariablesDetail.tsx:113
 msgid "Error:"
 msgstr "त्रुटि:"
 
@@ -1357,6 +1365,10 @@ msgstr "नोड प्रकार"
 msgid "documentation"
 msgstr "दस्तावेज़ीकरण"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:278
+msgid "JSON object of environment variables, for example {\"HTTPS_PROXY\": \"proxy.example.com:3128\"}."
+msgstr "पर्यावरण चरों का JSON ऑब्जेक्ट, उदाहरण के लिए {\"HTTPS_PROXY\": \"proxy.example.com:3128\"}।"
+
 #: components/JobCancelButton/JobCancelButton.tsx:121
 msgid "Are you sure you want to cancel this job?"
 msgstr "क्या आप वाकई इस जॉब को रद्द करना चाहते हैं?"
@@ -1428,6 +1440,10 @@ msgstr "ई-मेल"
 #: screens/Template/WorkflowJobTemplateDetail/WorkflowJobTemplateDetail.tsx:153
 msgid "Job Type"
 msgstr "जॉब प्रकार"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:69
+msgid "Environment variables set for the jobs of this group, on top of the global Extra Environment Variables."
+msgstr "इस समूह के जॉब के लिए पर्यावरण चर, वैश्विक अतिरिक्त पर्यावरण चरों के अलावा।"
 
 #: screens/Job/JobOutput/JobOutputSearch.tsx:131
 msgid "No Hosts Matched"
@@ -1600,7 +1616,7 @@ msgstr "टोकन"
 msgid "Select the source inventories for this federated inventory. When a job is launched, hosts will be routed to each source inventory's instance group automatically."
 msgstr "इस फ़ेडरेटेड इन्वेंटरी के लिए स्रोत इन्वेंटरी चुनें। जब कोई जॉब लॉन्च की जाती है, तो होस्ट्स स्वचालित रूप से प्रत्येक स्रोत इन्वेंटरी के इंस्टेंस समूह में रूट किए जाएंगे।"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:76
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:82
 msgid "Hop node of the receptor mesh that runs the pods of this group in the cluster it lives in, using its own service account. The work reaches it through the mesh, so this cluster needs no access to that one. Leave blank to run the pods through the API of this cluster."
 msgstr "receptor मेश का हॉप नोड जो इस समूह के पॉड को उस क्लस्टर में चलाता है जिसमें वह स्थित है, अपने स्वयं के सेवा खाते का उपयोग करके। कार्य मेश के माध्यम से उस तक पहुँचता है, इसलिए इस क्लस्टर को उस क्लस्टर तक किसी पहुँच की आवश्यकता नहीं है। इस क्लस्टर के API के माध्यम से पॉड चलाने के लिए रिक्त छोड़ें।"
 
@@ -1683,8 +1699,8 @@ msgstr "नई फ़ेडरेटेड इन्वेंटरी बना
 #: components/Lookup/InventoryLookup.tsx:201
 #: components/Lookup/InventoryLookup.tsx:249
 #: components/Lookup/InventoryLookup.tsx:264
-#: components/Lookup/JobTemplateLookup.tsx:122
-#: components/Lookup/JobTemplateLookup.tsx:132
+#: components/Lookup/JobTemplateLookup.tsx:131
+#: components/Lookup/JobTemplateLookup.tsx:141
 #: components/Lookup/MultiCredentialsLookup.tsx:221
 #: components/Lookup/MultiCredentialsLookup.tsx:236
 #: components/Lookup/OrganizationLookup.tsx:151
@@ -1757,8 +1773,8 @@ msgstr "नई फ़ेडरेटेड इन्वेंटरी बना
 #: screens/Host/HostList/HostList.tsx:149
 #: screens/Host/HostList/HostList.tsx:170
 #: screens/Host/HostList/HostListItem.tsx:49
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:53
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:52
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:54
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:53
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupList.tsx:161
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupList.tsx:194
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:69
@@ -1767,8 +1783,8 @@ msgstr "नई फ़ेडरेटेड इन्वेंटरी बना
 #: screens/InstanceGroup/Instances/InstanceList.tsx:331
 #: screens/InstanceGroup/Instances/InstanceList.tsx:365
 #: screens/InstanceGroup/Instances/InstanceListItem.tsx:138
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:68
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:19
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:74
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:26
 #: screens/Instances/InstanceList/InstanceList.tsx:170
 #: screens/Instances/InstanceList/InstanceList.tsx:187
 #: screens/Instances/InstanceList/InstanceList.tsx:231
@@ -2047,7 +2063,7 @@ msgstr "कुंजी"
 #: components/AddRole/AddResourceRole.tsx:65
 #: components/ResourceAccessList/ResourceAccessList.tsx:178
 #: components/ResourceAccessList/ResourceAccessList.tsx:231
-#: screens/Login/Login.tsx:350
+#: screens/Login/Login.tsx:363
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:200
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:336
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:386
@@ -2160,9 +2176,9 @@ msgid "Parent node outcome required before the condition is evaluated."
 msgstr "स्थिति का मूल्यांकन करने से पहले मूल नोड परिणाम आवश्यक है।"
 
 #: components/JobList/JobListItem.tsx:248
-#: components/Lookup/JobTemplateLookup.tsx:103
-#: components/Lookup/JobTemplateLookup.tsx:108
-#: components/Lookup/JobTemplateLookup.tsx:138
+#: components/Lookup/JobTemplateLookup.tsx:111
+#: components/Lookup/JobTemplateLookup.tsx:116
+#: components/Lookup/JobTemplateLookup.tsx:147
 #: components/TemplateList/TemplateList.tsx:229
 #: components/TemplateList/TemplateListItem.tsx:170
 #: components/Workflow/WorkflowLegend.tsx:30
@@ -2228,7 +2244,7 @@ msgstr "फ़ील्ड दिए गए नियमित एक्सप�
 msgid "{0, plural, one {This credential type is currently being used by some credentials and cannot be deleted.} other {Credential types that are being used by credentials cannot be deleted. Are you sure you want to delete anyway?}}"
 msgstr "{0, plural, one {यह क्रेडेंशियल प्रकार वर्तमान में कुछ क्रेडेंशियल्स द्वारा उपयोग किया जा रहा है और इसे हटाया नहीं जा सकता।} other {क्रेडेंशियल्स द्वारा उपयोग किए जा रहे क्रेडेंशियल प्रकार हटाए नहीं जा सकते। क्या आप फिर भी हटाना चाहते हैं?}}"
 
-#: screens/Login/Login.tsx:348
+#: screens/Login/Login.tsx:361
 #: screens/NotificationTemplate/shared/TypeInputsSubForm.tsx:156
 #: screens/Template/Survey/SurveyQuestionForm.tsx:82
 #: screens/User/shared/UserForm.tsx:127
@@ -2463,7 +2479,7 @@ msgid "Management job launch error"
 msgstr "प्रबंधन जॉब लॉन्च त्रुटि"
 
 #: components/Lookup/HostFilterLookup.tsx:309
-#: components/Lookup/Lookup.tsx:183
+#: components/Lookup/Lookup.tsx:209
 msgid "Search"
 msgstr "खोजें"
 
@@ -2538,7 +2554,7 @@ msgstr "{0} (हटाया गया)"
 msgid "The inventory that this host belongs to."
 msgstr "वह इन्वेंटरी जिससे यह होस्ट संबंधित है।"
 
-#: screens/Login/Login.tsx:333
+#: screens/Login/Login.tsx:346
 msgid "Log In"
 msgstr "लॉग इन करें"
 
@@ -2731,6 +2747,7 @@ msgid "Allow Jobs While Syncing: If enabled, jobs against this inventory do not 
 msgstr ""
 
 #: components/LaunchPrompt/steps/OtherPromptsStep.tsx:218
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:220
 #: components/PromptDetail/PromptDetail.tsx:432
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:164
 #: components/Schedule/ScheduleDetail/ScheduleDetail.tsx:523
@@ -3043,12 +3060,12 @@ msgstr "{0, plural, one {कृपया एक मान्य फ़ोन न
 msgid "Facts"
 msgstr "फ़ैक्ट्स"
 
-#: screens/Login/Login.tsx:357
+#: screens/Login/Login.tsx:370
 msgid "or"
 msgstr "या"
 
 #: components/AssociateModal/AssociateModal.tsx:69
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 #: components/PaginatedTable/PaginatedTable.tsx:77
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:59
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:36
@@ -3228,7 +3245,7 @@ msgstr "वेरिएबल नामों के लिए सुझाय�
 msgid "This job template is currently being used by other resources. Are you sure you want to delete it?"
 msgstr "यह जॉब टेम्पलेट वर्तमान में अन्य संसाधनों द्वारा उपयोग किया जा रहा है। क्या आप वाकई इसे हटाना चाहते हैं?"
 
-#: screens/Credential/Credential.tsx:120
+#: screens/Credential/Credential.tsx:122
 msgid "View all Credentials."
 msgstr "सभी क्रेडेंशियल देखें।"
 
@@ -3239,8 +3256,8 @@ msgstr "सभी सूचना टेम्पलेट देखें।"
 
 #: screens/InstanceGroup/InstanceDetails/InstanceDetails.tsx:293
 #: screens/InstanceGroup/InstanceDetails/InstanceDetails.tsx:299
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:95
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:103
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:96
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:104
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:48
 #: screens/InstanceGroup/Instances/InstanceListItem.tsx:72
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:324
@@ -3415,8 +3432,8 @@ msgstr "इससे कम या बराबर तुलना।"
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:141
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:145
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:168
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:156
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:144
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:158
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:146
 #: screens/Inventory/ConstructedInventoryDetail/ConstructedInventoryDetail.tsx:376
 #: screens/Inventory/FederatedInventoryDetail/FederatedInventoryDetail.tsx:197
 #: screens/Inventory/InventoryDetail/InventoryDetail.tsx:212
@@ -3522,7 +3539,7 @@ msgstr "क्रम संपादित करें"
 msgid "Minimum"
 msgstr "न्यूनतम"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:96
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:97
 msgid "Refresh Token Expiration"
 msgstr "रिफ़्रेश टोकन समाप्ति"
 
@@ -3568,8 +3585,8 @@ msgstr "GitHub Team"
 #: screens/ExecutionEnvironment/ExecutionEnvironmentDetails/ExecutionEnvironmentDetails.tsx:111
 #: screens/ExecutionEnvironment/ExecutionEnvironmentList/ExecutionEnvironmentList.tsx:149
 #: screens/Host/HostDetail/HostDetail.tsx:95
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:109
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:111
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:110
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:113
 #: screens/Inventory/AdvancedInventoryHostDetail/AdvancedInventoryHostDetail.tsx:55
 #: screens/Inventory/ConstructedInventoryDetail/ConstructedInventoryDetail.tsx:334
 #: screens/Inventory/FederatedInventoryDetail/FederatedInventoryDetail.tsx:169
@@ -3636,7 +3653,7 @@ msgstr "रवि"
 msgid "Job status graph tab"
 msgstr "जॉब स्थिति ग्राफ़ टैब"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:79
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:80
 msgid "Hop node of the receptor mesh that runs the pods of this group in its own cluster"
 msgstr "receptor मेश का हॉप नोड जो इस समूह के पॉड को अपने स्वयं के क्लस्टर में चलाता है"
 
@@ -3684,6 +3701,10 @@ msgstr "अंतिम पृष्ठ पर जाएं"
 msgid "Exact match (default lookup if not specified)."
 msgstr "सटीक मिलान (यदि निर्दिष्ट न हो तो डिफ़ॉल्ट लुकअप)।"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:53
+msgid "Paths exposed to the jobs of this group, instead of the global ones."
+msgstr "इस समूह के जॉब के लिए उजागर पथ, वैश्विक पथों के बजाय।"
+
 #: screens/User/UserTeams/UserTeamList.tsx:223
 msgid "This action will disassociate all roles for this user from the selected teams."
 msgstr "यह क्रिया इस उपयोगकर्ता की सभी भूमिकाओं को चयनित टीमों से अलग कर देगी।"
@@ -3702,9 +3723,9 @@ msgstr "यह क्रिया इस उपयोगकर्ता की �
 #: components/LaunchButton/WorkflowRelaunchForceSuccessModal.tsx:155
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:133
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:137
-#: components/LaunchPrompt/LaunchPrompt.tsx:181
+#: components/LaunchPrompt/LaunchPrompt.tsx:182
 #: components/Lookup/HostFilterLookup.tsx:407
-#: components/Lookup/Lookup.tsx:260
+#: components/Lookup/Lookup.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:248
 #: components/ResourceAccessList/DeleteRoleConfirmationModal.tsx:47
 #: components/Schedule/shared/ScheduleForm.tsx:624
@@ -4044,6 +4065,7 @@ msgstr "नया सूचना टेम्पलेट बनाएं"
 #: components/Schedule/shared/ScheduleFormFields.tsx:211
 #: components/Schedule/shared/ScheduleFormFields.tsx:218
 #: components/Workflow/WorkflowNodeHelp.tsx:119
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:31
 msgid "None"
 msgstr "कोई नहीं"
 
@@ -4054,6 +4076,10 @@ msgstr "कोई नहीं"
 #: screens/Inventory/shared/InventoryForm.tsx:117
 msgid "Allow Jobs While Syncing"
 msgstr ""
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:222
+msgid "Use these podman run options for the jobs of this group instead of the global Container Run Options, for example when its execution nodes run a podman that needs a different network."
+msgstr "वैश्विक कंटेनर रन विकल्पों के बजाय इस समूह के जॉब के लिए ये podman run विकल्प उपयोग करें, उदाहरण के लिए जब इसके निष्पादन नोड के podman को अलग नेटवर्क चाहिए।"
 
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:73
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:74
@@ -4131,7 +4157,7 @@ msgstr "पहले"
 msgid "View node details"
 msgstr "नोड विवरण देखें"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:130
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:136
 msgid "Custom pod spec"
 msgstr "कस्टम पॉड स्पेक"
 
@@ -4168,8 +4194,8 @@ msgstr "क्रेडेंशियल हटाएं"
 #: screens/CredentialType/CredentialTypeDetails/CredentialTypeDetails.tsx:118
 #: screens/ExecutionEnvironment/ExecutionEnvironmentDetails/ExecutionEnvironmentDetails.tsx:129
 #: screens/Host/HostDetail/HostDetail.tsx:117
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:142
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:130
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:144
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:132
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:361
 #: screens/Inventory/ConstructedInventoryDetail/ConstructedInventoryDetail.tsx:351
 #: screens/Inventory/FederatedInventoryDetail/FederatedInventoryDetail.tsx:186
@@ -4200,8 +4226,8 @@ msgstr "क्रेडेंशियल हटाएं"
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:112
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:85
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:89
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:122
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:126
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:124
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:128
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:85
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:89
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:96
@@ -4315,7 +4341,7 @@ msgstr "निर्मित इन्वेंटरी नहीं मिल
 msgid "Edit Question"
 msgstr "प्रश्न संपादित करें"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:127
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:129
 msgid "Custom Kubernetes or OpenShift Pod specification."
 msgstr "कस्टम Kubernetes या OpenShift पॉड विनिर्देश।"
 
@@ -4355,7 +4381,7 @@ msgstr "क्षमता समायोजन अपडेट करने �
 msgid "Overwriting Variables on Relaunch"
 msgstr "पुनः लॉन्च पर वेरिएबल्स अधिलेखित करना"
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:74
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:75
 msgid "Minimum percentage of all instances that will be automatically\n"
 "          assigned to this group when new instances come online."
 msgstr "सभी इंस्टेंसों का न्यूनतम प्रतिशत जो नए इंस्टेंस ऑनलाइन आने पर\n"
@@ -4590,7 +4616,7 @@ msgstr "पीयर हटाएं?"
 msgid "Search text input"
 msgstr "खोज टेक्स्ट इनपुट"
 
-#: components/Lookup/Lookup.tsx:100
+#: components/Lookup/Lookup.tsx:118
 msgid "That value was not found. Please enter or select a valid value."
 msgstr "वह मान नहीं मिला। कृपया एक मान्य मान दर्ज करें या चुनें।"
 
@@ -4626,7 +4652,7 @@ msgstr "संगठन विवरण देखें"
 #: components/JobList/JobList.tsx:335
 #: components/JobList/JobList.tsx:346
 #: components/LaunchButton/LaunchButton.tsx:305
-#: components/LaunchPrompt/LaunchPrompt.tsx:118
+#: components/LaunchPrompt/LaunchPrompt.tsx:119
 #: components/NotificationList/NotificationList.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:172
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:268
@@ -4936,7 +4962,7 @@ msgstr "एक या अधिक संगठन हटाने में व
 msgid "Scroll first"
 msgstr "पहला स्क्रॉल करें"
 
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:50
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:57
 msgid "Maximum number of jobs to run concurrently on this group. Zero means no limit will be enforced."
 msgstr "इस समूह पर एक साथ चलाने के लिए जॉब्स की अधिकतम संख्या। शून्य का अर्थ है कोई सीमा लागू नहीं की जाएगी।"
 
@@ -5037,6 +5063,10 @@ msgstr "टीम भूमिकाएं जोड़ें"
 #: screens/Setting/SettingList.tsx:71
 msgid "Jobs settings"
 msgstr "जॉब्स सेटिंग्स"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:214
+msgid "Execution settings"
+msgstr "निष्पादन सेटिंग्स"
 
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginSelected.tsx:33
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginSelected.tsx:39
@@ -5220,7 +5250,7 @@ msgstr "संक्षिप्त करें"
 
 #: components/JobList/JobListItem.tsx:341
 #: components/LabelLists/LabelLists.tsx:56
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:258
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:257
 #: components/PromptDetail/PromptDetail.tsx:393
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:217
 #: components/PromptDetail/PromptWFJobTemplateDetail.tsx:129
@@ -5291,7 +5321,7 @@ msgstr "क्रेडेंशियल"
 msgid "Use one email address per line to create a recipient list for this type of notification."
 msgstr "इस प्रकार की सूचना के लिए प्राप्तकर्ता सूची बनाने हेतु प्रति पंक्ति एक ईमेल पता उपयोग करें।"
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:68
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:69
 msgid "Minimum number of instances that will be automatically\n"
 "          assigned to this group when new instances come online."
 msgstr "नए इंस्टेंस ऑनलाइन आने पर इस समूह को स्वचालित रूप से\n"
@@ -5570,7 +5600,7 @@ msgstr "आवृत्ति विवरण"
 #: components/AdHocCommands/useAdHocDetailsStep.tsx:47
 #: components/AdHocCommands/useAdHocExecutionEnvironmentStep.tsx:26
 #: components/AdHocCommands/useAdHocInstanceGroupsStep.tsx:27
-#: components/LaunchPrompt/LaunchPrompt.tsx:182
+#: components/LaunchPrompt/LaunchPrompt.tsx:183
 #: components/Schedule/shared/SchedulePromptableFields.tsx:154
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:73
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:234
@@ -5578,7 +5608,7 @@ msgid "Next"
 msgstr "अगला"
 
 #: components/LabelSelect/LabelSelect.tsx:204
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:264
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:263
 #: components/MultiSelect/TagMultiSelect.tsx:134
 #: screens/Credential/shared/CredentialFormFields/BecomeMethodField.tsx:149
 #: screens/Inventory/shared/InventoryForm.tsx:97
@@ -5671,7 +5701,7 @@ msgstr "अंतिम स्वचालन"
 msgid "Node Type"
 msgstr "नोड प्रकार"
 
-#: screens/Credential/Credential.tsx:171
+#: screens/Credential/Credential.tsx:173
 msgid "View Credential Details"
 msgstr "क्रेडेंशियल विवरण देखें"
 
@@ -5735,7 +5765,7 @@ msgstr "पिछले दो सप्ताह"
 
 #: components/AddRole/AddResourceRole.tsx:300
 #: components/AdHocCommands/AdHocCommandsWizard.tsx:68
-#: components/LaunchPrompt/LaunchPrompt.tsx:180
+#: components/LaunchPrompt/LaunchPrompt.tsx:181
 #: components/Schedule/shared/SchedulePromptableFields.tsx:152
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:97
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:91
@@ -6164,6 +6194,10 @@ msgstr "ये चलाए गए कमांड के मानक आउट
 msgid "Updating"
 msgstr "अपडेट हो रहा है"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:39
+msgid "Options passed to podman run for the jobs of this group, instead of the global Container Run Options."
+msgstr "इस समूह के जॉब के लिए podman run को दिए जाने वाले विकल्प, वैश्विक कंटेनर रन विकल्पों के बजाय।"
+
 #: components/Schedule/ScheduleList/ScheduleList.tsx:282
 msgid "Failed to delete one or more schedules."
 msgstr "एक या अधिक शेड्यूल हटाने में विफल।"
@@ -6197,7 +6231,7 @@ msgstr "यहां।"
 
 #: components/StatusLabel/StatusLabel.tsx:72
 #: screens/InstanceGroup/InstanceDetails/InstanceDetails.tsx:302
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:105
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:106
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:53
 #: screens/InstanceGroup/Instances/InstanceListItem.tsx:77
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:333
@@ -6263,6 +6297,10 @@ msgstr "स्किप टैग तब उपयोगी होते है�
 #: screens/User/User.tsx:146
 msgid "View User Details"
 msgstr "उपयोगकर्ता विवरण देखें"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:264
+msgid "JSON list of paths in the format HOST-DIR[:CONTAINER-DIR[:OPTIONS]]. An empty list exposes none."
+msgstr "HOST-DIR[:CONTAINER-DIR[:OPTIONS]] प्रारूप में पथों की JSON सूची। खाली सूची कोई पथ उजागर नहीं करती।"
 
 #: routeConfig.tsx:75
 #: screens/ActivityStream/ActivityStream.tsx:34
@@ -6357,7 +6395,7 @@ msgstr "नए वेरिएबल्स के साथ विफल नो�
 msgid "System Auditor"
 msgstr "सिस्टम ऑडिटर"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:154
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:156
 msgid "This container group is currently being by other resources. Are you sure you want to delete it?"
 msgstr "यह कंटेनर समूह वर्तमान में अन्य संसाधनों द्वारा उपयोग किया जा रहा है। क्या आप वाकई इसे हटाना चाहते हैं?"
 
@@ -6379,7 +6417,7 @@ msgstr "अपने {brandName} एप्लिकेशन के लिए �
 msgid "Thursday"
 msgstr "गुरुवार"
 
-#: screens/Credential/Credential.tsx:100
+#: screens/Credential/Credential.tsx:102
 #: screens/Credential/Credentials.tsx:33
 #: screens/Inventory/ConstructedInventory.tsx:85
 #: screens/Inventory/FederatedInventory.tsx:81
@@ -6617,8 +6655,8 @@ msgstr "{label} को पुनः क्रमित करें"
 #: components/AdHocCommands/useAdHocCredentialStep.tsx:27
 #: components/PromptDetail/PromptInventorySourceDetail.tsx:109
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:146
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:94
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:82
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:95
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:88
 #: screens/Inventory/InventorySourceDetail/InventorySourceDetail.tsx:318
 #: screens/Inventory/shared/InventorySourceSubForms/AzureSubForm.tsx:46
 #: screens/Inventory/shared/InventorySourceSubForms/ControllerSubForm.tsx:47
@@ -6706,8 +6744,8 @@ msgstr "जॉब्स सेटिंग्स देखें"
 #: screens/CredentialType/CredentialTypeDetails/CredentialTypeDetails.tsx:114
 #: screens/ExecutionEnvironment/ExecutionEnvironmentDetails/ExecutionEnvironmentDetails.tsx:125
 #: screens/Host/HostDetail/HostDetail.tsx:113
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:138
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:126
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:140
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:128
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:357
 #: screens/Inventory/InventoryHostDetail/InventoryHostDetail.tsx:106
 #: screens/Inventory/InventorySourceDetail/InventorySourceDetail.tsx:349
@@ -6816,12 +6854,12 @@ msgstr "प्रोजेक्ट नहीं मिला।"
 msgid "Provisioning Callbacks"
 msgstr "प्रोविज़निंग कॉलबैक"
 
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:31
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:38
 msgid "Minimum number of instances that will be automatically assigned to this group when new instances come online."
 msgstr "नए इंस्टेंस ऑनलाइन आने पर इस समूह को स्वचालित रूप से असाइन किए जाने वाले इंस्टेंसों की न्यूनतम संख्या।"
 
 #. placeholder {0}: resource.name
-#: components/LaunchPrompt/LaunchPrompt.tsx:152
+#: components/LaunchPrompt/LaunchPrompt.tsx:153
 msgid "Launch | {0}"
 msgstr "लॉन्च करें | {0}"
 
@@ -6857,7 +6895,7 @@ msgstr "{label} के लिए अधिक जानकारी"
 
 #: routeConfig.tsx:128
 #: screens/ActivityStream/ActivityStream.tsx:190
-#: screens/Credential/Credential.tsx:90
+#: screens/Credential/Credential.tsx:92
 #: screens/Credential/Credentials.tsx:32
 #: screens/Inventory/ConstructedInventory.tsx:76
 #: screens/Inventory/FederatedInventory.tsx:76
@@ -7002,7 +7040,7 @@ msgstr "कृपया ऊपर दिए गए फ़िल्टर का 
 msgid "Are you sure you want to edit login redirect override URL?  Doing so could impact users' ability to log in to the system once local authentication is also disabled."
 msgstr "क्या आप वाकई लॉगिन रीडायरेक्ट ओवरराइड URL संपादित करना चाहते हैं? ऐसा करने से स्थानीय प्रमाणीकरण भी अक्षम होने के बाद उपयोगकर्ताओं की सिस्टम में लॉग इन करने की क्षमता प्रभावित हो सकती है।"
 
-#: screens/Credential/Credential.tsx:119
+#: screens/Credential/Credential.tsx:121
 msgid "Credential not found."
 msgstr "क्रेडेंशियल नहीं मिला।"
 
@@ -7292,7 +7330,7 @@ msgstr "आर्टिफ़ैक्ट की तुलना करने �
 msgid "Failed to delete one or more groups."
 msgstr "एक या अधिक समूह हटाने में विफल।"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:211
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:212
 msgid "Confirm Disable Local Authorization"
 msgstr "स्थानीय प्राधिकरण अक्षम करने की पुष्टि करें"
 
@@ -7462,6 +7500,10 @@ msgstr "{numJobsToCancel, plural, one {यह क्रिया निम्न
 #: screens/ActivityStream/ActivityStream.tsx:237
 msgid "Keyword"
 msgstr "कीवर्ड"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:239
+msgid "Set these environment variables for the jobs of this group, on top of the global Extra Environment Variables. A variable set here wins over the global one."
+msgstr "वैश्विक अतिरिक्त पर्यावरण चरों के अलावा इस समूह के जॉब के लिए ये पर्यावरण चर सेट करें। यहाँ सेट किया गया चर वैश्विक चर पर प्राथमिकता लेता है।"
 
 #: components/PromptDetail/PromptProjectDetail.tsx:53
 #: screens/Project/ProjectDetail/ProjectDetail.tsx:103
@@ -7723,10 +7765,10 @@ msgstr "यह इस पृष्ठ के सभी कॉन्फ़िग�
 msgid "On or after"
 msgstr "इस पर या इसके बाद"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:63
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:80
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:95
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:45
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:64
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:81
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:101
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:52
 msgid "Max concurrent jobs"
 msgstr "अधिकतम समवर्ती जॉब्स"
 
@@ -8019,7 +8061,7 @@ msgstr "कार्य प्रारंभ हुआ"
 msgid "End date/time"
 msgstr "समाप्ति तिथि/समय"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:95
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:96
 msgid "Credential to authenticate with Kubernetes or OpenShift"
 msgstr "Kubernetes या OpenShift के साथ प्रमाणित करने के लिए क्रेडेंशियल"
 
@@ -8088,7 +8130,7 @@ msgstr "{0, plural, one {यह इंस्टेंस वर्तमान �
 #: screens/Setting/LDAP/LDAPDetail/LDAPDetail.tsx:105
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:70
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:44
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:84
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:86
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:44
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:45
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:54
@@ -8287,8 +8329,8 @@ msgstr "स्रोतों पर वापस"
 msgid "Are you sure you want to remove the node below:"
 msgstr "क्या आप वाकई नीचे दिए गए नोड को हटाना चाहते हैं:"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:116
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:117
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:122
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:123
 msgid "Customize pod specification"
 msgstr "पॉड विनिर्देश अनुकूलित करें"
 
@@ -8384,15 +8426,15 @@ msgstr "प्रोजेक्ट सिंक विफलताएं"
 msgid "Run on"
 msgstr "इस पर चलाएं"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Show description"
 msgstr "विवरण दिखाएं"
 
 #: components/Lookup/MeshNodeLookup.tsx:113
 #: components/Lookup/MeshNodeLookup.tsx:127
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:78
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:75
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:79
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:81
 msgid "Mesh node"
 msgstr "मेश नोड"
 
@@ -8427,6 +8469,10 @@ msgstr "सभी जॉब इवेंट संक्षिप्त कर�
 msgid "Disassociate"
 msgstr "अलग करें"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:128
+msgid "Enter a JSON object of variable names and values."
+msgstr "चर नामों और मानों का JSON ऑब्जेक्ट दर्ज करें।"
+
 #: screens/Application/ApplicationDetails/ApplicationDetails.tsx:90
 #: screens/Application/shared/ApplicationForm.tsx:96
 msgid "Authorization grant type"
@@ -8447,7 +8493,7 @@ msgstr "पैनल की ID (वैकल्पिक)"
 msgid "Prevent Instance Group Fallback"
 msgstr "इंस्टेंस समूह फ़ॉलबैक रोकें"
 
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:59
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:66
 msgid "Maximum number of forks to allow across all jobs running concurrently on this group. Zero means no limit will be enforced."
 msgstr "इस समूह पर एक साथ चल रहे सभी जॉब्स में अनुमत फ़ोर्क्स की अधिकतम संख्या। शून्य का अर्थ है कोई सीमा लागू नहीं की जाएगी।"
 
@@ -8556,6 +8602,10 @@ msgstr "Mattermost"
 #: screens/Job/JobDetail/JobDetail.tsx:227
 msgid "Job ID"
 msgstr "जॉब ID"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:231
+msgid "Mount these host paths in the pods of this group instead of the global ones. They are only mounted when mounting isolated paths on Kubernetes is enabled."
+msgstr "वैश्विक पथों के बजाय इन होस्ट पथों को इस समूह के पॉड में माउंट करें। ये केवल तभी माउंट होते हैं जब Kubernetes पर पृथक पथ माउंट करना सक्षम हो।"
 
 #: components/PromptDetail/PromptDetail.tsx:181
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeTypeStep/NodeTypeStep.tsx:298
@@ -8696,6 +8746,10 @@ msgstr "लॉन्च पर रिवीज़न अपडेट करे�
 #: screens/Job/Job.helptext.tsx:7
 msgid "The project containing the playbook this job will execute."
 msgstr "वह प्रोजेक्ट जिसमें वह प्लेबुक है जिसे यह जॉब निष्पादित करेगा।"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:238
+msgid "Add environment variables"
+msgstr "पर्यावरण चर जोड़ें"
 
 #: screens/Credential/shared/CredentialForm.tsx:234
 msgid "Select Credential Type"
@@ -8867,7 +8921,7 @@ msgstr "उत्तर वेरिएबल नाम"
 
 #: components/JobList/JobListItem.tsx:114
 #: components/Lookup/HostFilterLookup.tsx:399
-#: components/Lookup/Lookup.tsx:251
+#: components/Lookup/Lookup.tsx:284
 #: components/Pagination/Pagination.tsx:36
 msgid "Select"
 msgstr "चुनें"
@@ -9044,11 +9098,16 @@ msgstr "एक या अधिक एप्लिकेशन हटाने �
 msgid "Miscellaneous Authentication"
 msgstr "विविध प्रमाणीकरण"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:52
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:263
+msgid "Paths to expose to isolated jobs"
+msgstr "पृथक जॉब के लिए उजागर करने वाले पथ"
+
 #: screens/TopologyView/Tooltip.tsx:230
 msgid "Download bundle"
 msgstr "बंडल डाउनलोड करें"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:175
+#: components/LaunchPrompt/LaunchPrompt.tsx:176
 #: components/Schedule/shared/SchedulePromptableFields.tsx:147
 msgid "Content Loading"
 msgstr "सामग्री लोड हो रही है"
@@ -9260,7 +9319,7 @@ msgstr "जॉब प्रारंभ होने, सफल होने य
 "                बदलने के लिए कस्टम संदेशों का उपयोग करें। जॉब के बारे में जानकारी तक पहुंचने के लिए\n"
 "                कर्ली ब्रेसेस का उपयोग करें:"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:120
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:122
 msgid "Pod spec override"
 msgstr "पॉड स्पेक ओवरराइड"
 
@@ -9312,8 +9371,8 @@ msgstr "अपडेट विकल्प"
 #: screens/CredentialType/CredentialTypeDetails/CredentialTypeDetails.tsx:104
 #: screens/ExecutionEnvironment/ExecutionEnvironmentDetails/ExecutionEnvironmentDetails.tsx:116
 #: screens/Host/HostDetail/HostDetail.tsx:98
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:114
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:116
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:115
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:118
 #: screens/Inventory/InventoryDetail/InventoryDetail.tsx:189
 #: screens/Inventory/InventoryGroupDetail/InventoryGroupDetail.tsx:56
 #: screens/Inventory/InventoryHostDetail/InventoryHostDetail.tsx:91
@@ -9355,8 +9414,8 @@ msgstr "एक्सेस टोकन"
 #: screens/CredentialType/CredentialTypeList/CredentialTypeList.tsx:202
 #: screens/ExecutionEnvironment/ExecutionEnvironmentDetails/ExecutionEnvironmentDetails.tsx:151
 #: screens/ExecutionEnvironment/ExecutionEnvironmentList/ExecutionEnvironmentList.tsx:230
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:164
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:152
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:166
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:154
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupList.tsx:222
 #: screens/Job/JobOutput/JobOutputSearch.tsx:114
 #: screens/TopologyView/Legend.tsx:192
@@ -9379,6 +9438,11 @@ msgstr "एक जॉब पहले ही लॉन्च की जा च�
 #: screens/Job/JobOutput/JobOutputSearch.tsx:118
 msgid "Host Async OK"
 msgstr "होस्ट एसिंक ठीक"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:38
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:249
+msgid "Container run options"
+msgstr "कंटेनर रन विकल्प"
 
 #: screens/Dashboard/Dashboard.tsx:131
 msgid "Recent Templates"
@@ -9442,7 +9506,7 @@ msgstr "सफल"
 #~ msgid "Redirecting to dashboard"
 #~ msgstr "डैशबोर्ड पर रीडायरेक्ट किया जा रहा है"
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:142
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:144
 msgid "This instance group is currently being by other resources. Are you sure you want to delete it?"
 msgstr "यह इंस्टेंस समूह वर्तमान में अन्य संसाधनों द्वारा उपयोग किया जा रहा है। क्या आप वाकई इसे हटाना चाहते हैं?"
 
@@ -10010,6 +10074,10 @@ msgstr "स्थिति"
 msgid "Allow Forcing Failed Nodes as Successful on Relaunch"
 msgstr "फिर से लॉन्च करने पर विफल नोड को सफल के रूप में बाध्य करने की अनुमति दें"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:228
+msgid "Override paths to expose to isolated jobs"
+msgstr "पृथक जॉब के लिए उजागर करने वाले पथ ओवरराइड करें"
+
 #: components/DeleteButton/DeleteButton.tsx:147
 msgid "Are you sure you want to delete:"
 msgstr "क्या आप वाकई हटाना चाहते हैं:"
@@ -10079,7 +10147,7 @@ msgstr "टूल टॉगल करें"
 msgid "Organization"
 msgstr "संगठन"
 
-#: screens/Login/Login.tsx:311
+#: screens/Login/Login.tsx:315
 msgid "Your session has expired. Please log in to continue where you left off."
 msgstr "आपका सत्र समाप्त हो गया है। जहां आपने छोड़ा था वहां से जारी रखने के लिए कृपया लॉग इन करें।"
 
@@ -10142,7 +10210,7 @@ msgstr "Azure AD Tenant से साइन इन करें"
 msgid "Case-insensitive version of endswith."
 msgstr "endswith का केस-असंवेदनशील संस्करण।"
 
-#: components/Lookup/Lookup.tsx:258
+#: components/Lookup/Lookup.tsx:291
 msgid "Cancel lookup"
 msgstr "लुकअप रद्द करें"
 
@@ -10151,7 +10219,7 @@ msgstr "लुकअप रद्द करें"
 #: components/Schedule/Schedule.tsx:93
 #: screens/Application/Application/Application.tsx:85
 #: screens/Application/Applications.tsx:38
-#: screens/Credential/Credential.tsx:88
+#: screens/Credential/Credential.tsx:90
 #: screens/Credential/Credentials.tsx:31
 #: screens/CredentialType/CredentialType.tsx:70
 #: screens/CredentialType/CredentialTypes.tsx:29
@@ -10190,7 +10258,7 @@ msgstr "लुकअप रद्द करें"
 #: screens/Setting/Jobs/JobsDetail/JobsDetail.tsx:65
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:77
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:51
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:91
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:93
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:51
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:52
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:61
@@ -10550,13 +10618,18 @@ msgstr "वर्तमान पृष्ठ"
 msgid "The number of parallel or simultaneous processes to use while executing the playbook. An empty value, or a value less than 1 will use the Ansible default which is usually 5. The default number of forks can be overwritten with a change to"
 msgstr "प्लेबुक निष्पादित करते समय उपयोग करने के लिए समानांतर या एक साथ चलने वाली प्रक्रियाओं की संख्या। एक खाली मान, या 1 से कम मान, Ansible डिफ़ॉल्ट का उपयोग करेगा जो आमतौर पर 5 होता है। डिफ़ॉल्ट फ़ोर्क्स की संख्या को निम्नलिखित में परिवर्तन करके ओवरराइट किया जा सकता है"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:127
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:133
 msgid "Field for passing a custom Kubernetes or OpenShift Pod specification."
 msgstr "कस्टम Kubernetes या OpenShift पॉड विनिर्देश पास करने के लिए फ़ील्ड।"
 
 #: components/Schedule/ScheduleDetail/FrequencyDetails.tsx:164
 msgid "The last {dayOfWeek}"
 msgstr "अंतिम {dayOfWeek}"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:68
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:277
+msgid "Environment variables"
+msgstr "पर्यावरण चर"
 
 #: screens/Inventory/shared/InventorySourceSyncButton.tsx:47
 msgid "Start sync source"
@@ -10581,10 +10654,10 @@ msgstr "इस नोड से संबद्ध संसाधन हटा 
 msgid "Set to Public or Confidential depending on how secure the client device is."
 msgstr "क्लाइंट डिवाइस कितना सुरक्षित है, इसके आधार पर Public या Confidential पर सेट करें।"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:70
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:87
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:104
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:54
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:71
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:88
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:110
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:61
 msgid "Max forks"
 msgstr "अधिकतम फ़ोर्क्स"
 
@@ -11154,6 +11227,10 @@ msgstr "कंटेनर समूह जोड़ें"
 msgid "Continue"
 msgstr "जारी रखें"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:104
+msgid "Enter a JSON list of strings."
+msgstr "स्ट्रिंग की JSON सूची दर्ज करें।"
+
 #: components/ContentError/ContentError.tsx:55
 #: screens/Job/Job.tsx:178
 msgid "The page you requested could not be found."
@@ -11310,7 +11387,7 @@ msgstr "यदि निर्दिष्ट किया गया है, त
 msgid "Sign in with GitHub"
 msgstr "GitHub से साइन इन करें"
 
-#: components/CodeEditor/CodeEditor.tsx:263
+#: components/CodeEditor/CodeEditor.tsx:349
 msgid "Code editor"
 msgstr "कोड एडिटर"
 
@@ -11496,7 +11573,7 @@ msgstr "सफलतापूर्वक अस्वीकृत"
 msgid "Not configured for inventory sync."
 msgstr "इन्वेंटरी सिंक के लिए कॉन्फ़िगर नहीं किया गया।"
 
-#: components/Lookup/JobTemplateLookup.tsx:124
+#: components/Lookup/JobTemplateLookup.tsx:133
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:201
 #: components/TemplateList/TemplateList.tsx:234
 #: components/UserAndTeamAccessAdd/UserAndTeamAccessAdd.tsx:96
@@ -11508,6 +11585,10 @@ msgstr "प्लेबुक नाम"
 #: screens/Inventory/InventoryList/InventoryList.tsx:138
 msgid "Add constructed inventory"
 msgstr "निर्मित इन्वेंटरी जोड़ें"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:232
+msgid "Expose these paths to the jobs of this group instead of the global ones."
+msgstr "वैश्विक पथों के बजाय इन पथों को इस समूह के जॉब के लिए उजागर करें।"
 
 #: screens/Instances/Shared/RemoveInstanceButton.tsx:161
 msgid "Remove Instances"
@@ -11704,7 +11785,7 @@ msgstr "किसी इन्वेंटरी सिंक को वर्�
 #~ msgid "Automation controller version"
 #~ msgstr "Automation controller संस्करण"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:90
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:91
 msgid "Access Token Expiration"
 msgstr "एक्सेस टोकन समाप्ति"
 
@@ -11858,7 +11939,7 @@ msgstr "रद्द किया गया नोड, नए वेरिएब
 #~ msgid "Insights system ID"
 #~ msgstr "Insights सिस्टम ID"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:103
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:104
 msgid "Authorization Code Expiration"
 msgstr "प्राधिकरण कोड समाप्ति"
 
@@ -11875,8 +11956,8 @@ msgstr "बंद करें"
 msgid "Delete Survey"
 msgstr "सर्वेक्षण हटाएं"
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:66
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:26
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:67
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:33
 msgid "Policy instance minimum"
 msgstr "नीति इंस्टेंस न्यूनतम"
 
@@ -11975,7 +12056,7 @@ msgstr "अनुमोदित करें"
 msgid "Greater than or equal to comparison."
 msgstr "इससे बड़ा या बराबर तुलना।"
 
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:40
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:47
 msgid "Minimum percentage of all instances that will be automatically assigned to this group when new instances come online."
 msgstr "नए इंस्टेंस ऑनलाइन आने पर इस समूह को स्वचालित रूप से असाइन किए जाने वाले सभी इंस्टेंसों का न्यूनतम प्रतिशत।"
 
@@ -12032,7 +12113,7 @@ msgstr "लॉन्च करें"
 msgid "Explanation"
 msgstr "स्पष्टीकरण"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:89
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:95
 msgid "Credential to authenticate with Kubernetes or OpenShift. Must be of type \"Kubernetes/OpenShift API Bearer Token\". If left blank, the underlying Pod's service account will be used."
 msgstr "Kubernetes या OpenShift के साथ प्रमाणित करने के लिए क्रेडेंशियल। \"Kubernetes/OpenShift API Bearer Token\" प्रकार का होना चाहिए। यदि रिक्त छोड़ा जाता है, तो अंतर्निहित पॉड के सेवा खाते का उपयोग किया जाएगा।"
 
@@ -12142,7 +12223,7 @@ msgstr "होस्ट हटाने में विफल।"
 #: components/Lookup/CredentialLookup.tsx:225
 #: components/Lookup/InventoryLookup.tsx:191
 #: components/Lookup/InventoryLookup.tsx:254
-#: components/Lookup/JobTemplateLookup.tsx:128
+#: components/Lookup/JobTemplateLookup.tsx:137
 #: components/Lookup/MultiCredentialsLookup.tsx:226
 #: components/Lookup/OrganizationLookup.tsx:156
 #: components/Lookup/ProjectLookup.tsx:177

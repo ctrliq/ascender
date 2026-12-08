@@ -1,0 +1,6 @@
+.ascender-execution-settings__value {
+  margin: 0;
+  font-family: var(--pf-t--global--font--family--mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}

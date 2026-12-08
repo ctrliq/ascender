@@ -41,6 +41,29 @@ from ansible_runner.utils.capacity import get_cpu_count, get_mem_in_bytes
 
 __all__ = ('Instance', 'InstanceGroup', 'InstanceLink', 'AscenderScheduleState')
 
+
+def effective_container_run_options(instance_group):
+    """podman run options for a job on this group, the group's own if it sets them."""
+    if instance_group is not None and instance_group.container_run_options is not None:
+        return list(instance_group.container_run_options)
+    return list(settings.DEFAULT_CONTAINER_RUN_OPTIONS or [])
+
+
+def effective_isolation_show_paths(instance_group):
+    """Paths exposed to a job on this group, the group's own list if it sets one."""
+    if instance_group is not None and instance_group.isolation_show_paths is not None:
+        return list(instance_group.isolation_show_paths)
+    return list(settings.ASCENDER_ISOLATION_SHOW_PATHS or [])
+
+
+def effective_task_env(instance_group):
+    """Extra environment for a job on this group: the global one, with the group's variables on top."""
+    env = dict(settings.ASCENDER_TASK_ENV or {})
+    if instance_group is not None and instance_group.task_env:
+        env.update(instance_group.task_env)
+    return env
+
+
 logger = logging.getLogger('ascender.main.models.ha')
 
 
@@ -443,6 +466,26 @@ class InstanceGroup(HasPolicyEditsMixin, BaseModel, RelatedJobsMixin, ResourceMi
         on_delete=models.PROTECT,
         help_text=_("Hop node of the receptor mesh that runs this container group's pods. Leave empty to use this cluster's API."),
     )
+    # Execution settings for the jobs this group runs. None means the group follows the global
+    # setting, so groups created before these existed behave exactly as they did.
+    container_run_options = models.JSONField(
+        blank=True,
+        null=True,
+        default=None,
+        help_text=_('Options passed to podman run for jobs on this group, used instead of DEFAULT_CONTAINER_RUN_OPTIONS. Null uses the global setting.'),
+    )
+    isolation_show_paths = models.JSONField(
+        blank=True,
+        null=True,
+        default=None,
+        help_text=_('Paths exposed to the jobs of this group, used instead of ASCENDER_ISOLATION_SHOW_PATHS. Null uses the global setting.'),
+    )
+    task_env = models.JSONField(
+        blank=True,
+        null=True,
+        default=None,
+        help_text=_('Environment variables for the jobs of this group, added on top of ASCENDER_TASK_ENV. Null or empty adds nothing.'),
+    )
     admin_role = ImplicitRoleField(
         parent_role=[
             'singleton:' + ROLE_SINGLETON_SYSTEM_ADMINISTRATOR,
@@ -470,6 +513,9 @@ class InstanceGroup(HasPolicyEditsMixin, BaseModel, RelatedJobsMixin, ResourceMi
     )
 
     POLICY_FIELDS = frozenset(('policy_instance_list', 'policy_instance_minimum', 'policy_instance_percentage'))
+    # They reach the execution node itself (podman flags, host paths, environment), so only
+    # system administrators may change them, see InstanceGroupAccess.can_change.
+    EXECUTION_SETTINGS_FIELDS = ('container_run_options', 'isolation_show_paths', 'task_env')
 
     def get_absolute_url(self, request=None):
         return reverse('api:instance_group_detail', kwargs={'pk': self.pk}, request=request)
