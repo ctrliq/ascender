@@ -1083,7 +1083,11 @@ class BaseTask(object):
             self.lost_ownership = True
             logger.warning(f'{job.log_format}: another task took over its monitoring; this task stands down without finalizing')
             return
-        self._note_missing_events(plan.stream)
+        try:
+            self._note_missing_events(plan.stream)
+        except Exception:
+            # Only a diagnostic: the lease is gone, and nothing may keep the job from being finished now
+            logger.exception(f'{job.log_format}: could not tell whether any of its events were lost')
         if receptor_job.eof_held:
             self.runner_callback.finished_callback(None)
         try:

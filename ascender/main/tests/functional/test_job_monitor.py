@@ -1042,6 +1042,26 @@ def test_events_the_receiver_saves_during_a_resume_are_not_reported_lost(me, qui
 
 
 @pytest.mark.django_db(transaction=True)
+def test_a_resume_finishes_the_job_when_counting_lost_events_fails(me, quiet_websockets, inventory, project):
+    """The count runs after the lease is retired: a database error in it must not leave the job running with no lease."""
+    job = running_job(inventory=inventory, project=project)
+    save_events(job, [1, 2, 7])
+    leased(job, worker_started=True)
+    task_id = claim_job(job, me.hostname)
+    stream = FakeStream(runner_stream([]))
+    stream.kind = 'pod'
+    with (
+        mock.patch('ascender.main.tasks.jobs.plan_resume', return_value=ResumePlan(RESUME, 'test', stream=stream, follow=False)),
+        mock.patch('ascender.main.tasks.jobs.persisted_event_counters', side_effect=OperationalError('server closed the connection unexpectedly')),
+    ):
+        RunJob().resume(job.pk, task_id)
+    job.refresh_from_db()
+    assert job.status == 'successful', job.result_traceback
+    assert stream.released
+    assert quiet_websockets.call_args_list[-1].args[0]['event'] == 'EOF'
+
+
+@pytest.mark.django_db(transaction=True)
 def test_resume_stands_down_when_the_job_was_claimed_again(me, quiet_websockets, inventory, project):
     job = running_job(inventory=inventory, project=project)
     leased(job, worker_started=True)
