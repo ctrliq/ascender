@@ -258,12 +258,15 @@ var errLastSuperuser = Detail(http.StatusForbidden, "Cannot remove the last Syst
 // superusers are read by a statement of their own after it, whose
 // snapshot (read committed) holds every promotion and demotion committed
 // by then: two requests removing the last two administrators at once
-// cannot both pass.
+// cannot both pass. It locks no user rows: with them, a self-demotion
+// waiting on an administrator another request is editing deadlocked with
+// that request's activity entry, whose actor key check waits on the
+// demoted row.
 func checkNotLastSuperuser(ctx context.Context, tx pgx.Tx, userID int64) error {
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, db.AdvisoryLockKey("last_superuser")); err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `SELECT id FROM auth_user WHERE is_superuser ORDER BY id FOR UPDATE`)
+	rows, err := tx.Query(ctx, `SELECT id FROM auth_user WHERE is_superuser`)
 	if err != nil {
 		return err
 	}
