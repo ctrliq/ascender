@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -76,5 +77,42 @@ func TestLastSuperuserGuard(t *testing.T) {
 	d.expect(code, body, http.StatusNoContent, "")
 	if isSuper() {
 		t.Fatal("leaving the role did not demote a superuser that was not the last")
+	}
+}
+
+// TestLastSuperuserHandlers: in a database of its own, where the test user
+// is the only superuser, PATCH and both ways of leaving the System
+// Administrator role are refused and change nothing.
+func TestLastSuperuserHandlers(t *testing.T) {
+	d, database := newScratchServer(t, "zz_sole_superuser")
+	ctx := context.Background()
+	var role int64
+	if err := database.Pool.QueryRow(ctx, `SELECT id FROM main_rbac_roles WHERE singleton_name = 'system_administrator'`).Scan(&role); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Pool.Exec(ctx, `INSERT INTO main_rbac_roles_members (role_id, user_id) VALUES ($1, $2)`, role, d.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	userPath := fmt.Sprintf("/api/v2/users/%d/", d.user.ID)
+	for _, c := range []struct {
+		name, method, path string
+		body               map[string]any
+	}{
+		{"PATCH", http.MethodPatch, userPath, map[string]any{"is_superuser": false}},
+		{"user roles", http.MethodPost, userPath + "roles/", map[string]any{"id": role, "disassociate": true}},
+		{"role users", http.MethodPost, fmt.Sprintf("/api/v2/roles/%d/users/", role), map[string]any{"id": d.user.ID, "disassociate": true}},
+	} {
+		code, body := d.do(c.method, c.path, c.body)
+		if code != http.StatusForbidden || !strings.Contains(body, `"Cannot remove the last System Administrator."`) {
+			t.Errorf("%s: got %d %s, want 403 Cannot remove the last System Administrator.", c.name, code, body)
+		}
+		var super, member bool
+		if err := database.Pool.QueryRow(ctx, `SELECT is_superuser, EXISTS (SELECT 1 FROM main_rbac_roles_members WHERE role_id = $2 AND user_id = $1) FROM auth_user WHERE id = $1`,
+			d.user.ID, role).Scan(&super, &member); err != nil {
+			t.Fatal(err)
+		}
+		if !super || !member {
+			t.Errorf("%s: is_superuser %v, member %v after the refusal, want both true", c.name, super, member)
+		}
 	}
 }
