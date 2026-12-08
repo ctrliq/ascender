@@ -47,6 +47,7 @@ from ascender.main.constants import (
 )
 from ascender.main.models import (
     Instance,
+    InstanceGroup,
     Inventory,
     InventorySource,
     Job,
@@ -184,6 +185,10 @@ class BaseTask(object):
         """
         return os.path.abspath(os.path.join(os.path.dirname(__file__), *args))
 
+    def execution_settings_group(self, instance):
+        """The group whose execution settings apply to this task, the one whose nodes run it."""
+        return instance.instance_group
+
     def build_execution_environment_params(self, instance, private_data_dir):
         """
         Return params structure to be executed by the container runtime
@@ -200,7 +205,7 @@ class BaseTask(object):
         }
 
         # The group can carry its own options, for nodes whose podman needs something else
-        params['container_options'].extend(effective_container_run_options(instance.instance_group))
+        params['container_options'].extend(effective_container_run_options(self.execution_settings_group(instance)))
 
         if instance.execution_environment.credential:
             cred = instance.execution_environment.credential
@@ -217,7 +222,7 @@ class BaseTask(object):
         if pull:
             params['container_options'].append(f'--pull={pull}')
 
-        show_paths = effective_isolation_show_paths(instance.instance_group)
+        show_paths = effective_isolation_show_paths(self.execution_settings_group(instance))
         if show_paths:
             params['container_volume_mounts'] = []
             for this_path in show_paths:
@@ -343,7 +348,7 @@ class BaseTask(object):
                 env[attr] = str(getattr(settings, attr))
         # Also set environment variables configured in ASCENDER_TASK_ENV setting,
         # and those of the instance group the job runs on, which win.
-        for key, value in effective_task_env(instance.instance_group).items():
+        for key, value in effective_task_env(self.execution_settings_group(instance)).items():
             env[key] = str(value)
 
         env['AWX_PRIVATE_DATA_DIR'] = private_data_dir
@@ -1610,6 +1615,16 @@ class RunProjectUpdate(BaseTask):
         # set while the extra vars are built, then recorded with the revision cache
         self.requirements_generation = None
 
+    def execution_settings_group(self, project_update):
+        # Project updates always run on the control plane. The sync a job or an inventory update spawns keeps
+        # that task's group (see spawn_project_sync) but runs on this node, not on the nodes of that group.
+        group = project_update.instance_group
+        if group is None or group.name == settings.DEFAULT_CONTROL_PLANE_QUEUE_NAME:
+            return group
+        if not hasattr(self, '_control_plane_group'):
+            self._control_plane_group = InstanceGroup.objects.filter(name=settings.DEFAULT_CONTROL_PLANE_QUEUE_NAME).first()
+        return self._control_plane_group
+
     def build_private_data(self, project_update, private_data_dir):
         """
         Return SSH private key data needed for this project update.
@@ -1785,7 +1800,7 @@ class RunProjectUpdate(BaseTask):
                     # build_env hands these to every task, ansible-galaxy included
                     'task_env': _fingerprint(
                         {
-                            'ASCENDER_TASK_ENV': effective_task_env(project_update.instance_group),
+                            'ASCENDER_TASK_ENV': effective_task_env(self.execution_settings_group(project_update)),
                             'settings': {attr: getattr(settings, attr) for attr in dir(settings) if attr.startswith('ANSIBLE_GALAXY_')},
                         }
                     ),

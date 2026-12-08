@@ -290,7 +290,7 @@ Each instance group can set its own value for any of the three. A group that lea
 ``task_env``
 	A dictionary of environment variables. Unlike the other two, it is added on top of the global Extra Environment Variables, and a variable set on the group wins over the global one. A group cannot remove a global variable, only give it another value.
 
-The group a job runs on decides which values it gets, so the settings reach playbook runs, project updates, inventory updates and ad hoc commands alike. For example, with the execution nodes upgraded to podman 5 in their own group:
+The group a job runs on decides which values it gets, so the settings reach playbook runs, inventory updates and ad hoc commands alike. Project updates always run on the control plane, so they take the values of the ``controlplane`` group, including the project sync that a job or an inventory update starts before it runs. For example, with the execution nodes upgraded to podman 5 in their own group:
 
 ::
 

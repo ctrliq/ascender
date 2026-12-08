@@ -1621,9 +1621,11 @@ class TestProjectUpdateGalaxyCredentials(TestJobExecution):
         assert task.__vars__['requirements_cache_salt']['task_env'] != task_env_fingerprint
         assert 'sekrit' not in json.dumps(task.__vars__['requirements_cache_salt'])
 
-        # and so does the environment of the instance group the update runs on
+        # and so does the environment of the control plane group, where every project update runs
         task_env_fingerprint = task.__vars__['requirements_cache_salt']['task_env']
-        project_update.instance_group = InstanceGroup(name='east', task_env={'ANSIBLE_GALAXY_SERVER_SERVER0_TOKEN': 'other-sekrit'})
+        project_update.instance_group = InstanceGroup(
+            name=settings.DEFAULT_CONTROL_PLANE_QUEUE_NAME, task_env={'ANSIBLE_GALAXY_SERVER_SERVER0_TOKEN': 'other-sekrit'}
+        )
         task.build_extra_vars_file(project_update, private_data_dir)
         assert task.__vars__['requirements_cache_salt']['task_env'] != task_env_fingerprint
         assert 'other-sekrit' not in json.dumps(task.__vars__['requirements_cache_salt'])
@@ -2510,6 +2512,40 @@ def test_job_run_no_ee(mock_me, mock_create_partition, mocker):
     update_model_call = task.update_model.call_args[1]
     assert update_model_call['status'] == 'error'
     assert 'Job could not start because no Execution Environment could be found' in str(e.value)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('launch_type', ['sync', 'manual'])
+def test_project_update_uses_the_control_plane_group_settings(launch_type, private_data_dir, execution_environment, mock_me):
+    # The sync a job spawns keeps the job's group but runs on the control plane, so the settings
+    # meant for the nodes of that group must not reach it
+    control_plane = InstanceGroup(
+        name=settings.DEFAULT_CONTROL_PLANE_QUEUE_NAME, container_run_options=['--network', 'slirp4netns'], task_env={'WHERE': 'control'}
+    )
+    east = InstanceGroup(name='east', container_run_options=['--network', 'pasta'], isolation_show_paths=['/srv/east'], task_env={'WHERE': 'east'})
+    project_update = ProjectUpdate(
+        pk=1,
+        project=Project(pk=1, organization=Organization(pk=1)),
+        scm_type='git',
+        launch_type=launch_type,
+        instance_group=east if launch_type == 'sync' else control_plane,
+    )
+    project_update.websocket_emit_status = mock.Mock()
+    project_update.execution_environment = execution_environment
+    task = jobs.RunProjectUpdate()
+    task.instance = project_update
+
+    with (
+        mock.patch.object(jobs.InstanceGroup.objects, 'filter', return_value=mock.Mock(first=mock.Mock(return_value=control_plane))),
+        mock.patch.object(settings, 'IS_K8S', False),
+        mock.patch.object(settings, 'ASCENDER_ISOLATION_SHOW_PATHS', []),
+    ):
+        params = task.build_execution_environment_params(project_update, private_data_dir)
+        env = task.build_env(project_update, private_data_dir)
+
+    assert params['container_options'] == ['--user=root', '--network', 'slirp4netns']
+    assert not any('/srv/east' in mount for mount in params['container_volume_mounts'])
+    assert env['WHERE'] == 'control'
 
 
 def test_project_update_no_ee(mock_me):
