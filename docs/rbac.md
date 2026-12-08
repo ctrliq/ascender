@@ -65,9 +65,14 @@ with the database (`src/internal/db/baseline/first_run.sql`):
   The last superuser keeps the role: `403` with `Cannot remove the last
   System Administrator.` refuses setting their `is_superuser` to false or
   removing them from the role by either endpoint (the old API refused only
-  deleting them). Every demotion and delete takes the same transaction
-  lock before it counts the superusers, so two requests demoting or
-  deleting the last two at once cannot both succeed.
+  deleting them). Every demotion and delete through the API takes the
+  same transaction lock before it counts the superusers, so two requests
+  demoting or deleting the last two at once cannot both succeed. An
+  external login is not checked: when an LDAP, SAML or OIDC user flags
+  mapping no longer makes a user a superuser, the login demotes them even
+  if they were the last, since the identity provider decides who
+  administers the instance. `ascender-web createsuperuser` makes a new
+  one.
 * `system_auditor` ("System Auditor"). A user's `is_system_auditor` is
   membership of this role, and setting it through `/api/v2/users/` changes
   the membership.
