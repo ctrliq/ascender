@@ -1011,6 +1011,36 @@ def test_a_resume_says_how_many_events_it_could_not_read(me, quiet_websockets, i
         assert 'lost' not in job.job_explanation
 
 
+class ReceiverCatchingUp(FakeStream):
+    """A log read while the callback receiver still saves what the previous reader dispatched to it."""
+
+    def __init__(self, lines, job, late):
+        super().__init__(lines)
+        self.job, self.late = job, late
+
+    def readline(self, *args):
+        if self.late:
+            save_events(self.job, self.late)
+            self.late = []
+        return super().readline(*args)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_events_the_receiver_saves_during_a_resume_are_not_reported_lost(me, quiet_websockets, inventory, project):
+    """1-2 saved when the resume starts, 3-4 saved by the receiver while it reads, 5-7 in the log: nothing is lost."""
+    job = running_job(inventory=inventory, project=project)
+    save_events(job, [1, 2])
+    leased(job, worker_started=True)
+    task_id = claim_job(job, me.hostname)
+    stream = ReceiverCatchingUp(runner_stream([5, 6, 7]), job, [3, 4])
+    stream.kind = 'pod'
+    with mock.patch('ascender.main.tasks.jobs.plan_resume', return_value=ResumePlan(RESUME, 'test', stream=stream, follow=False)):
+        RunJob().resume(job.pk, task_id)
+    job.refresh_from_db()
+    assert job.status == 'successful', job.result_traceback
+    assert 'lost' not in job.job_explanation
+
+
 @pytest.mark.django_db(transaction=True)
 def test_resume_stands_down_when_the_job_was_claimed_again(me, quiet_websockets, inventory, project):
     job = running_job(inventory=inventory, project=project)

@@ -131,6 +131,8 @@ class RunnerCallback:
         # event from 1 up to it saved or dispatched, it equals event_ct; short of that, events are
         # missing (see BaseTask.resume).
         self.highest_counter = 0
+        # The counters a resumed read dispatched itself, which the receiver may not have saved yet
+        self.dispatched_counters = []
 
     def update_model(self, pk, _attempt=0, **updates):
         return update_model(self.model, pk, _attempt=0, _max_attempts=self.update_attempts, **updates)
@@ -352,6 +354,8 @@ class RunnerCallback:
         event_data.setdefault(self.event_data_key, self.instance.id)
         self.dispatcher.dispatch(event_data)
         self.event_ct += 1
+        if self.private_data_dir_override is not None and event_data.get('counter') is not None:
+            self.dispatched_counters.append(event_data['counter'])
 
         self._collect_artifacts(event_data)
 

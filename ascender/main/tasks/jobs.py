@@ -1,4 +1,5 @@
 # Python
+import bisect
 from collections import OrderedDict
 import contextlib
 import errno
@@ -68,6 +69,7 @@ from ascender.main.tasks.callback import (
     RunnerCallbackForInventoryUpdate,
     RunnerCallbackForProjectUpdate,
     RunnerCallbackForSystemJob,
+    persisted_event_counters,
 )
 from ascender.main.tasks.signals import with_signal_handling, signal_callback
 from ascender.main.tasks.receptor import AWXReceptorJob
@@ -913,6 +915,20 @@ class BaseTask(object):
         # output held no event past them.
         highest = max(callback.highest_counter, callback.persisted_ranges[-1][1] if callback.persisted_ranges else 0)
         missing = highest - callback.event_ct
+        if missing <= 0:
+            return
+        # The saved events were counted when the read began. A receiver still working through what
+        # the previous reader dispatched may have saved more since, so count again before saying so.
+        ranges, saved = persisted_event_counters(self.instance)
+        firsts = [first for first, last in ranges]
+
+        def is_saved(counter):
+            at = bisect.bisect_right(firsts, counter) - 1
+            return at >= 0 and counter <= ranges[at][1]
+
+        held = saved + sum(1 for counter in set(callback.dispatched_counters) if not is_saved(counter))
+        highest = max(highest, ranges[-1][1] if ranges else 0)
+        missing = highest - held
         if missing <= 0:
             return
         why = ''
