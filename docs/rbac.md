@@ -65,8 +65,9 @@ with the database (`src/internal/db/baseline/first_run.sql`):
   The last superuser keeps the role: `403` with `Cannot remove the last
   System Administrator.` refuses setting their `is_superuser` to false or
   removing them from the role by either endpoint (the old API refused only
-  deleting them). The check locks the superuser rows, so two requests
-  demoting the last two at once cannot both succeed.
+  deleting them). The check locks the superuser rows, and a delete counts
+  again under the same lock, so two requests demoting or deleting the last
+  two at once cannot both succeed.
 * `system_auditor` ("System Auditor"). A user's `is_system_auditor` is
   membership of this role, and setting it through `/api/v2/users/` changes
   the membership.

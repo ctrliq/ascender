@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -875,6 +876,14 @@ func (s *Server) userDelete(w http.ResponseWriter, r *http.Request) error {
 		return Detail(http.StatusForbidden, "Cannot delete user.")
 	}
 	err = s.DB.Tx(ctx, func(tx pgx.Tx) error {
+		// canDeleteUser counted outside this transaction: count again
+		// under the lock a concurrent demotion takes.
+		if err := checkNotLastSuperuser(ctx, tx, target.ID); err != nil {
+			if errors.Is(err, errLastSuperuser) {
+				return Detail(http.StatusForbidden, "Cannot delete user.")
+			}
+			return err
+		}
 		if err := s.Activity.Record(ctx, tx, activity.Entry{Operation: "delete", Object1: "user", Changes: userChanges(target), ActorID: &viewer.ID}); err != nil {
 			return err
 		}
