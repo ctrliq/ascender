@@ -127,6 +127,10 @@ class RunnerCallback:
         self._persisted_firsts = []
         # The private data dir of the resumed read; the post-run hooks find the artifacts there.
         self.private_data_dir_override = None
+        # The highest event counter a resumed read came across, saved before or not. With every
+        # event from 1 up to it saved or dispatched, it equals event_ct; short of that, events are
+        # missing (see BaseTask.resume).
+        self.highest_counter = 0
 
     def update_model(self, pk, _attempt=0, **updates):
         return update_model(self.model, pk, _attempt=0, _max_attempts=self.update_attempts, **updates)
@@ -197,6 +201,8 @@ class RunnerCallback:
 
     def _already_persisted(self, event_data):
         counter = event_data.get('counter')
+        if counter is not None and self.private_data_dir_override is not None and counter > self.highest_counter:
+            self.highest_counter = counter
         if not self.persisted_ranges or counter is None:
             return False
         at = bisect.bisect_right(self._persisted_firsts, counter) - 1

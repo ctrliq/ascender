@@ -326,6 +326,32 @@ class ReceptorUnitStream:
         self._waiting_since = None
         self.closed = False
         self._interrupted = False
+        # How the stream ended, for telling a stream that broke off from one the worker finished
+        self._read_failed = False
+        self._last_line = None
+
+    @property
+    def cut(self):
+        """
+        The stream broke off before the worker's closing ``eof`` line, and not because this side
+        took it away (see interrupt): receptor went away, or so did its connection to the node
+        that runs the work. The worker always ends its output with that line, which the streamer
+        stops at without reading further, so a read that comes back empty or fails, or a last
+        line that is not whole, means the output was cut, whatever happened to the job.
+        """
+        if self._interrupted:
+            return False
+        if self._read_failed:
+            return True
+        line = self._last_line
+        if not line or line.endswith(b'\n'):
+            return False
+        # The eof line is the one line the worker does not end with a newline
+        try:
+            json.loads(line)
+        except ValueError:
+            return True
+        return False
 
     def status(self):
         return self.receptor_ctl.simple_command(f'work status {self.unit_id}')
@@ -374,6 +400,9 @@ class ReceptorUnitStream:
         self._waiting_since = time.monotonic()
         try:
             data = reader(*args)
+        except OSError:
+            self._read_failed = True
+            raise
         finally:
             self._waiting_since = None
         if data:
@@ -381,7 +410,11 @@ class ReceptorUnitStream:
         return data
 
     def readline(self, *args):
-        return self._wait_for(self.sockfile.readline, *args)
+        line = self._wait_for(self.sockfile.readline, *args)
+        self._last_line = line
+        if not line:
+            self._read_failed = True
+        return line
 
     def read(self, *args):
         return self._wait_for(self.sockfile.read, *args)
@@ -506,8 +539,11 @@ class AWXReceptorJob:
         self.lease_lost = False
         self.stream_stalled = False
         self.pod_recorded = False
-        # A resumed read holds back the streamer's EOF until the job is known to be done
+        # A resumed read holds back the streamer's EOF until the job is known to be done, and so
+        # does a launch whose stream broke off (see _run_internal)
         self.eof_held = False
+        # Why this task detached from the work, for the log
+        self.detach_reason = 'on shutdown'
 
         if self.task and not self.task.instance.is_container_group_task and not resuming:
             execution_environment_params = self.task.build_execution_environment_params(self.task.instance, runner_params['private_data_dir'])
@@ -562,12 +598,47 @@ class AWXReceptorJob:
         res = self.process_stream(stream, owner_task_id=getattr(self.task, 'owner_task_id', None))
         if self.detached or self.requeued or self.lease_lost:
             return res
+        if self.eof_held:
+            # The stream broke off before the worker finished it (see finished_callback). A cancel
+            # that came in meanwhile has stopped the work, which is then over all the same.
+            if res.status != 'canceled' and self._leave_cut_stream(stream):
+                return _PhaseResult('detached', 1)
+            self.task.runner_callback.finished_callback(None)
         if self.stream_stalled:
             return self.stalled_result(stream)
 
         if res.status == 'error':
             return self._handle_work_error(stream, res)
         return res
+
+    def _leave_cut_stream(self, stream):
+        """
+        Leave a job whose output stream broke off to the next monitor while its work may still be
+        running; True when it was. On a Kubernetes rollout every container of the task pod is told
+        to stop at once: receptor, in its own container, exits at once and takes the stream with it,
+        while this task may not have had its own signal yet. Whether the work goes on is for the
+        work unit to say, and with receptor gone nothing here can tell, so the job is left to the
+        sweep as a shutdown signal would have left it (see _handle_signal). The sweep reads the rest
+        from wherever the output survived, or finds the work over and finishes the job from that.
+        """
+        from ascender.main.tasks.monitor import job_can_detach  # circular import
+
+        job = self.task.instance
+        if not (self.task.runner_callback.worker_started and job_can_detach(job)):
+            # The same work that a shutdown signal would not leave running either; it fails here as before
+            return False
+        try:
+            if not stream.is_live():
+                return False
+            why = f'work unit {self.unit_id} is still running'
+        except Exception as exc:
+            why = f'receptor could not be asked about work unit {self.unit_id} ({exc})'
+        self.detached = True
+        self.detach_reason = f'after its output stream broke off ({why})'
+        # The streamer's complaint is about the stream, not the job, which the next monitor finishes
+        self.task.runner_callback.extra_update_fields.pop('job_explanation', None)
+        logger.warning(f'{job.log_format}: its output stream broke off and {why}; leaving it to the next job monitor')
+        return True
 
     def stalled_result(self, stream):
         """The job's result from its work unit, for a stream abandoned after the unit finished."""
@@ -900,11 +971,12 @@ class AWXReceptorJob:
         to read is not the end of the job's output, so it sends no EOF, which would announce an
         event count the job has not reached and, for most job types, wrap the job up early. A
         resumed read only learns afterwards whether a stream that ended without a status line
-        ended with the job, so it holds the EOF back for BaseTask.resume to send.
+        ended with the job, so it holds the EOF back for BaseTask.resume to send; so does a launch
+        whose stream broke off, for _run_internal to send once it knows the job is over.
         """
         if self.detached or self.requeued or self.lease_lost:
             return
-        if self.resuming:
+        if self.resuming or getattr(self.stream, 'cut', False):
             self.eof_held = True
             return
         self.task.runner_callback.finished_callback(runner_obj)

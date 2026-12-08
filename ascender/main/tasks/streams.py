@@ -17,8 +17,16 @@ which is the same reconnect receptor itself uses for these pods, and skips what 
 Lines can share a timestamp (CRI-O stamps every line of one read from the container alike), so
 what a reconnect repeats is told by counting the lines delivered at the last timestamp, and a
 line is never dropped for its timestamp alone. A connection that stays silent for
-JOB_MONITOR_STREAM_IDLE_SECONDS is reopened the same way, so a connection that died without
-being closed cannot hold the stream forever.
+FOLLOW_IDLE_SECONDS (at most JOB_MONITOR_STREAM_IDLE_SECONDS) is reopened the same way, so a
+connection that died without being closed cannot hold the stream forever.
+
+That reopen is short on purpose. The kubelet rotates a container's log file once it reaches its
+containerLogMaxSize (10 MiB by default), and the log API serves only the current file. A follow
+that is still reading its way through the old file when that happens, as a resumed read always
+is at first, reads the old file to its end and then goes silent: the kubelet never moves it to
+the new file. It wakes up only at the next rotation, in the file after that, or ends when the
+container exits, and everything in between is gone from the API. Reopened while that file is
+still the current one, the stream is served it from its start, and loses nothing.
 """
 
 import calendar
@@ -48,6 +56,11 @@ WORKER_CONTAINER = 'worker'
 # How long to wait before reopening a followed log that the kubelet ended while the pod still
 # looks live: it ends the log as the container exits, a moment before the pod's status says so.
 FOLLOW_REOPEN_PAUSE = 1
+
+# How long a followed log may stay silent before it is reopened, see the module docstring. A
+# reopen is one log request, from the last line's second; a playbook that is quiet for a while
+# costs one every this many seconds.
+FOLLOW_IDLE_SECONDS = 10
 
 # "2026-11-10T20:01:02.123456789Z <message>". The fraction may come with its trailing zeros
 # trimmed, and a container runtime on a node whose clock is not in UTC writes its offset, not Z.
@@ -161,10 +174,13 @@ class PodLogStream:
     def _timeout(self):
         return settings.ASCENDER_CONTAINER_GROUP_K8S_API_TIMEOUT
 
+    def _idle_seconds(self):
+        return min(FOLLOW_IDLE_SECONDS, settings.JOB_MONITOR_STREAM_IDLE_SECONDS)
+
     @property
     def _stream_timeout(self):
         """(connect, read): a log connection silent for longer than the read timeout is reopened."""
-        return (settings.ASCENDER_CONTAINER_GROUP_K8S_API_TIMEOUT, settings.JOB_MONITOR_STREAM_IDLE_SECONDS)
+        return (settings.ASCENDER_CONTAINER_GROUP_K8S_API_TIMEOUT, self._idle_seconds())
 
     @property
     def _namespace(self):
@@ -401,7 +417,7 @@ class PodLogStream:
                     raise PodLogIncomplete(f'the log of pod {self.pod_name} could not be read to its end: {exc!r}') from exc
                 if isinstance(exc, ReadTimeoutError):
                     logger.debug(
-                        f'Log stream of pod {self.pod_name} for {self.job.log_format} idle for {settings.JOB_MONITOR_STREAM_IDLE_SECONDS}s; reopening it'
+                        f'Log stream of pod {self.pod_name} for {self.job.log_format} idle for {self._idle_seconds()}s; reopening it'
                     )
                 else:
                     logger.info(f'Log stream of pod {self.pod_name} for {self.job.log_format} dropped ({exc!r}); reconnecting')

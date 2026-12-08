@@ -772,7 +772,7 @@ class BaseTask(object):
             return
         job.log_lifecycle('monitor_detached')
         JobMonitorLease.objects.release(job, self.owner_task_id)
-        logger.warning(f'{job.log_format}: detached from work unit {receptor_job.unit_id} on shutdown; the next job monitor sweep resumes it')
+        logger.warning(f'{job.log_format}: detached from work unit {receptor_job.unit_id} {receptor_job.detach_reason}; the next job monitor sweep resumes it')
 
     def _resumed_finished_at(self):
         """
@@ -901,6 +901,22 @@ class BaseTask(object):
             if status == 'timeout':
                 status = 'failed'
         return status, rc
+
+    def _note_missing_events(self, stream):
+        """
+        Say so on the job when the resumed read could not get all of its events: some were neither
+        saved before nor in the output that was left to read. The usual cause is a pod log that
+        the kubelet rotated before they were read, since the log API serves only the current file.
+        """
+        callback = self.runner_callback
+        missing = callback.highest_counter - callback.event_ct
+        if missing <= 0:
+            return
+        why = ''
+        if stream.kind == 'pod':
+            why = ' They were in a part of the pod log that the kubelet had rotated away (see containerLogMaxSize) before it could be read.'
+        logger.warning(f'{self.instance.log_format}: {missing} of its {callback.highest_counter} events could not be read on resuming')
+        callback.delay_update(job_explanation=f'{missing} of the job\'s {callback.highest_counter} events were lost while its output was not being read.{why}')
 
     def _cancel_flag_set(self, pk):
         return bool(self.model.objects.filter(pk=pk).values_list('cancel_flag', flat=True).first())
@@ -1048,6 +1064,7 @@ class BaseTask(object):
             self.lost_ownership = True
             logger.warning(f'{job.log_format}: another task took over its monitoring; this task stands down without finalizing')
             return
+        self._note_missing_events(plan.stream)
         if receptor_job.eof_held:
             self.runner_callback.finished_callback(None)
         try:

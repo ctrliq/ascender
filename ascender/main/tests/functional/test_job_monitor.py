@@ -978,6 +978,31 @@ def test_resume_reads_the_rest_and_finishes_the_job(me, quiet_websockets, invent
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize('saved, served, missing', [([1, 2, 3], [1, 2, 3, 4, 5], 0), ([1, 2], [5, 6, 7], 2), ([1, 2], [1, 2, 3, 6, 7], 2)])
+def test_a_resume_says_how_many_events_it_could_not_read(me, quiet_websockets, inventory, project, saved, served, missing):
+    """
+    The pod log API serves only the current log file: what the kubelet rotated away before the
+    resumed read got to it is gone. The job still finishes, and says how much of its output is lost.
+    """
+    job = running_job(inventory=inventory, project=project)
+    save_events(job, saved)
+    leased(job, worker_started=True)
+    task_id = claim_job(job, me.hostname)
+    lines = runner_stream(served)
+    stream = FakeStream(lines)
+    stream.kind = 'pod'
+    with mock.patch('ascender.main.tasks.jobs.plan_resume', return_value=ResumePlan(RESUME, 'test', stream=stream, follow=False)):
+        RunJob().resume(job.pk, task_id)
+    job.refresh_from_db()
+    assert job.status == 'successful', job.result_traceback
+    if missing:
+        assert f'{missing} of the job\'s 7 events were lost' in job.job_explanation
+        assert 'rotated' in job.job_explanation
+    else:
+        assert 'lost' not in job.job_explanation
+
+
+@pytest.mark.django_db(transaction=True)
 def test_resume_stands_down_when_the_job_was_claimed_again(me, quiet_websockets, inventory, project):
     job = running_job(inventory=inventory, project=project)
     leased(job, worker_started=True)
@@ -1537,6 +1562,91 @@ def test_a_run_that_ends_without_its_post_run_hook_releases_the_project_lock(pro
     assert lockable_by_another_process(lock_file)
     assert requeue.called is (how == 'requeued')
     post_run_hook.assert_not_called()
+
+
+class ReceptorGone:
+    """The receptor control socket of a task pod whose receptor container has already exited."""
+
+    def simple_command(self, command):
+        raise ConnectionRefusedError('[Errno 111] Connection refused')
+
+
+def launch_reader(job, stream, worker_started=True):
+    """An AWXReceptorJob launching job, its transmit done, that reads its output from stream through ansible-runner's processor."""
+    task = mock.Mock()
+    task.instance = job
+    task.owner_task_id = job.celery_task_id
+    task.runner_callback.worker_started = worker_started
+    task.runner_callback.extra_update_fields = {}
+
+    def status_handler(status_data, runner_config):
+        if status_data.get('job_explanation'):
+            task.runner_callback.extra_update_fields['job_explanation'] = status_data['job_explanation']
+
+    task.runner_callback.status_handler.side_effect = status_handler
+    receptor_job = AWXReceptorJob.__new__(AWXReceptorJob)
+    receptor_job.__init__(task, {'private_data_dir': '/tmp/x'}, resuming=True)
+    receptor_job.resuming = False
+    receptor_job.unit_id = 'unit1'
+    receptor_job.runner_params = {'private_data_dir': stream.private_data_dir, 'ident': job.id}
+    return receptor_job
+
+
+def unit_stream(job, payload, ctl, tmp_path):
+    """A real ReceptorUnitStream over a canned worker stream, as receptor would serve it."""
+    from ascender.main.tasks.receptor import ReceptorUnitStream
+
+    stream = ReceptorUnitStream(job, ctl, 'unit1')
+    stream.private_data_dir = str(tmp_path)
+
+    def open_(follow=True, startpos=0):
+        stream.sockfile = io.BytesIO(payload)
+        return stream
+
+    stream.open = open_
+    return stream
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize('kind', ['receptor_gone', 'unit_running', 'unit_failed', 'project_update', 'worker_not_started', 'worker_ended'])
+def test_a_launch_whose_stream_breaks_off_leaves_running_work_to_the_next_monitor(project, tmp_path, kind):
+    """
+    A Kubernetes rollout stops receptor, in its own container of the task pod, at the same moment as
+    the dispatcher: the stream can break off before this task has had its own signal. That is not
+    the end of the job, which goes on in its pod, and must not be failed or sent its EOF.
+    """
+    if kind == 'project_update':
+        job = ProjectUpdate.objects.create(project=project, status='running', celery_task_id='t', work_unit_id='unit1', launch_type='manual')
+    else:
+        job = running_job()
+    leased(job, expired=False)
+    lines = runner_stream([1, 2, 3])
+    payload = b''.join(lines if kind == 'worker_ended' else lines[:3])
+    if kind == 'receptor_gone':
+        ctl = ReceptorGone()
+    else:
+        ctl = mock.Mock()
+        ctl.simple_command.return_value = {'StateName': 'Failed' if kind == 'unit_failed' else 'Running', 'Detail': ''}
+    stream = unit_stream(job, payload, ctl, tmp_path)
+    receptor_job = launch_reader(job, stream, worker_started=kind != 'worker_not_started')
+    with mock.patch.object(AWXReceptorJob, '_transmit_phase'), mock.patch('ascender.main.tasks.receptor.ReceptorUnitStream', return_value=stream):
+        res = receptor_job._run_internal(ctl)
+    finished = receptor_job.task.runner_callback.finished_callback
+    if kind in ('receptor_gone', 'unit_running'):
+        assert receptor_job.detached and res.status == 'detached'
+        assert 'broke off' in receptor_job.detach_reason
+        finished.assert_not_called()
+        assert 'job_explanation' not in receptor_job.task.runner_callback.extra_update_fields
+        assert JobMonitorLease.objects.filter(unified_job_id=job.pk).exists()
+    else:
+        # The work is over, or is work that is never left running: the job ends here as it did before
+        assert not receptor_job.detached
+        finished.assert_called_once()
+        if kind == 'worker_ended':
+            assert res.status == 'successful'
+        else:
+            assert res.status == 'error'
+            assert 'Unexpected empty line' in receptor_job.task.runner_callback.extra_update_fields['job_explanation']
 
 
 class UncancellableStream(FakeStream):
