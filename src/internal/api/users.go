@@ -253,10 +253,16 @@ func (s *Server) canDeleteUser(ctx context.Context, viewer, target *auth.User) b
 var errLastSuperuser = Detail(http.StatusForbidden, "Cannot remove the last System Administrator.")
 
 // checkNotLastSuperuser returns errLastSuperuser when userID is the only
-// superuser (nil for a user who is not one). It locks the superuser
-// rows, so two requests demoting the last two administrators at once
-// cannot both pass: the second waits for the first and then counts again.
+// superuser (nil for a user who is not one). Every demotion and delete
+// takes the same transaction lock first, so they run one at a time; the
+// superusers are read by a statement of their own after it, whose
+// snapshot (read committed) holds every promotion and demotion committed
+// by then: two requests removing the last two administrators at once
+// cannot both pass.
 func checkNotLastSuperuser(ctx context.Context, tx pgx.Tx, userID int64) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, db.AdvisoryLockKey("last_superuser")); err != nil {
+		return err
+	}
 	rows, err := tx.Query(ctx, `SELECT id FROM auth_user WHERE is_superuser ORDER BY id FOR UPDATE`)
 	if err != nil {
 		return err
