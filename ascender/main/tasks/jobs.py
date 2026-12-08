@@ -909,14 +909,17 @@ class BaseTask(object):
         the kubelet rotated before they were read, since the log API serves only the current file.
         """
         callback = self.runner_callback
-        missing = callback.highest_counter - callback.event_ct
+        # The saved events count too: a gap between them is a loss even when what was left of the
+        # output held no event past them.
+        highest = max(callback.highest_counter, callback.persisted_ranges[-1][1] if callback.persisted_ranges else 0)
+        missing = highest - callback.event_ct
         if missing <= 0:
             return
         why = ''
         if stream.kind == 'pod':
             why = ' They were in a part of the pod log that the kubelet had rotated away (see containerLogMaxSize) before it could be read.'
-        logger.warning(f'{self.instance.log_format}: {missing} of its {callback.highest_counter} events could not be read on resuming')
-        callback.delay_update(job_explanation=f'{missing} of the job\'s {callback.highest_counter} events were lost while its output was not being read.{why}')
+        logger.warning(f'{self.instance.log_format}: {missing} of its {highest} events could not be read on resuming')
+        callback.delay_update(job_explanation=f'{missing} of the job\'s {highest} events were lost while its output was not being read.{why}')
 
     def _cancel_flag_set(self, pk):
         return bool(self.model.objects.filter(pk=pk).values_list('cancel_flag', flat=True).first())

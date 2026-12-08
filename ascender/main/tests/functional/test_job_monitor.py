@@ -978,7 +978,16 @@ def test_resume_reads_the_rest_and_finishes_the_job(me, quiet_websockets, invent
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize('saved, served, missing', [([1, 2, 3], [1, 2, 3, 4, 5], 0), ([1, 2], [5, 6, 7], 2), ([1, 2], [1, 2, 3, 6, 7], 2)])
+@pytest.mark.parametrize(
+    'saved, served, missing',
+    [
+        ([1, 2, 3], [1, 2, 3, 4, 5], 0),
+        ([1, 2], [5, 6, 7], 2),
+        ([1, 2], [1, 2, 3, 6, 7], 2),
+        # the gap is between saved events, and what is left of the log holds no events at all
+        ([1, 2, 7], [], 4),
+    ],
+)
 def test_a_resume_says_how_many_events_it_could_not_read(me, quiet_websockets, inventory, project, saved, served, missing):
     """
     The pod log API serves only the current log file: what the kubelet rotated away before the
