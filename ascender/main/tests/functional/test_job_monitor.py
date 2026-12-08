@@ -1688,6 +1688,49 @@ def test_a_launch_whose_stream_breaks_off_leaves_running_work_to_the_next_monito
             assert 'Unexpected empty line' in receptor_job.task.runner_callback.extra_update_fields['job_explanation']
 
 
+class ResetMidArchive(io.BytesIO):
+    """A results socket that receptor drops while the artifacts archive is coming through."""
+
+    def read(self, *args):
+        data = super().read(*args)
+        if not data:
+            raise ConnectionResetError('[Errno 104] Connection reset by peer')
+        return data
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize('how', ['short_read', 'reset', 'unit_finished'])
+def test_a_launch_whose_stream_breaks_off_in_the_artifacts_archive_is_left_to_the_next_monitor(tmp_path, how):
+    """
+    ansible-runner catches an OSError only around readline(): one from read(), or a short archive that
+    zipfile then rejects, comes out of the streamer as an exception. It is still a stream cut short.
+    """
+    job = running_job()
+    leased(job, expired=False)
+    lines = runner_stream([1, 2, 3])
+    payload = b''.join(lines[:4]) + json.dumps({'zipfile': 4000}).encode() + b'\n' + b'UEsDBBQAAAAIAA'
+    if how == 'unit_finished':
+        ctl = mock.Mock()
+        ctl.simple_command.return_value = {'StateName': 'Succeeded', 'Detail': ''}
+    else:
+        ctl = ReceptorGone()
+    stream = unit_stream(job, payload, ctl, tmp_path)
+    if how == 'reset':
+        stream.open = lambda follow=True, startpos=0: (setattr(stream, 'sockfile', ResetMidArchive(payload)), stream)[1]
+    receptor_job = launch_reader(job, stream)
+    with mock.patch.object(AWXReceptorJob, '_transmit_phase'), mock.patch('ascender.main.tasks.receptor.ReceptorUnitStream', return_value=stream):
+        if how == 'unit_finished':
+            # Not a cut: the unit is over and the archive it served does not decode, which a later read would repeat
+            with pytest.raises(Exception):
+                receptor_job._run_internal(ctl)
+            assert not receptor_job.detached
+            return
+        res = receptor_job._run_internal(ctl)
+    assert receptor_job.detached and res.status == 'detached'
+    receptor_job.task.runner_callback.finished_callback.assert_not_called()
+    assert JobMonitorLease.objects.filter(unified_job_id=job.pk).exists()
+
+
 class UncancellableStream(FakeStream):
     """A work unit receptor would not cancel, its control socket gone with the shutdown."""
 

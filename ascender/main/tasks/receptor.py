@@ -595,7 +595,15 @@ class AWXReceptorJob:
         self._transmit_phase(receptor_ctl)
 
         stream = ReceptorUnitStream(self.task.instance, receptor_ctl, self.unit_id, config_data=self.config_data)
-        res = self.process_stream(stream, owner_task_id=getattr(self.task, 'owner_task_id', None))
+        try:
+            res = self.process_stream(stream, owner_task_id=getattr(self.task, 'owner_task_id', None))
+        except Exception:
+            # ansible-runner guards only its readline() calls: a stream cut in the middle of the
+            # artifacts archive, which comes last while the unit is still running, raises out of the
+            # streamer instead (a reset from read(), or a short archive that does not decode).
+            if self.detached or self.requeued or self.lease_lost or not self._leave_cut_stream(stream, failed=True):
+                raise
+            return _PhaseResult('detached', 1)
         if self.detached or self.requeued or self.lease_lost:
             return res
         if self.eof_held:
@@ -611,7 +619,7 @@ class AWXReceptorJob:
             return self._handle_work_error(stream, res)
         return res
 
-    def _leave_cut_stream(self, stream):
+    def _leave_cut_stream(self, stream, failed=False):
         """
         Leave a job whose output stream broke off to the next monitor while its work may still be
         running; True when it was. On a Kubernetes rollout every container of the task pod is told
@@ -620,6 +628,10 @@ class AWXReceptorJob:
         work unit to say, and with receptor gone nothing here can tell, so the job is left to the
         sweep as a shutdown signal would have left it (see _handle_signal). The sweep reads the rest
         from wherever the output survived, or finds the work over and finishes the job from that.
+
+        With ``failed`` the streamer raised rather than ending. With receptor gone that is the cut
+        all the same; with the unit still running here it is taken for one only when the stream
+        itself broke, and anything else is a failure of this side that a later read would repeat.
         """
         from ascender.main.tasks.monitor import job_can_detach  # circular import
 
@@ -629,6 +641,8 @@ class AWXReceptorJob:
             return False
         try:
             if not stream.is_live():
+                return False
+            if failed and not stream.cut:
                 return False
             why = f'work unit {self.unit_id} is still running'
         except Exception as exc:
