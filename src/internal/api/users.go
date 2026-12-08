@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -243,6 +244,40 @@ func (s *Server) canDeleteUser(ctx context.Context, viewer, target *auth.User) b
 		}
 	}
 	return s.canAdminUserObj(ctx, viewer, target, true)
+}
+
+// errLastSuperuser refuses taking the System Administrator role from the
+// only user who holds it, as canDeleteUser refuses deleting them: an
+// instance without one has no way back through the API or the UI. The old
+// API had the delete guard only.
+var errLastSuperuser = Detail(http.StatusForbidden, "Cannot remove the last System Administrator.")
+
+// checkNotLastSuperuser returns errLastSuperuser when userID is the only
+// superuser (nil for a user who is not one). Every demotion and delete
+// takes the same transaction lock first, so they run one at a time; the
+// superusers are read by a statement of their own after it, whose
+// snapshot (read committed) holds every promotion and demotion committed
+// by then: two requests removing the last two administrators at once
+// cannot both pass. It locks no user rows: with them, a self-demotion
+// waiting on an administrator another request is editing deadlocked with
+// that request's activity entry, whose actor key check waits on the
+// demoted row.
+func checkNotLastSuperuser(ctx context.Context, tx pgx.Tx, userID int64) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, db.AdvisoryLockKey("last_superuser")); err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `SELECT id FROM auth_user WHERE is_superuser`)
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return err
+	}
+	if len(ids) == 1 && ids[0] == userID {
+		return errLastSuperuser
+	}
+	return nil
 }
 
 // userCaps is the edit/delete pair UserSerializer showed.
@@ -721,6 +756,13 @@ func (s *Server) userUpdate(w http.ResponseWriter, r *http.Request) error {
 	before := userChanges(target)
 	passwordChanged := false
 	err = s.DB.Tx(ctx, func(tx pgx.Tx) error {
+		// Whatever target said when it was read: a user promoted since,
+		// and now the only superuser, is refused too.
+		if !v.IsSuperuser {
+			if err := checkNotLastSuperuser(ctx, tx, target.ID); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(ctx, `UPDATE auth_user SET username = $2, first_name = $3, last_name = $4, email = $5, is_superuser = $6 WHERE id = $1`,
 			target.ID, v.Username, v.FirstName, v.LastName, v.Email, v.IsSuperuser); err != nil {
 			return err
@@ -845,6 +887,14 @@ func (s *Server) userDelete(w http.ResponseWriter, r *http.Request) error {
 		return Detail(http.StatusForbidden, "Cannot delete user.")
 	}
 	err = s.DB.Tx(ctx, func(tx pgx.Tx) error {
+		// canDeleteUser counted outside this transaction: count again
+		// under the lock a concurrent demotion takes.
+		if err := checkNotLastSuperuser(ctx, tx, target.ID); err != nil {
+			if errors.Is(err, errLastSuperuser) {
+				return Detail(http.StatusForbidden, "Cannot delete user.")
+			}
+			return err
+		}
 		if err := s.Activity.Record(ctx, tx, activity.Entry{Operation: "delete", Object1: "user", Changes: userChanges(target), ActorID: &viewer.ID}); err != nil {
 			return err
 		}
