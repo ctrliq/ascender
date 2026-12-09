@@ -27,6 +27,8 @@ describe('<UIEdit />', () => {
         CUSTOM_LOGO: 'data:mock/jpeg;',
         CUSTOM_TITLE: '',
         CUSTOM_HEADER_LOGO: '',
+        CUSTOM_THEME: 'html[data-theme="custom"] body { color: red; }',
+        CUSTOM_THEME_NAME: 'Red',
       },
     } as unknown as ResponseOf<typeof SettingsAPI.readCategory>);
   });
@@ -60,6 +62,12 @@ describe('<UIEdit />', () => {
     await renderEdit();
     expect(screen.getByText('Custom Login Info')).toBeInTheDocument();
     expect(screen.getByText('Custom Login Logo')).toBeInTheDocument();
+    expect(screen.getByText('Custom Theme Name')).toBeInTheDocument();
+    expect(screen.getByText('Custom Theme')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Red')).toBeInTheDocument();
+    expect(
+      screen.getByDisplayValue('html[data-theme="custom"] body { color: red; }')
+    ).toBeInTheDocument();
   });
 
   test('should successfully send default values to api on form revert all', async () => {
@@ -96,6 +104,8 @@ describe('<UIEdit />', () => {
       CUSTOM_LOGO: '',
       CUSTOM_TITLE: '',
       CUSTOM_HEADER_LOGO: '',
+      CUSTOM_THEME: 'html[data-theme="custom"] body { color: red; }',
+      CUSTOM_THEME_NAME: 'Red',
     });
   });
 
@@ -106,6 +116,37 @@ describe('<UIEdit />', () => {
       expect(history.location.pathname).toEqual('/settings/ui/details')
     );
     expect(history.location.state?.hardReload).toEqual(undefined);
+  });
+
+  test('should reload after saving a changed custom theme', async () => {
+    const { user, container } = await renderEdit();
+    const themeName = container.querySelector('#CUSTOM_THEME_NAME');
+    await user.clear(themeName!);
+    await user.type(themeName!, 'Crimson');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(SettingsAPI.updateAll).toHaveBeenCalledTimes(1));
+    expect(SettingsAPI.updateAll).toHaveBeenCalledWith(
+      expect.objectContaining({ CUSTOM_THEME_NAME: 'Crimson' })
+    );
+    await waitFor(() =>
+      expect(history.location.pathname).toEqual('/settings/ui/details')
+    );
+    expect(history.location.state?.hardReload).toEqual(true);
+  });
+
+  test('should reload after clearing the custom theme', async () => {
+    const { user, container } = await renderEdit();
+    await user.click(
+      container.querySelector(
+        'button[data-ouia-component-id="CUSTOM_THEME-revert"]'
+      )!
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(SettingsAPI.updateAll).toHaveBeenCalledTimes(1));
+    expect(SettingsAPI.updateAll).toHaveBeenCalledWith(
+      expect.objectContaining({ CUSTOM_THEME: '' })
+    );
+    expect(history.location.state?.hardReload).toEqual(true);
   });
 
   test('should navigate to ui detail when cancel is clicked', async () => {

@@ -12,7 +12,11 @@ import { useSettings } from 'contexts/Settings';
 import useModal from 'hooks/useModal';
 import useRequest from 'hooks/useRequest';
 import { SettingsAPI } from 'api';
-import { FileUploadField, TextAreaField } from '../../shared/SharedFields';
+import {
+  FileUploadField,
+  InputField,
+  TextAreaField,
+} from '../../shared/SharedFields';
 import { RevertAllAlert, RevertFormActionGroup } from '../../shared';
 
 function UIEdit() {
@@ -54,9 +58,18 @@ function UIEdit() {
     useCallback(
       async (values: Record<string, unknown>) => {
         await SettingsAPI.updateAll(values);
-        navigate('/settings/ui/details');
+        // The custom theme is installed once, when the app's config loads, so
+        // a change to it only takes effect, and only reaches the theme list,
+        // after a reload.
+        const themeChanged = ['CUSTOM_THEME', 'CUSTOM_THEME_NAME'].some(
+          (key) => (values[key] ?? '') !== (uiData?.[key]?.value ?? '')
+        );
+        navigate(
+          '/settings/ui/details',
+          themeChanged ? { state: { hardReload: true } } : undefined
+        );
       },
-      [navigate]
+      [navigate, uiData]
     ),
     null
   );
@@ -97,6 +110,8 @@ function UIEdit() {
             CUSTOM_TITLE: uiData?.CUSTOM_TITLE?.value ?? '',
             CUSTOM_LOGO: uiData?.CUSTOM_LOGO?.value ?? '',
             CUSTOM_HEADER_LOGO: uiData?.CUSTOM_HEADER_LOGO?.value ?? '',
+            CUSTOM_THEME_NAME: uiData?.CUSTOM_THEME_NAME?.value ?? '',
+            CUSTOM_THEME: uiData?.CUSTOM_THEME?.value ?? '',
           }}
           onSubmit={handleSubmit}
         >
@@ -120,6 +135,15 @@ function UIEdit() {
                   name="CUSTOM_HEADER_LOGO"
                   config={uiData.CUSTOM_HEADER_LOGO}
                   type="dataURL"
+                />
+                <InputField
+                  name="CUSTOM_THEME_NAME"
+                  config={uiData.CUSTOM_THEME_NAME}
+                />
+                <FileUploadField
+                  name="CUSTOM_THEME"
+                  config={uiData.CUSTOM_THEME}
+                  type="text"
                 />
                 {Boolean(submitError) && (
                   <FormSubmitError error={submitError} />

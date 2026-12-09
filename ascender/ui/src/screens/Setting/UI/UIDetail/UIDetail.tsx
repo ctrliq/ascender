@@ -46,7 +46,9 @@ function UIDetail() {
         'CUSTOM_LOGIN_INFO',
         'CUSTOM_TITLE',
         'CUSTOM_LOGO',
-        'CUSTOM_HEADER_LOGO'
+        'CUSTOM_HEADER_LOGO',
+        'CUSTOM_THEME_NAME',
+        'CUSTOM_THEME'
       );
 
       return uiData;
@@ -83,6 +85,10 @@ function UIDetail() {
   }
   if (options?.CUSTOM_HEADER_LOGO) {
     options.CUSTOM_HEADER_LOGO.type = 'image';
+  }
+  // CUSTOM_THEME is a whole CSS file: show it as code rather than one string
+  if (options?.CUSTOM_THEME) {
+    options.CUSTOM_THEME.type = 'stylesheet';
   }
 
   return (

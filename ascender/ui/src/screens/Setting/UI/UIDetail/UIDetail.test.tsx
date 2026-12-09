@@ -19,6 +19,8 @@ describe('<UIDetail />', () => {
       data: {
         CUSTOM_LOGIN_INFO: 'mock info',
         CUSTOM_LOGO: 'data:image/png',
+        CUSTOM_THEME: 'html[data-theme="custom"] body { color: red; }',
+        CUSTOM_THEME_NAME: 'Red',
       },
     } as unknown as ResponseOf<typeof SettingsAPI.readCategory>);
   });
@@ -56,13 +58,27 @@ describe('<UIDetail />', () => {
   });
 
   test('should render expected details', async () => {
-    await renderDetail();
+    const { container } = await renderDetail();
     assertDetail('Custom Login Info', 'mock info');
     const logoLabel = screen.getByText('Custom Login Logo');
     const logoValue = logoLabel.nextElementSibling;
     expect(
       within(logoValue as unknown as HTMLElement).getByRole('img')
     ).toBeInTheDocument();
+    assertDetail('Custom Theme Name', 'Red');
+    const theme = container.querySelector('[data-cy="CUSTOM_THEME-value"]');
+    expect(theme).toHaveTextContent(
+      'html[data-theme="custom"] body { color: red; }'
+    );
+  });
+
+  test('should show an unset custom theme as not configured', async () => {
+    vi.mocked(SettingsAPI.readCategory).mockResolvedValue({
+      data: { CUSTOM_THEME: '', CUSTOM_THEME_NAME: '' },
+    } as unknown as ResponseOf<typeof SettingsAPI.readCategory>);
+    await renderDetail();
+    assertDetail('Custom Theme', 'Not configured');
+    assertDetail('Custom Theme Name', 'Not configured');
   });
 
   test('should hide edit button from non-superusers', async () => {
