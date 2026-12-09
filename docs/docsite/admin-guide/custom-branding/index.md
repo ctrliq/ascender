@@ -1,10 +1,10 @@
 ---
 title: Rebranding the Ascender Interface
-description: Replace the Ascender login and header logos, set a custom browser title, and add a login notice from the User Interface settings.
+description: Replace the Ascender login and header logos, set a custom browser title, add a login notice, and upload a theme of your own from the User Interface settings.
 weight: 22
 ---
 
-Ascender supports rebranding the login screen, the application header, and the browser tab title, and adding your own notice to the login screen. All of these are configured from the **User Interface settings** of the Settings menu.
+Ascender supports rebranding the login screen, the application header, and the browser tab title, adding your own notice to the login screen, and offering a theme of your own beside the ones that ship with Ascender. All of these are configured from the **User Interface settings** of the Settings menu.
 
 ![Edit User Interface Settings form with the custom logo, header logo, browser title, and login info fields](/assets/images/configure-ascender-ui.webp)
 
@@ -53,6 +53,24 @@ The new title appears on the next page each user opens.
 ## Custom login info
 
 **Custom Login Info** (`CUSTOM_LOGIN_INFO`) adds a block of text to the login screen, such as a legal notice or a disclaimer. Use plain text or an HTML fragment; other markup languages are not supported.
+
+## Custom theme
+
+**Custom Theme** (`CUSTOM_THEME`) is the contents of a CSS file, which Ascender offers in the theme list after the themes it ships with. Browse for a `.css` file, or paste and edit the CSS directly in the field. **Custom Theme Name** (`CUSTOM_THEME_NAME`) is the name the list shows for it; left blank, the theme is called **Custom**.
+
+Scope every rule to `html[data-theme="custom"]`, the way the shipped themes scope theirs, so the stylesheet only takes effect for users who choose it:
+
+```css
+html[data-theme="custom"] {
+  --pf-t--global--background--color--primary--default: #fdf6e3;
+}
+```
+
+For a dark theme, add rules scoped to `html.pf-v6-theme-dark[data-theme="custom"]`. Their presence is what marks the theme as dark, which switches the PatternFly components to their dark variants when it is chosen.
+
+The stylesheet may not use `@import` or reference remote URLs: use a relative path, which is resolved from the server's root, or a `data:` URI for fonts and images. A stylesheet that breaks these rules is rejected when you save, with the error under the field. The limit is 5 MiB.
+
+The details view shows the stylesheet in a read-only code block, or **Not configured** when there is none. A saved change applies on the next page each user opens; users who chose the custom theme keep it, and clearing the setting returns them to the default theme. Each user picks the theme themselves, from the palette icon or the **Preferred Theme** field of their own user, as described in [Themes](/user-guide/user-interface#themes).
 
 ## Reverting to the defaults
 

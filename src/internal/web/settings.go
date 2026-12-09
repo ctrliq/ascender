@@ -209,14 +209,19 @@ var settingsScreens = []*settingsScreen{
 				fObj("LOG_AGGREGATOR_LOGGERS"), settingsFieldDef{Kind: "full", Children: []settingsFieldDef{fIn("API_400_ERROR_LOG_FORMAT")}})}
 		}},
 	{Path: "ui", Title: "User Interface", NotFound: "View User Interface settings", Slug: "ui",
-		Pluck: []string{"CUSTOM_LOGIN_INFO", "CUSTOM_TITLE", "CUSTOM_LOGO", "CUSTOM_HEADER_LOGO"},
+		Pluck: uiSettingKeys,
 		Edit: func(*settingsTab) *settingsEdit {
 			return &settingsEdit{Slug: "ui", Kind: "ui", Fields: fields(settingsFieldDef{K: "CUSTOM_LOGIN_INFO", Kind: "textarea"}, settingsFieldDef{K: "CUSTOM_TITLE", Kind: "textarea"},
-				settingsFieldDef{K: "CUSTOM_LOGO", Kind: "file", Type: "dataURL"}, settingsFieldDef{K: "CUSTOM_HEADER_LOGO", Kind: "file", Type: "dataURL"})}
+				settingsFieldDef{K: "CUSTOM_LOGO", Kind: "file", Type: "dataURL"}, settingsFieldDef{K: "CUSTOM_HEADER_LOGO", Kind: "file", Type: "dataURL"},
+				fIn("CUSTOM_THEME_NAME"), settingsFieldDef{K: "CUSTOM_THEME", Kind: "file"})}
 		}},
 	{Path: "troubleshooting", Title: "Troubleshooting", NotFound: "View Troubleshooting settings", Slug: "debug", Sort: true,
 		Edit: simpleEdit("debug", fields(fBool("ASCENDER_CLEANUP_PATHS"), fBool("RECEPTOR_RELEASE_WORK")))},
 }
+
+// uiSettingKeys are the settings the User Interface screen shows and
+// edits, in its order.
+var uiSettingKeys = []string{"CUSTOM_LOGIN_INFO", "CUSTOM_TITLE", "CUSTOM_LOGO", "CUSTOM_HEADER_LOGO", "CUSTOM_THEME_NAME", "CUSTOM_THEME"}
 
 func ldapPrefix(tab string) string {
 	if tab == "default" {
@@ -481,9 +486,13 @@ func omStr(m *api.OMap, k string) string {
 type settingDetail struct {
 	Key, Label, Help string
 	Code             bool
-	Value            string
-	Muted            bool
-	Image            string
+	// Mode and Rows (Code) are the code block's language and height:
+	// javascript (shown as JSON) and 4 when unset.
+	Mode  string
+	Rows  int
+	Value string
+	Muted bool
+	Image string
 }
 
 // settingDetailRow draws one setting the way its declared type says.
@@ -501,6 +510,14 @@ func settingDetailRow(loc *i18n.Locale, key string, opt *api.OMap, typ string, v
 		d.Code = true
 		if value != nil {
 			d.Value = jsString(value)
+		}
+	case "stylesheet":
+		// A custom theme is a whole CSS file, which as a plain string
+		// detail would be one unbroken run of text down the page.
+		if !jsTruthy(value) {
+			d.Value, d.Muted = loc.T("Not configured"), true
+		} else {
+			d.Code, d.Mode, d.Rows, d.Value = true, "css", 8, jsString(value)
 		}
 	case "image":
 		if !jsTruthy(value) {
@@ -596,6 +613,8 @@ func (u *UI) settingsDetail(w http.ResponseWriter, r *http.Request, uc *userCont
 			return "certificate"
 		case sc.Path == "ui" && (k == "CUSTOM_LOGO" || k == "CUSTOM_HEADER_LOGO"):
 			return "image"
+		case sc.Path == "ui" && k == "CUSTOM_THEME":
+			return "stylesheet"
 		}
 		return omStr(optOf(k), "type")
 	}
@@ -779,9 +798,9 @@ func (u *UI) settingsLoad(r *http.Request, loc *i18n.Locale, e *settingsEdit) (*
 		f.initial[k] = v
 	}
 	if e.Kind == "ui" {
-		// UIEdit's initialValues name its four settings.
+		// UIEdit's initialValues name its settings.
 		f.keys = nil
-		for _, k := range []string{"CUSTOM_LOGIN_INFO", "CUSTOM_TITLE", "CUSTOM_LOGO", "CUSTOM_HEADER_LOGO"} {
+		for _, k := range uiSettingKeys {
 			v := omGet(data, k)
 			if v == nil {
 				v = ""

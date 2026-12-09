@@ -129,7 +129,7 @@ func (u *UI) userTab(w http.ResponseWriter, r *http.Request, uc *userContext) {
 	if p.Data["isMe"] == true {
 		theme := str(user["preferred_theme"])
 		name := p.Loc.T("Default")
-		for _, t := range Themes {
+		for _, t := range p.ThemeList() {
 			if t.ID == theme {
 				name = t.Name
 			}
@@ -221,7 +221,7 @@ func (u *UI) userFormPage(r *http.Request, uc *userContext, title string) *page 
 	p := u.newPage(r, uc, title)
 	p.Nav = navigation(uc, "/users")
 	p.Data["languages"] = languageNames
-	p.Data["themes"] = Themes
+	p.Data["themes"] = p.ThemeList()
 	return p
 }
 

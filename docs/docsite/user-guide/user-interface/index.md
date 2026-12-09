@@ -22,7 +22,7 @@ The default username is `admin`, and the default password is set during installa
 
 ## Themes
 
-Ascender ships four themes. **Default** and **Dark** are dark; **Light** and **Classic** are light. A new installation uses **Default**.
+Ascender ships four themes. **Default** and **Dark** are dark; **Light** and **Classic** are light. A new installation uses **Default**. An administrator can add one more, a custom theme set in the User Interface settings, which the list shows last under the name the administrator gave it.
 
 Choose one from the palette icon in the top navigation bar, or from the **Preferred Theme** field on your own user's edit form. That field appears only when you are editing your own user, so you cannot set a theme on someone else's behalf.
 

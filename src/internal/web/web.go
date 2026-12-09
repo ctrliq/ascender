@@ -69,6 +69,8 @@ type UI struct {
 	// docs is the documentation site, nil when ASCENDER_DOCS_DIR is not
 	// set.
 	docs *docs
+	// customThemes caches the CUSTOM_THEME stylesheet's tag.
+	customThemes customThemeCache
 }
 
 // New builds the UI. Static assets come from the directory in the config
@@ -828,6 +830,9 @@ type page struct {
 	BrandName   string
 	CustomTitle string
 	HeaderLogo  string
+	// CustomTheme is the CUSTOM_THEME stylesheet, nil when unset or on a
+	// page shown signed out.
+	CustomTheme *customTheme
 	Path        string
 	Query       url.Values
 	CSRF        string
@@ -857,10 +862,7 @@ type page struct {
 }
 
 // Themes lists the shipped stylesheets for the theme menu, in display order.
-var Themes = []struct {
-	ID, Name string
-	Dark     bool
-}{
+var Themes = []themeEntry{
 	{"awx", "Classic", false}, {"dark", "Dark", true}, {"default", "Default", true}, {"light", "Light", false},
 }
 
@@ -893,12 +895,20 @@ func englishPlural(kind string) string {
 	return kind + "s"
 }
 
-// ThemeList exposes the themes to templates.
-func (p *page) ThemeList() []struct {
-	ID, Name string
-	Dark     bool
-} {
-	return Themes
+// ThemeList exposes the themes to templates: the shipped ones, then the
+// administrator's custom theme when there is one.
+func (p *page) ThemeList() []themeEntry {
+	return themeList(p.CustomTheme)
+}
+
+// ThemeDark is base.html's map of theme id to whether it is dark, which
+// also says which ids exist.
+func (p *page) ThemeDark() map[string]bool {
+	m := map[string]bool{}
+	for _, t := range p.ThemeList() {
+		m[t.ID] = t.Dark
+	}
+	return m
 }
 
 type navGroup struct {
@@ -1022,6 +1032,7 @@ func (u *UI) newPage(r *http.Request, uc *userContext, title string) *page {
 	}
 	if uc != nil {
 		p.Nav = navigation(uc, r.URL.Path)
+		p.CustomTheme = u.customTheme(ctx)
 	}
 	return p
 }
@@ -1184,6 +1195,7 @@ func (u *UI) Routes() http.Handler {
 		mux.Handle(docsBase, u.docs)
 	}
 	mux.HandleFunc("GET /i18n/{file}", u.serveCatalog)
+	mux.HandleFunc("GET "+customThemePath, u.serveCustomTheme)
 	mux.HandleFunc("/login", u.login)
 	mux.HandleFunc("/logout", u.logout)
 	mux.HandleFunc("/home", u.protected(u.dashboard))
