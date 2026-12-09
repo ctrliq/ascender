@@ -32,6 +32,7 @@ from ascender.main.tasks.monitor import FAIL, REQUEUE, RESUME, WAIT, LeaseKeeper
 from ascender.main.tasks.receptor import AWXReceptorJob, _PhaseResult
 from ascender.main.tasks.signals import signal_state
 from ascender.main.tasks.streams import PodLogIncomplete
+from ansible_runner.utils.streaming import stream_dir
 from ascender.main.utils.update_model import NotOwner, update_model
 
 
@@ -1719,7 +1720,7 @@ class ResetMidArchive(io.BytesIO):
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize('how', ['short_read', 'reset', 'unit_finished'])
+@pytest.mark.parametrize('how', ['short_read', 'short_read_unit_running', 'reset', 'unit_finished', 'whole_archive'])
 def test_a_launch_whose_stream_breaks_off_in_the_artifacts_archive_is_left_to_the_next_monitor(tmp_path, how):
     """
     ansible-runner catches an OSError only around readline(): one from read(), or a short archive that
@@ -1729,9 +1730,17 @@ def test_a_launch_whose_stream_breaks_off_in_the_artifacts_archive_is_left_to_th
     leased(job, expired=False)
     lines = runner_stream([1, 2, 3])
     payload = b''.join(lines[:4]) + json.dumps({'zipfile': 4000}).encode() + b'\n' + b'UEsDBBQAAAAIAA'
-    if how == 'unit_finished':
+    if how == 'whole_archive':
+        # What the worker sends, whole: the archive as ansible-runner streams it, then the status and eof lines
+        artifacts = tmp_path / 'artifacts_out'
+        (artifacts / 'fact_cache').mkdir(parents=True)
+        (artifacts / 'fact_cache' / 'host1').write_text(json.dumps({'ansible_facts': {'x' * 50: 'y' * 5000}}) * 50)
+        with open(tmp_path / 'archive', 'wb') as archive:
+            stream_dir(str(artifacts), archive)
+        payload = b''.join(lines[:4]) + (tmp_path / 'archive').read_bytes() + b''.join(lines[4:])
+    if how in ('unit_finished', 'short_read_unit_running', 'whole_archive'):
         ctl = mock.Mock()
-        ctl.simple_command.return_value = {'StateName': 'Succeeded', 'Detail': ''}
+        ctl.simple_command.return_value = {'StateName': 'Succeeded' if how == 'unit_finished' else 'Running', 'Detail': ''}
     else:
         ctl = ReceptorGone()
     stream = unit_stream(job, payload, ctl, tmp_path)
@@ -1739,6 +1748,11 @@ def test_a_launch_whose_stream_breaks_off_in_the_artifacts_archive_is_left_to_th
         stream.open = lambda follow=True, startpos=0: (setattr(stream, 'sockfile', ResetMidArchive(payload)), stream)[1]
     receptor_job = launch_reader(job, stream)
     with mock.patch.object(AWXReceptorJob, '_transmit_phase'), mock.patch('ascender.main.tasks.receptor.ReceptorUnitStream', return_value=stream):
+        if how == 'whole_archive':
+            res = receptor_job._run_internal(ctl)
+            assert res.status == 'successful' and not receptor_job.detached and not stream.cut
+            receptor_job.task.runner_callback.finished_callback.assert_called_once()
+            return
         if how == 'unit_finished':
             # Not a cut: the unit is over and the archive it served does not decode, which a later read would repeat
             with pytest.raises(Exception):

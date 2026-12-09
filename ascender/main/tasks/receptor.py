@@ -336,8 +336,8 @@ class ReceptorUnitStream:
         The stream broke off before the worker's closing ``eof`` line, and not because this side
         took it away (see interrupt): receptor went away, or so did its connection to the node
         that runs the work. The worker always ends its output with that line, which the streamer
-        stops at without reading further, so a read that comes back empty or fails, or a last
-        line that is not whole, means the output was cut, whatever happened to the job.
+        stops at without reading further, so a read that comes back empty, short or fails, or a
+        last line that is not whole, means the output was cut, whatever happened to the job.
         """
         if self._interrupted:
             return False
@@ -417,7 +417,12 @@ class ReceptorUnitStream:
         return line
 
     def read(self, *args):
-        return self._wait_for(self.sockfile.read, *args)
+        data = self._wait_for(self.sockfile.read, *args)
+        # The artifacts archive is read in sized pieces, and the worker's eof line always follows
+        # it: the results socket's buffered file comes up short of a size only at the end of the stream.
+        if args and args[0] is not None and args[0] > 0 and len(data) < args[0]:
+            self._read_failed = True
+        return data
 
     def readable(self):
         return True
