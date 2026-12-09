@@ -61,7 +61,7 @@ running, such as a job cancelled while nobody was reading it.
 
 | The job ran | Where the output is | How it is read |
 |---|---|---|
-| in a container group pod | the pod's log, during and after the run | `PodLogStream`: the Kubernetes log API with timestamps, reconnecting from the last timestamp when a connection drops or stays silent for `JOB_MONITOR_STREAM_IDLE_SECONDS`; a finished pod is harvested once |
+| in a container group pod | the pod's log, during and after the run | `PodLogStream`: the Kubernetes log API with timestamps, reconnecting from the last timestamp when a connection drops or stays silent for 10 seconds (see Limits: log rotation); a finished pod is harvested once |
 | through a work unit this node's receptor still has (only the dispatcher restarted) | the unit's stdout | `ReceptorUnitStream`: `work results` from the start |
 | on an execution node, or in a container group behind a mesh hop node | the unit on that node | `ReceptorUnitStream` after `work adopt`, which makes this receptor track the unit (receptor devel; the JSON command is sent directly) |
 | through a unit in a control node that is gone | nowhere | re-queued if nothing ran or the job repeats safely (project and inventory updates); failed otherwise |
@@ -154,7 +154,7 @@ Expiring a lease on detach and putting it off are fenced by the owner's task id 
 | `JOB_MONITOR_RETRY_SECONDS` | 30 | How long a resume puts a job off when its output is not reachable yet or could not be read |
 | `JOB_MONITOR_MAX_DEFERRALS` | 120 | How many such waits before the job is failed |
 | `JOB_MONITOR_WEDGE_SECONDS` | 60 | A silent, running pod older than this never received its payload: it is deleted and its job re-queued |
-| `JOB_MONITOR_STREAM_IDLE_SECONDS` | 120 | A receptor stream that waits this long for bytes after its unit finished, short of the unit's stdout size, is abandoned and the job's result taken from the unit; a pod log connection silent this long is reopened |
+| `JOB_MONITOR_STREAM_IDLE_SECONDS` | 120 | A receptor stream that waits this long for bytes after its unit finished, short of the unit's stdout size, is abandoned and the job's result taken from the unit; a pod log connection is reopened after 10 seconds of silence, or this long if it is shorter |
 
 ## Recovery times
 
@@ -188,7 +188,12 @@ healthy database finds none.
   writes more than the node's `containerLogMaxSize` (10 MiB by default) while nobody is reading
   loses the events in between that were not saved before its controller was lost; the final
   artifacts are written last and are in the current file. A gap shows up as missing counters
-  in the job's events.
+  in the job's events, and the job's explanation says how many were lost.
+- The kubelet also leaves a followed log behind when the file rotates while the follow is still
+  reading its way through it, as a resumed read is at first: the follow goes silent at the end
+  of the old file. `PodLogStream` reopens a log that is silent for 10 seconds, which moves it to
+  the current file before that rotates too, unless the job writes a whole log file in that
+  time. Raising `containerLogMaxSize` on the nodes that run job pods narrows both windows.
 - A job that ran through a work unit in a control node's own receptor (project updates,
   playbooks on a hybrid node) cannot be read once that node is gone; it is re-queued when
   that is safe and failed otherwise.

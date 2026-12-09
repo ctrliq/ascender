@@ -415,7 +415,11 @@ def test_a_connection_is_closed_before_it_is_handed_back():
 
 
 def test_an_idle_follow_is_reopened_from_the_last_line(settings):
-    """A log connection silent past JOB_MONITOR_STREAM_IDLE_SECONDS times out and is reopened, so a dead one cannot hang the read."""
+    """
+    A log connection silent past FOLLOW_IDLE_SECONDS times out and is reopened, so a dead one cannot
+    hang the read, and a follow the kubelet left behind in a rotated log file is moved on to the
+    current one before that is rotated away as well.
+    """
     settings.JOB_MONITOR_STREAM_IDLE_SECONDS = 120
     timeout = ReadTimeoutError(None, '/log', 'Read timed out.')
     first = [stamped([b'{"counter": 1}\n'], second=7), timeout]
@@ -427,7 +431,8 @@ def test_an_idle_follow_is_reopened_from_the_last_line(settings):
     assert json.loads(stream.readline())['counter'] == 1
     assert json.loads(stream.readline())['counter'] == 2
     assert stream.readline() == b''
-    assert api.log_calls[0]['_request_timeout'] == (settings.ASCENDER_CONTAINER_GROUP_K8S_API_TIMEOUT, 120)
+    assert api.log_calls[0]['_request_timeout'] == (settings.ASCENDER_CONTAINER_GROUP_K8S_API_TIMEOUT, streams.FOLLOW_IDLE_SECONDS)
+    assert streams.FOLLOW_IDLE_SECONDS < 30  # well inside the time a busy job takes to fill a 10 MiB log file
     assert api.log_calls[1]['follow'] is True and api.log_calls[1]['since_time'] == '2026-11-10T09:00:07Z'
 
 
@@ -562,3 +567,33 @@ def test_a_unit_stream_marks_its_reader_waiting_only_inside_a_read():
     assert stream.readline() == b'{"counter": 1}\n'
     assert seen[0] is not None and stream._waiting_since is None
     assert stream.bytes_read == len(b'{"counter": 1}\n')
+
+
+class BrokenSockFile(io.BytesIO):
+    def readline(self, *args):
+        raise ConnectionResetError('receptor went away')
+
+
+@pytest.mark.parametrize(
+    'payload, interrupted, cut',
+    [
+        (b'{"status": "running"}\n{"eof": true}', False, False),  # the worker's end: its eof line has no newline
+        (b'{"status": "running"}\n', False, True),  # receptor exited: the next read comes back empty
+        (b'{"status": "running"}\n{"event": "runner_on_ok", "cou', False, True),  # cut in the middle of a line
+        (b'{"status": "running"}\n', True, False),  # this side took the stream away
+        (BrokenSockFile(), False, True),
+    ],
+)
+def test_a_unit_stream_tells_a_stream_that_broke_off_from_one_the_worker_ended(payload, interrupted, cut):
+    stream = ReceptorUnitStream(mock.Mock(log_format='job 7'), FakeReceptorCtl(), 'u1')
+    stream.sockfile = payload if isinstance(payload, io.BytesIO) else io.BytesIO(payload)
+    try:
+        while True:
+            line = stream.readline()
+            if not line or b'"eof"' in line or not line.endswith(b'\n'):
+                break
+    except OSError:
+        pass
+    if interrupted:
+        stream._interrupted = True
+    assert stream.cut is cut

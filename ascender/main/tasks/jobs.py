@@ -1,4 +1,5 @@
 # Python
+import bisect
 from collections import OrderedDict
 import contextlib
 import errno
@@ -68,6 +69,7 @@ from ascender.main.tasks.callback import (
     RunnerCallbackForInventoryUpdate,
     RunnerCallbackForProjectUpdate,
     RunnerCallbackForSystemJob,
+    persisted_event_counters,
 )
 from ascender.main.tasks.signals import with_signal_handling, signal_callback
 from ascender.main.tasks.receptor import AWXReceptorJob
@@ -772,7 +774,7 @@ class BaseTask(object):
             return
         job.log_lifecycle('monitor_detached')
         JobMonitorLease.objects.release(job, self.owner_task_id)
-        logger.warning(f'{job.log_format}: detached from work unit {receptor_job.unit_id} on shutdown; the next job monitor sweep resumes it')
+        logger.warning(f'{job.log_format}: detached from work unit {receptor_job.unit_id} {receptor_job.detach_reason}; the next job monitor sweep resumes it')
 
     def _resumed_finished_at(self):
         """
@@ -901,6 +903,39 @@ class BaseTask(object):
             if status == 'timeout':
                 status = 'failed'
         return status, rc
+
+    def _note_missing_events(self, stream):
+        """
+        Say so on the job when the resumed read could not get all of its events: some were neither
+        saved before nor in the output that was left to read. The usual cause is a pod log that
+        the kubelet rotated before they were read, since the log API serves only the current file.
+        """
+        callback = self.runner_callback
+        # The saved events count too: a gap between them is a loss even when what was left of the
+        # output held no event past them.
+        highest = max(callback.highest_counter, callback.persisted_ranges[-1][1] if callback.persisted_ranges else 0)
+        missing = highest - callback.event_ct
+        if missing <= 0:
+            return
+        # The saved events were counted when the read began. A receiver still working through what
+        # the previous reader dispatched may have saved more since, so count again before saying so.
+        ranges, saved = persisted_event_counters(self.instance)
+        firsts = [first for first, last in ranges]
+
+        def is_saved(counter):
+            at = bisect.bisect_right(firsts, counter) - 1
+            return at >= 0 and counter <= ranges[at][1]
+
+        held = saved + sum(1 for counter in set(callback.dispatched_counters) if not is_saved(counter))
+        highest = max(highest, ranges[-1][1] if ranges else 0)
+        missing = highest - held
+        if missing <= 0:
+            return
+        why = ''
+        if stream.kind == 'pod':
+            why = ' They were in a part of the pod log that the kubelet had rotated away (see containerLogMaxSize) before it could be read.'
+        logger.warning(f'{self.instance.log_format}: {missing} of its {highest} events could not be read on resuming')
+        callback.delay_update(job_explanation=f'{missing} of the job\'s {highest} events were lost while its output was not being read.{why}')
 
     def _cancel_flag_set(self, pk):
         return bool(self.model.objects.filter(pk=pk).values_list('cancel_flag', flat=True).first())
@@ -1048,6 +1083,11 @@ class BaseTask(object):
             self.lost_ownership = True
             logger.warning(f'{job.log_format}: another task took over its monitoring; this task stands down without finalizing')
             return
+        try:
+            self._note_missing_events(plan.stream)
+        except Exception:
+            # Only a diagnostic: the lease is gone, and nothing may keep the job from being finished now
+            logger.exception(f'{job.log_format}: could not tell whether any of its events were lost')
         if receptor_job.eof_held:
             self.runner_callback.finished_callback(None)
         try:
