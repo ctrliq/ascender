@@ -301,15 +301,11 @@ func (d *Dispatcher) unitGivenUp(ctx context.Context, j *monitoredJob, reason st
 // startResume runs resume_job for a claimed job in the background.
 func (d *Dispatcher) startResume(id int64, taskID string) {
 	jobCtx, cancel := context.WithCancel(d.runCtx)
-	d.mu.Lock()
-	d.running[id] = cancel
-	d.mu.Unlock()
+	registered := d.register(id, cancel)
 	d.tasks.Add(1)
 	go func() {
 		defer func() {
-			d.mu.Lock()
-			delete(d.running, id)
-			d.mu.Unlock()
+			d.unregister(id, registered)
 			cancel()
 			d.tasks.Done()
 			d.poke()

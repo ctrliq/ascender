@@ -165,3 +165,26 @@ func TestPodLogIdle(t *testing.T) {
 		t.Errorf("podLogIdle = %v", got)
 	}
 }
+
+// A launch that detached from its work while this process goes on leaves
+// the job to the sweep, which may resume it here before the launch has
+// cleaned up: the launch's cleanup leaves the resumed task registered, so
+// a cancel, direct or by the cancel-flag poll, still reaches it.
+func TestUnregisterLeavesATaskRegisteredAgain(t *testing.T) {
+	d := &Dispatcher{}
+	var launchCanceled, resumeCanceled bool
+	launch := d.register(7, func() { launchCanceled = true })
+	resume := d.register(7, func() { resumeCanceled = true })
+	d.unregister(7, launch)
+	if !d.isRunning(7) || len(d.runningIDs()) != 1 {
+		t.Fatal("the launch's cleanup took the resumed task with it")
+	}
+	d.cancel(7)
+	if !resumeCanceled || launchCanceled {
+		t.Errorf("cancel reached the launch %v, the resume %v", launchCanceled, resumeCanceled)
+	}
+	d.unregister(7, resume)
+	if d.isRunning(7) {
+		t.Error("the resume's cleanup left it registered")
+	}
+}

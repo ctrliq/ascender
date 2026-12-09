@@ -40,8 +40,10 @@ type Dispatcher struct {
 	wake chan struct{}
 	wfMu sync.Mutex
 
-	mu      sync.Mutex
-	running map[int64]context.CancelFunc
+	mu sync.Mutex
+	// running are the tasks this process runs, each under the entry that
+	// registered it (see register).
+	running map[int64]*runningTask
 	// blocked are pending jobs no instance group had room for; they are
 	// tried again once a job finishes.
 	blocked map[int64]bool
@@ -147,7 +149,7 @@ func (d *Dispatcher) Run(ctx context.Context) error {
 	if d.Workers <= 0 {
 		d.Workers = 2
 	}
-	d.running = map[int64]context.CancelFunc{}
+	d.running = map[int64]*runningTask{}
 	d.blocked = map[int64]bool{}
 	d.runCtx, d.base = ctx, context.WithoutCancel(ctx)
 	d.detectMonitor(d.base)
@@ -242,9 +244,38 @@ func (d *Dispatcher) listen(ctx context.Context, poke func()) {
 func (d *Dispatcher) cancel(id int64) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if c, ok := d.running[id]; ok {
-		c()
+	if t, ok := d.running[id]; ok {
+		t.cancel()
 	}
+}
+
+// runningTask is a task this process runs, and what stops it.
+type runningTask struct{ cancel context.CancelFunc }
+
+// register makes cancel what stops task id here, until unregister is
+// given the entry it returns.
+func (d *Dispatcher) register(id int64, cancel context.CancelFunc) *runningTask {
+	t := &runningTask{cancel: cancel}
+	d.mu.Lock()
+	if d.running == nil {
+		d.running = map[int64]*runningTask{}
+	}
+	d.running[id] = t
+	d.mu.Unlock()
+	return t
+}
+
+// unregister forgets task id if t is still what stops it. A task can be
+// registered again before the one before it has cleaned up: a launch that
+// detached from its work while this process goes on leaves the job to the
+// sweep, which may resume it here at once, and the launch's cleanup must
+// not take the resumed task's cancel with it.
+func (d *Dispatcher) unregister(id int64, t *runningTask) {
+	d.mu.Lock()
+	if d.running[id] == t {
+		delete(d.running, id)
+	}
+	d.mu.Unlock()
 }
 
 // cancelEverywhere stops a job whose cancel_flag is set, wherever it runs:
@@ -362,17 +393,8 @@ func (d *Dispatcher) runInline(jobCtx context.Context, id int64, run func(contex
 		}
 		return nil
 	}
-	d.mu.Lock()
-	if d.running == nil {
-		d.running = map[int64]context.CancelFunc{}
-	}
-	d.running[id] = cancel
-	d.mu.Unlock()
-	defer func() {
-		d.mu.Lock()
-		delete(d.running, id)
-		d.mu.Unlock()
-	}()
+	t := d.register(id, cancel)
+	defer d.unregister(id, t)
 	return run(ctx)
 }
 
@@ -472,9 +494,7 @@ func (d *Dispatcher) claimNext(ctx context.Context, sem chan struct{}) bool {
 	// A job's context ends on a cancel and on a shutdown, which the
 	// run tells apart by the cancel flag (_cancel_requested).
 	jobCtx, cancel := context.WithCancel(ctx)
-	d.mu.Lock()
-	d.running[id] = cancel
-	d.mu.Unlock()
+	registered := d.register(id, cancel)
 	d.tasks.Add(1)
 	// The slot is the goroutine's to give back now.
 	held = false
@@ -485,9 +505,7 @@ func (d *Dispatcher) claimNext(ctx context.Context, sem chan struct{}) bool {
 	go func(id int64) {
 		defer func() {
 			<-sem
-			d.mu.Lock()
-			delete(d.running, id)
-			d.mu.Unlock()
+			d.unregister(id, registered)
 			cancel()
 			d.tasks.Done()
 		}()
