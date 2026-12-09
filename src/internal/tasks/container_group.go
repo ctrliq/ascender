@@ -877,6 +877,9 @@ type streamResult struct {
 	// or fails before it, inside a line or inside the artifacts archive,
 	// was cut, whatever happened to the job (ReceptorUnitStream.cut).
 	cut bool
+	// workerStatus is the last status the worker reported, which an error
+	// reading what followed does not overwrite as it does Status.
+	workerStatus string
 }
 
 // endTracker notes that the reader under the streamer came to its end or
@@ -928,6 +931,7 @@ func processWorkerStream(r io.Reader, art string, onStatus func(map[string]any),
 			st, _ := data["status"].(string)
 			if workerStatuses[st] {
 				res.Status = st
+				res.workerStatus = st
 			}
 			if rc, ok := data["rc"]; ok && rc != nil {
 				res.RC = int(toInt(rc))

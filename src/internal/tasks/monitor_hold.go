@@ -279,7 +279,7 @@ func (h *monitorHold) onShutdown(w workReader, drain func(string) streamResult) 
 // worker that never started, a job without a lease), work that is over,
 // and a cancel the worker reported end here as before.
 func (h *monitorHold) leaveCutStream(ctx context.Context, w workReader, sr streamResult) bool {
-	if h.resuming || !sr.cut || sr.Status == "canceled" || w.live == nil || !h.leased || !h.canDetach || !h.workerStarted.Load() {
+	if h.resuming || !sr.cut || sr.workerStatus == "canceled" || w.live == nil || !h.leased || !h.canDetach || !h.workerStarted.Load() {
 		return false
 	}
 	var why string

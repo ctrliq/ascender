@@ -81,6 +81,8 @@ func TestReadWorkLeavesACutStreamToTheNextMonitor(t *testing.T) {
 		{name: "no lease", in: stream, live: running, notLeased: true, want: readDone},
 		{name: "a resumed read", in: stream, live: running, resuming: true, want: readDone},
 		{name: "the worker reported a cancel", in: stream + `{"status": "canceled"}` + "\n", live: running, want: readDone},
+		{name: "a cancel, then a line cut off", in: stream + `{"status": "canceled"}` + "\n" + `{"event": "runner_on_ok", "cou`, live: running, want: readDone},
+		{name: "a cancel, then a short archive", in: stream + `{"status": "canceled"}` + "\n" + `{"zipfile": 3000}` + "\n" + "UEsDBBQAAAAI", live: running, want: readDone},
 		{name: "the worker's end", in: stream + `{"status": "successful", "rc": 0}` + "\n" + `{"eof": true}`, live: running, want: readDone},
 	}
 	for _, c := range cases {
