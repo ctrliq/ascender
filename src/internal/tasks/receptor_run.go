@@ -297,6 +297,13 @@ func (p *receptorRun) run(jobCtx context.Context) (podResult, error) {
 	}
 	cr := &countingReader{r: results}
 	w := workReader{r: cr, interrupt: func() { _ = results.Close() }, stalled: unitStalled(p.rc, unit, cr),
+		live: func() (bool, error) {
+			ws, err := p.rc.WorkStatus(unit)
+			if err != nil {
+				return false, err
+			}
+			return receptor.ActiveStates[ws.StateName], nil
+		},
 		stop: func() bool {
 			// _stop_work: the unit is cancelled, then the stream dropped.
 			if err := p.rc.Cancel(unit); err != nil {

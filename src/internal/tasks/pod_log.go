@@ -26,11 +26,35 @@ import (
 // line, which lets a dropped connection resume in place: it reopens from
 // the second of the last line delivered and skips what that repeats,
 // counting the lines delivered at the last timestamp. A connection silent
-// for JOB_MONITOR_STREAM_IDLE_SECONDS is reopened the same way.
+// for followIdle (at most JOB_MONITOR_STREAM_IDLE_SECONDS) is reopened the
+// same way, so a connection that died without being closed cannot hold
+// the read forever.
+//
+// That reopen is short on purpose. The kubelet rotates a container's log
+// file once it reaches its containerLogMaxSize (10 MiB by default), and
+// the log API serves only the current file. A follow that is still
+// reading its way through the old file when that happens, as a resumed
+// read always is at first, reads the old file to its end and then goes
+// silent: the kubelet never moves it to the new file. It wakes up only at
+// the next rotation, in the file after that, or ends when the container
+// exits, and everything in between is gone from the API. Reopened while
+// that file is still the current one, the log is served from its start,
+// and nothing is lost.
 
 // workerContainer is the container receptor streamed, which the pod spec
 // must contain.
 const workerContainer = "worker"
+
+// followIdle is how long a followed log may stay silent before it is
+// reopened (see above). A reopen is one log request, from the last line's
+// second: a playbook that is quiet for a while costs one this often.
+const followIdle = 10 * time.Second
+
+// podLogIdle is followIdle, or JOB_MONITOR_STREAM_IDLE_SECONDS if that is
+// shorter.
+func podLogIdle() time.Duration {
+	return min(followIdle, monitorConfig().streamIdle)
+}
 
 // followReopenPause is how long to wait before reopening a followed log
 // the kubelet ended while the pod still looks live.
@@ -318,7 +342,7 @@ func (s *podSource) open(ctx context.Context, follow bool) (workReader, error) {
 			return workReader{}, err
 		}
 	}
-	r := &podLogReader{src: s, ctx: ctx, follow: follow, idle: monitorConfig().streamIdle}
+	r := &podLogReader{src: s, ctx: ctx, follow: follow, idle: podLogIdle()}
 	if err := r.openStream(""); err != nil {
 		return workReader{}, err
 	}

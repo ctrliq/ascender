@@ -71,6 +71,25 @@ two apart. On a shutdown (`onShutdown` in `monitor_hold.go`):
 `ascender-task` waits up to `ASCENDER_SHUTDOWN_TIMEOUT` seconds for its tasks
 to detach, re-queue or stop before it exits.
 
+**A stream that breaks off.** The worker always ends its output with an
+`eof` line. A launch whose stream ends or fails before that line, cut
+between lines, inside one or inside the artifacts archive, without this
+task having closed it, may have lost only its connection to work that goes
+on. On Kubernetes this is what a rollout does: every container of the task
+pod is told to stop at once, and receptor, in a container of its own, exits
+straight away and takes the stream with it, often before `ascender-task`
+has had its own signal. So when the worker had started and the job is one a
+shutdown would detach, the task asks whether the work still runs (the
+unit's state, or the pod's for a container group pod, whose attach session
+can also break off on its own). If it does, or the question cannot be put
+because receptor is gone, the task detaches as on a shutdown, logging that
+the stream broke off and why (`leaveCutStream` in `monitor_hold.go`), and the
+next sweep reads the rest. Otherwise, and for project updates, work whose
+worker never started, and a cancel the worker reported, the job ends as
+before, with "Unexpected empty line encountered during worker stream." A
+whole line that is not JSON is the worker's own fault, not a cut, and fails
+the job.
+
 **Re-queueing.** A re-queued job (`requeueJob`) goes back to `pending` with
 its controller, execution node, `work_unit_id`, task id and start time
 cleared, and the explanation "The job was re-queued because ...". It keeps
@@ -117,8 +136,10 @@ its output survived:
 | through a unit on a control or hybrid node that is gone | The output is lost: the job is re-queued if nothing ran, or if it is an inventory or project update, which repeat safely; failed otherwise. |
 
 The pod log is read with the Kubernetes log API with timestamps. A
-connection that drops, or stays silent for `JOB_MONITOR_STREAM_IDLE_SECONDS`,
-is reopened from the last line's timestamp, skipping the lines it repeats.
+connection that drops, or stays silent for 10 seconds (or
+`JOB_MONITOR_STREAM_IDLE_SECONDS` if that is shorter), is reopened from the
+last line's timestamp, skipping the lines it repeats. The reopen is short
+on purpose: see the log rotation entries under Limits.
 
 Other outcomes of the plan:
 
@@ -241,7 +262,7 @@ not API settings. Values must be positive integers (the two counts may be
 | `JOB_MONITOR_RETRY_SECONDS` | 30 | How long a resume puts a job off when its output is not reachable yet or could not be read |
 | `JOB_MONITOR_MAX_DEFERRALS` | 120 | How many such waits before the job is failed |
 | `JOB_MONITOR_WEDGE_SECONDS` | 60 | A silent, running pod whose container started longer ago than this never received its payload: it is deleted and its job re-queued |
-| `JOB_MONITOR_STREAM_IDLE_SECONDS` | 120 | A work unit stream that waits this long for bytes after its unit finished, short of the unit's stdout size, is abandoned and the job's result taken from the unit; a pod log connection silent this long is reopened |
+| `JOB_MONITOR_STREAM_IDLE_SECONDS` | 120 | A work unit stream that waits this long for bytes after its unit finished, short of the unit's stdout size, is abandoned and the job's result taken from the unit; a pod log connection is reopened after 10 seconds of silence, or this long if it is shorter |
 | `ASCENDER_CONTAINER_GROUP_POD_PENDING_TIMEOUT` | `2h` | How long a resume waits for a pending pod (a Go duration such as `90m`); also passed to receptor as `pod_pending_timeout` for pods behind a mesh node |
 | `ASCENDER_SHUTDOWN_TIMEOUT` | 30 | How many seconds a stopping `ascender-task` waits for its tasks to detach, re-queue or stop |
 
@@ -282,7 +303,18 @@ have reached `0233` before Ascender will use it.
   by default) while nobody is reading loses the events in between that were
   not saved before its controller was lost; the final artifacts are written
   last and are in the current file. A gap shows up as missing counters in the
-  job's events.
+  job's events, and the job's explanation says how many were lost: "N of the
+  job's M events were lost while its output was not being read." The count
+  is taken just before the job finishes, from the events saved by then and
+  those the resume read, so events the previous reader saved late are not
+  counted as lost; a failure to count is logged and does not hold up the job.
+- The kubelet also leaves a followed log behind when the file rotates while
+  the follow is still reading its way through it, as a resumed read is at
+  first: the follow goes silent at the end of the old file and is never
+  moved to the new one. A pod log silent for 10 seconds is reopened, which
+  moves it to the current file before that rotates too, unless the job
+  writes a whole log file in that time. Raising `containerLogMaxSize` on the
+  nodes that run job pods narrows both windows.
 - Local container runs are not covered (see above).
 - The post-run hooks are not resumed. If the task running them dies, the job
   no longer has a lease and is failed by the reapers.

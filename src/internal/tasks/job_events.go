@@ -60,6 +60,8 @@ type jobEventSink struct {
 	// persisted are the counters of events a resumed read finds saved
 	// already, which are not dispatched again.
 	persisted map[int64]bool
+	// tally is what a resumed read came across (see noteLostEvents).
+	tally resumeTally
 	// wrapup is when the wrapup event was created, on the execution
 	// node's clock.
 	wrapup time.Time
@@ -83,6 +85,13 @@ func (s *jobEventSink) resumeFrom(persisted map[int64]bool) {
 	s.persisted = persisted
 	s.count = int64(len(persisted))
 	s.mu.Unlock()
+}
+
+// resumeTally is what the resumed read came across.
+func (s *jobEventSink) resumeTally() resumeTally {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.tally.copy()
 }
 
 // wrapupCreated is when the wrapup event was created (zero if none came).
@@ -268,6 +277,9 @@ func (s *jobEventSink) handle(ev runnerEvent) {
 		s.emitEvent(e)
 	}
 	s.mu.Lock()
+	if s.persisted != nil {
+		s.tally.saw(e.Counter, !s.persisted[e.Counter])
+	}
 	if event == "playbook_on_stats" {
 		s.wrapup = e.Created
 	}
