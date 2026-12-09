@@ -579,7 +579,9 @@ func (p *podRun) live() (bool, error) {
 	if pod.Status.Phase != "Pending" && pod.Status.Phase != "Running" {
 		return false, nil
 	}
-	return !pod.terminated(), nil
+	// The container attached to, which a pod spec override may name
+	// other than worker.
+	return !pod.containerTerminated(p.container), nil
 }
 
 // deletePodOK deletes the pod; false when it could not be.

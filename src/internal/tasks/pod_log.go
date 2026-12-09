@@ -112,6 +112,17 @@ func (p *kubePod) terminated() bool {
 	return i >= 0 && p.Status.ContainerStatuses[i].State.Terminated != nil
 }
 
+// containerTerminated reports whether the container named name has
+// finished; one with no status yet has not.
+func (p *kubePod) containerTerminated(name string) bool {
+	for _, cs := range p.Status.ContainerStatuses {
+		if cs.Name == name {
+			return cs.State.Terminated != nil
+		}
+	}
+	return false
+}
+
 func (p *kubePod) startedAt() *time.Time {
 	i := p.workerStatus()
 	if i < 0 || p.Status.ContainerStatuses[i].State.Running == nil {

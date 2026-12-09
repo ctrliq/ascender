@@ -138,6 +138,14 @@ func TestKubePodStatus(t *testing.T) {
 	if !p.terminated() || p.exitCode() != 3 {
 		t.Errorf("terminated %v exit %d", p.terminated(), p.exitCode())
 	}
+	// A launch attaches to the first container, which a pod spec override
+	// may name other than worker: its own status is what says it runs.
+	p.Status.ContainerStatuses = append(p.Status.ContainerStatuses, p.Status.ContainerStatuses[0])
+	p.Status.ContainerStatuses[1].Name = "runner"
+	p.Status.ContainerStatuses[1].State.Terminated = nil
+	if p.containerTerminated("runner") || !p.containerTerminated("worker") || p.containerTerminated("missing") {
+		t.Errorf("containerTerminated runner %v worker %v missing %v", p.containerTerminated("runner"), p.containerTerminated("worker"), p.containerTerminated("missing"))
+	}
 }
 
 // A line longer than the limit ends the read with errLineTooLong rather
