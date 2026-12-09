@@ -307,7 +307,8 @@ have reached `0233` before Ascender will use it.
   job's M events were lost while its output was not being read." The count
   is taken just before the job finishes, from the events saved by then and
   those the resume read, so events the previous reader saved late are not
-  counted as lost; a failure to count is logged and does not hold up the job.
+  counted as lost. A count that fails, or takes longer than 30 seconds, is
+  logged and skipped, and does not hold up the job.
 - The kubelet also leaves a followed log behind when the file rotates while
   the follow is still reading its way through it, as a resumed read is at
   first: the follow goes silent at the end of the old file and is never

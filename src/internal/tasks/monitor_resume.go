@@ -505,6 +505,10 @@ func lostEvents(t resumeTally, saved map[int64]bool) (missing, highest int64) {
 	return highest - held, highest
 }
 
+// lostEventsCountTimeout bounds the count of a resumed job's saved events
+// that noteLostEvents makes.
+const lostEventsCountTimeout = 30 * time.Second
+
 // noteLostEvents is _note_missing_events: the job says so when the resumed
 // read could not get all of its events, some being neither saved before
 // nor in the output that was left to read. The usual cause is a pod log
@@ -518,7 +522,11 @@ func (d *Dispatcher) noteLostEvents(ctx context.Context, j *monitoredJob, rs res
 			d.Log.ErrorContext(ctx, fmt.Sprintf("unified job %d: could not tell whether any of its events were lost", j.id), "panic", p)
 		}
 	}()
-	saved, err := d.persistedCounters(ctx, j)
+	// The lease is retired already: a count that does not come back in
+	// time is skipped rather than holding up the job's end.
+	cctx, cancel := context.WithTimeout(ctx, lostEventsCountTimeout)
+	defer cancel()
+	saved, err := d.persistedCounters(cctx, j)
 	if err != nil {
 		d.Log.WarnContext(ctx, fmt.Sprintf("unified job %d: could not tell whether any of its events were lost", j.id), "err", err)
 		return
