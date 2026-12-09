@@ -79,6 +79,29 @@ export default ({
         />
       );
       break;
+    case 'stylesheet':
+      // A custom theme is a whole CSS file, which as a plain string detail
+      // would be one unbroken run of text down the page.
+      detail = value ? (
+        <CodeDetail
+          dataCy={id}
+          helpText={helpText}
+          label={label}
+          mode="css"
+          rows={8}
+          value={String(value)}
+        />
+      ) : (
+        <Detail
+          alwaysVisible
+          dataCy={id}
+          helpText={helpText}
+          isNotConfigured
+          label={label}
+          value={t`Not configured`}
+        />
+      );
+      break;
     case 'image':
       detail = (
         <Detail

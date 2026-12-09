@@ -33,6 +33,7 @@ import {
 import { json } from '@codemirror/lang-json';
 import { yaml } from '@codemirror/lang-yaml';
 import { jinja2 } from '@codemirror/legacy-modes/mode/jinja2';
+import { css } from '@codemirror/legacy-modes/mode/css';
 
 import { useLingui } from '@lingui/react/macro';
 
@@ -74,9 +75,10 @@ const saveHeight = (id: string | undefined, height: string | null) => {
 /**
  * The languages the editor knows, named as the UI names them rather than as
  * the editor does: javascript is the JSON half of the variables toggle, and
- * is highlighted as JSON, which is what ace did with it too.
+ * is highlighted as JSON, which is what ace did with it too. css is for the
+ * stylesheet an administrator uploads as a custom theme.
  */
-export type CodeEditorMode = 'javascript' | 'yaml' | 'jinja2' | 'json';
+export type CodeEditorMode = 'javascript' | 'yaml' | 'jinja2' | 'json' | 'css';
 
 /**
  * Editing, and the cues that only mean something while editing: a read-only
@@ -98,6 +100,7 @@ const languages: Record<CodeEditorMode, () => Extension> = {
   json,
   yaml,
   jinja2: () => StreamLanguage.define(jinja2),
+  css: () => StreamLanguage.define(css),
 };
 
 /**
