@@ -700,6 +700,8 @@ type invEventSink struct {
 	done    chan struct{}
 	// persisted are the counters of events a resumed read finds saved.
 	persisted map[int64]bool
+	// tally is what a resumed read came across (see noteLostEvents).
+	tally resumeTally
 	// throttle holds back websocket messages over MAX_WEBSOCKET_EVENT_RATE.
 	throttle *wsThrottle
 }
@@ -710,6 +712,13 @@ func (s *invEventSink) resumeFrom(persisted map[int64]bool) {
 	s.persisted = persisted
 	s.count = int64(len(persisted))
 	s.mu.Unlock()
+}
+
+// resumeTally is what the resumed read came across.
+func (s *invEventSink) resumeTally() resumeTally {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.tally.copy()
 }
 
 // abandon stores what was received and stops without the summary.
@@ -778,6 +787,9 @@ func (s *invEventSink) handle(ev runnerEvent) {
 	}
 	if e.endLine > s.line {
 		s.line = e.endLine
+	}
+	if s.persisted != nil {
+		s.tally.saw(e.counter, !s.persisted[e.counter])
 	}
 	if !s.persisted[e.counter] {
 		e.skipWS = !s.throttle.emit("verbose", e.stdout, e.startLine, e.endLine)

@@ -56,6 +56,9 @@ type monitorHold struct {
 	outcome readOutcome
 	// reason is why the job is re-queued.
 	reason string
+	// detachReason is why the job was left to the next monitor, for the
+	// log; "" is a shutdown.
+	detachReason string
 }
 
 // newHold is the hold of a task that runs job id under its current task id.
@@ -139,6 +142,9 @@ type workReader struct {
 	stop func() bool
 	// stalled reports a finished unit whose output stopped arriving.
 	stalled func(idle time.Duration) bool
+	// live reports whether the work still runs, for a launch whose
+	// stream broke off; an error is a question that could not be put.
+	live func() (bool, error)
 }
 
 // readWork is AWXReceptorJob.process_stream: ansible-runner's processor
@@ -194,6 +200,9 @@ func (h *monitorHold) readWork(jobCtx, ctx context.Context, w workReader, art st
 					}
 					return sr
 				})
+			}
+			if h.leaveCutStream(ctx, w, sr) {
+				return sr
 			}
 			h.outcome = readDone
 			return sr
@@ -257,6 +266,43 @@ func (h *monitorHold) onShutdown(w workReader, drain func(string) streamResult) 
 	return drain("canceled")
 }
 
+// leaveCutStream is _leave_cut_stream: a launch whose output stream broke
+// off while its work may still be running leaves the job to the next
+// monitor (true), as a shutdown would have. On a Kubernetes rollout every
+// container of the task pod is told to stop at once: receptor, in its own
+// container, exits at once and takes the stream with it, while this task
+// may not have had its own signal yet. Whether the work goes on is for the
+// work to say, and with receptor gone nothing here can tell, so the job is
+// left to the sweep, which reads the rest from wherever the output
+// survived, or finds the work over and finishes the job from that. Work
+// that a shutdown would not leave running either (a project update, a
+// worker that never started, a job without a lease), work that is over,
+// and a cancel the worker reported end here as before.
+func (h *monitorHold) leaveCutStream(ctx context.Context, w workReader, sr streamResult) bool {
+	if h.resuming || !sr.cut || sr.workerStatus == "canceled" || w.live == nil || !h.leased || !h.canDetach || !h.workerStarted.Load() {
+		return false
+	}
+	var why string
+	live, err := w.live()
+	switch {
+	case err != nil:
+		why = fmt.Sprintf("its work could not be asked whether it still runs (%v)", err)
+	case !live:
+		return false
+	default:
+		why = "its work is still running"
+	}
+	if !h.workerStartedRecorded.Load() {
+		// The sweep resumes work whose worker started, so that goes on the
+		// lease first.
+		h.recordWorkerStarted(ctx)
+	}
+	h.outcome = readDetached
+	h.detachReason = "after its output stream broke off (" + why + ")"
+	h.d.Log.WarnContext(ctx, fmt.Sprintf("unified job %d: its output stream broke off and %s; leaving it to the next job monitor", h.jobID, why))
+	return true
+}
+
 // shutdownBeforeReading answers a shutdown that came before the worker's
 // output could be read (while the pod was starting): the work never had
 // its payload, so the job runs again unless it cannot.
@@ -313,7 +359,7 @@ func (h *monitorHold) endWithoutFinalizing(ctx context.Context) {
 	case readDetached:
 		h.d.lifecycle(ctx, h.jobID, "monitor_detached")
 		h.d.leaseRelease(ctx, h.jobID, h.owner)
-		h.d.Log.WarnContext(ctx, fmt.Sprintf("unified job %d: detached from its work on shutdown; the next job monitor sweep resumes it", h.jobID))
+		h.d.Log.WarnContext(ctx, fmt.Sprintf("unified job %d: detached from its work %s; the next job monitor sweep resumes it", h.jobID, orStr(h.detachReason, "on shutdown")))
 	case readLost:
 		h.d.Log.WarnContext(ctx, fmt.Sprintf("unified job %d: its monitoring was taken over by another task; this task stands down without finalizing or releasing anything", h.jobID))
 	}

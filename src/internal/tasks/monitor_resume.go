@@ -301,15 +301,11 @@ func (d *Dispatcher) unitGivenUp(ctx context.Context, j *monitoredJob, reason st
 // startResume runs resume_job for a claimed job in the background.
 func (d *Dispatcher) startResume(id int64, taskID string) {
 	jobCtx, cancel := context.WithCancel(d.runCtx)
-	d.mu.Lock()
-	d.running[id] = cancel
-	d.mu.Unlock()
+	registered := d.register(id, cancel)
 	d.tasks.Add(1)
 	go func() {
 		defer func() {
-			d.mu.Lock()
-			delete(d.running, id)
-			d.mu.Unlock()
+			d.unregister(id, registered)
 			cancel()
 			d.tasks.Done()
 			d.poke()
@@ -333,6 +329,8 @@ type resumable interface {
 	handle(ev runnerEvent)
 	onStatus(st map[string]any)
 	artifactDir() string
+	// tally is what the read came across, for counting lost events.
+	tally() resumeTally
 	// finish runs the post-run hooks and writes the final status.
 	finish(status string, artifactsProcessed bool)
 	// abandon stops without finishing.
@@ -456,8 +454,98 @@ func (d *Dispatcher) resumeJob(jobCtx, ctx context.Context, id int64, taskID str
 		d.Log.WarnContext(ctx, fmt.Sprintf("unified job %d: another task took over its monitoring; this task stands down without finalizing", id))
 		return
 	}
+	d.noteLostEvents(ctx, j, rs, plan.stream)
 	plan.stream.release(ctx)
 	rs.finish(status, sr.ArtifactsProcessed)
+}
+
+// resumeTally is what a resumed read came across: the highest event
+// counter, saved before or not, and the counters it dispatched itself,
+// which may not be saved yet.
+type resumeTally struct {
+	highest    int64
+	dispatched map[int64]bool
+}
+
+func (t *resumeTally) saw(counter int64, dispatched bool) {
+	if counter > t.highest {
+		t.highest = counter
+	}
+	if dispatched {
+		if t.dispatched == nil {
+			t.dispatched = map[int64]bool{}
+		}
+		t.dispatched[counter] = true
+	}
+}
+
+func (t *resumeTally) copy() resumeTally {
+	c := resumeTally{highest: t.highest, dispatched: make(map[int64]bool, len(t.dispatched))}
+	for k := range t.dispatched {
+		c.dispatched[k] = true
+	}
+	return c
+}
+
+// lostEvents is how many of a job's events up to the highest counter
+// known are neither saved nor dispatched by the resumed read. The saved
+// events count towards the highest too: a gap between them is a loss even
+// when what was left of the output held no event past them.
+func lostEvents(t resumeTally, saved map[int64]bool) (missing, highest int64) {
+	highest = t.highest
+	held := int64(len(saved))
+	for c := range saved {
+		highest = max(highest, c)
+	}
+	for c := range t.dispatched {
+		if !saved[c] {
+			held++
+		}
+	}
+	return highest - held, highest
+}
+
+// lostEventsCountTimeout bounds the count of a resumed job's saved events
+// that noteLostEvents makes.
+const lostEventsCountTimeout = 30 * time.Second
+
+// noteLostEvents is _note_missing_events: the job says so when the resumed
+// read could not get all of its events, some being neither saved before
+// nor in the output that was left to read. The usual cause is a pod log
+// the kubelet rotated before they were read, since the log API serves
+// only the current file. The saved events are counted again, not taken
+// from when the read began: the task that read before may have saved more
+// meanwhile. Only a diagnostic: nothing here keeps the job from finishing.
+func (d *Dispatcher) noteLostEvents(ctx context.Context, j *monitoredJob, rs resumable, stream workSource) {
+	defer func() {
+		if p := recover(); p != nil {
+			d.Log.ErrorContext(ctx, fmt.Sprintf("unified job %d: could not tell whether any of its events were lost", j.id), "panic", p)
+		}
+	}()
+	// The lease is retired already: a count that does not come back in
+	// time is skipped rather than holding up the job's end.
+	cctx, cancel := context.WithTimeout(ctx, lostEventsCountTimeout)
+	defer cancel()
+	saved, err := d.persistedCounters(cctx, j)
+	if err != nil {
+		d.Log.WarnContext(ctx, fmt.Sprintf("unified job %d: could not tell whether any of its events were lost", j.id), "err", err)
+		return
+	}
+	missing, highest := lostEvents(rs.tally(), saved)
+	if missing <= 0 {
+		return
+	}
+	d.Log.WarnContext(ctx, fmt.Sprintf("unified job %d: %d of its %d events could not be read on resuming", j.id, missing, highest))
+	rs.explain(lostEventsExplanation(missing, highest, stream.kind()))
+}
+
+// lostEventsExplanation is the job explanation for events a resume lost.
+func lostEventsExplanation(missing, highest int64, kind string) string {
+	msg := fmt.Sprintf("%d of the job's %d events were lost while its output was not being read.", missing, highest)
+	if kind == "pod" {
+		msg += " They were in a part of the pod log that the kubelet had rotated away (see containerLogMaxSize) before it could be read."
+	}
+	return msg
 }
 
 // resumedStatus is _resumed_status: the job's final status from what the
@@ -671,6 +759,7 @@ type jobResume struct {
 }
 
 func (x *jobResume) handle(ev runnerEvent) { x.sink.handle(ev) }
+func (x *jobResume) tally() resumeTally    { return x.sink.resumeTally() }
 func (x *jobResume) abandon() {
 	x.sink.abandon()
 	x.cleanup()
@@ -771,6 +860,7 @@ type invResume struct {
 }
 
 func (x *invResume) handle(ev runnerEvent) { x.sink.handle(ev) }
+func (x *invResume) tally() resumeTally    { return x.sink.resumeTally() }
 func (x *invResume) abandon() {
 	x.sink.abandon()
 	x.cleanup()

@@ -563,6 +563,27 @@ func (p *podRun) waitRunning(ctx context.Context) error {
 
 func (p *podRun) deletePod() { p.deletePodOK() }
 
+// live reports whether the pod's worker still runs: an attach session can
+// break off while the pod goes on, and its log is then read by the next
+// monitor.
+func (p *podRun) live() (bool, error) {
+	ctx, cancel := context.WithTimeout(p.ctx, 30*time.Second)
+	defer cancel()
+	var pod kubePod
+	if err := p.kube.do(ctx, "GET", "/api/v1/namespaces/"+url.PathEscape(p.ns)+"/pods/"+url.PathEscape(p.name), nil, &pod); err != nil {
+		if isKube404(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if pod.Status.Phase != "Pending" && pod.Status.Phase != "Running" {
+		return false, nil
+	}
+	// The container attached to, which a pod spec override may name
+	// other than worker.
+	return !pod.containerTerminated(p.container), nil
+}
+
 // deletePodOK deletes the pod; false when it could not be.
 func (p *podRun) deletePodOK() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -706,7 +727,7 @@ func (p *podRun) run(jobCtx context.Context) (podResult, error) {
 		}
 	}()
 
-	w := workReader{r: stream.Stdout, interrupt: func() { stream.Close() }, stop: p.deletePodOK}
+	w := workReader{r: stream.Stdout, interrupt: func() { stream.Close() }, stop: p.deletePodOK, live: p.live}
 	if stopKeeper() {
 		// Another task took the job while the pod started: it reads it.
 		p.d.Log.Warn(fmt.Sprintf("unified job %d: its monitoring was taken over by another task while its pod started; this task stands down", p.jobID))
@@ -853,25 +874,55 @@ type streamResult struct {
 	events int
 	// readErr is why reading stopped, when that was not the stream's end.
 	readErr error
+	// cut: the stream broke off before the worker's closing eof line. The
+	// worker always ends its output with that line, so a stream that ends
+	// or fails before it, inside a line or inside the artifacts archive,
+	// was cut, whatever happened to the job (ReceptorUnitStream.cut).
+	cut bool
+	// workerStatus is the last status the worker reported, which an error
+	// reading what followed does not overwrite as it does Status.
+	workerStatus string
+}
+
+// endTracker notes that the reader under the streamer came to its end or
+// failed, which tells a stream that broke off from a bad line in one
+// that goes on.
+type endTracker struct {
+	r     io.Reader
+	ended bool
+}
+
+func (t *endTracker) Read(p []byte) (int, error) {
+	n, err := t.r.Read(p)
+	if err != nil {
+		t.ended = true
+	}
+	return n, err
 }
 
 // processWorkerStream is Processor.run: status lines, events (also kept
 // as job_events files), the artifacts and the eof.
 func processWorkerStream(r io.Reader, art string, onStatus func(map[string]any), handler func(runnerEvent), log func(string, ...any)) streamResult {
 	res := streamResult{podResult: podResult{runnerResult: runnerResult{Status: "error", RC: -1}}}
-	br := bufio.NewReaderSize(r, 1<<20)
+	tr := &endTracker{r: r}
+	br := bufio.NewReaderSize(tr, 1<<20)
 	for {
 		line, err := readLimitedLine(br, maxStreamLine)
 		if len(bytes.TrimSpace(line)) == 0 && err != nil {
 			if !isEOF(err) {
 				res.readErr = err
 			}
+			res.cut = !errors.Is(err, errLineTooLong)
 			return res
 		}
 		var data map[string]any
 		if jerr := json.Unmarshal(line, &data); jerr != nil {
 			res.Status = "error"
 			res.Explanation = fmt.Sprintf("Failed to JSON parse a line from worker stream. Error: %v Line with invalid JSON data: %s", jerr, truncate(string(line), 1000))
+			// A line that is not whole is where the stream broke off; a
+			// whole one that does not parse is the worker's, and a later
+			// read would find it again.
+			res.cut = err != nil
 			return res
 		}
 		switch {
@@ -882,6 +933,7 @@ func processWorkerStream(r io.Reader, art string, onStatus func(map[string]any),
 			st, _ := data["status"].(string)
 			if workerStatuses[st] {
 				res.Status = st
+				res.workerStatus = st
 			}
 			if rc, ok := data["rc"]; ok && rc != nil {
 				res.RC = int(toInt(rc))
@@ -902,6 +954,9 @@ func processWorkerStream(r io.Reader, art string, onStatus func(map[string]any),
 				if !errors.As(rerr, &ue) {
 					res.Status = "error"
 					res.Explanation = "Failed to read the artifacts from the worker stream: " + rerr.Error()
+					// The eof line always follows the archive: one that
+					// came up short because the stream ended was cut.
+					res.cut = tr.ended
 					return res
 				}
 				log("artifacts", "err", ue.err)
@@ -932,6 +987,7 @@ func processWorkerStream(r io.Reader, art string, onStatus func(map[string]any),
 			if !isEOF(err) {
 				res.readErr = err
 			}
+			res.cut = true
 			return res
 		}
 	}
