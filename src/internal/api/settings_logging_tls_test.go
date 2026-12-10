@@ -9,13 +9,11 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/ctrliq/ascender/internal/testpki"
 )
 
 func TestValidateTLSCertificates(t *testing.T) {
-	ca := testpki.NewCA(t, "zz ca")
-	leaf := ca.Issue(t, "a", testpki.Options{Client: true})
+	ca := newTestCA(t, "zz ca")
+	leaf := ca.Issue(t, "a", pkiOptions{Client: true})
 	bare := strings.Join(strings.Split(strings.TrimSpace(ca.PEM), "\n")[1:len(strings.Split(strings.TrimSpace(ca.PEM), "\n"))-1], "\n")
 	for _, ok := range []string{ca.PEM, ca.PEM + leaf.CertPEM, bare} {
 		if msg := validateTLSCertificates(ok, true); msg != "" {
@@ -33,7 +31,7 @@ func TestValidateTLSCertificates(t *testing.T) {
 }
 
 func TestValidateUnencryptedPrivateKey(t *testing.T) {
-	leaf := testpki.NewCA(t, "zz ca").Issue(t, "a", testpki.Options{Client: true})
+	leaf := newTestCA(t, "zz ca").Issue(t, "a", pkiOptions{Client: true})
 	if msg := validateUnencryptedPrivateKey(leaf.KeyPEM); msg != "" {
 		t.Error(msg)
 	}
@@ -50,9 +48,9 @@ func TestValidateUnencryptedPrivateKey(t *testing.T) {
 }
 
 func TestLoggingTLSErrors(t *testing.T) {
-	ca := testpki.NewCA(t, "zz ca")
-	a, b := ca.Issue(t, "a", testpki.Options{Client: true}), ca.Issue(t, "b", testpki.Options{Client: true})
-	expired := ca.Issue(t, "old", testpki.Options{Client: true, NotBefore: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), NotAfter: time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)})
+	ca := newTestCA(t, "zz ca")
+	a, b := ca.Issue(t, "a", pkiOptions{Client: true}), ca.Issue(t, "b", pkiOptions{Client: true})
+	expired := ca.Issue(t, "old", pkiOptions{Client: true, NotBefore: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), NotAfter: time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)})
 	base := map[string]any{"LOG_AGGREGATOR_ENABLED": true, "LOG_AGGREGATOR_TLS": true, "LOG_AGGREGATOR_PROTOCOL": "relp", "LOG_AGGREGATOR_VERIFY_CERT": true}
 	check := func(name string, over map[string]any, dates bool, want ...string) {
 		t.Helper()
@@ -86,7 +84,7 @@ func TestLoggingTLSErrors(t *testing.T) {
 	check("expired, TLS off", pair, true)
 	// With verification off, the CA is never read, so its dates do not
 	// matter; the client certificate's still do.
-	expiredCA := ca.Issue(t, "oldca", testpki.Options{NotBefore: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), NotAfter: time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)})
+	expiredCA := ca.Issue(t, "oldca", pkiOptions{NotBefore: time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), NotAfter: time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)})
 	check("expired CA, verify on", map[string]any{"LOG_AGGREGATOR_TLS_CA_CERTIFICATE": expiredCA.CertPEM}, true,
 		"LOG_AGGREGATOR_TLS_CA_CERTIFICATE: the certificate CN=oldca is not valid now: it is valid from 2020-01-01 00:00:00+00:00 to 2021-01-01 00:00:00+00:00.")
 	check("expired CA, verify off", map[string]any{"LOG_AGGREGATOR_TLS_CA_CERTIFICATE": expiredCA.CertPEM, "LOG_AGGREGATOR_VERIFY_CERT": false}, true)
@@ -124,8 +122,8 @@ func TestSettingsLoggingTLSSave(t *testing.T) {
 	d := newDBServer(t, "zz-settings-logtls")
 	d.keepSettings(loggingTLSKeys...)
 	d.cleanSettings(loggingTLSKeys...)
-	ca := testpki.NewCA(t, "zz ca")
-	a, b := ca.Issue(t, "a", testpki.Options{Client: true}), ca.Issue(t, "b", testpki.Options{Client: true})
+	ca := newTestCA(t, "zz ca")
+	a, b := ca.Issue(t, "a", pkiOptions{Client: true}), ca.Issue(t, "b", pkiOptions{Client: true})
 	status, body := d.do("PATCH", "/api/v2/settings/logging/", map[string]any{"LOG_AGGREGATOR_TLS": true, "LOG_AGGREGATOR_TLS_CA_CERTIFICATE": ca.PEM,
 		"LOG_AGGREGATOR_TLS_CLIENT_CERTIFICATE": a.CertPEM, "LOG_AGGREGATOR_TLS_CLIENT_KEY": a.KeyPEM})
 	d.expect(status, body, 200, "")
@@ -159,7 +157,7 @@ func TestSettingsLoggingTLSSave(t *testing.T) {
 
 	// An expired client certificate in use, stored another way: a save of
 	// another category's setting through /settings/all/ still goes.
-	expired := ca.Issue(t, "old", testpki.Options{Client: true, NotBefore: time.Now().Add(-48 * time.Hour), NotAfter: time.Now().Add(-24 * time.Hour)})
+	expired := ca.Issue(t, "old", pkiOptions{Client: true, NotBefore: time.Now().Add(-48 * time.Hour), NotAfter: time.Now().Add(-24 * time.Hour)})
 	ctx := context.Background()
 	for k, v := range map[string]any{"LOG_AGGREGATOR_TLS_CLIENT_CERTIFICATE": expired.CertPEM, "LOG_AGGREGATOR_TLS_CLIENT_KEY": expired.KeyPEM, "LOG_AGGREGATOR_HOST": "127.0.0.1",
 		"LOG_AGGREGATOR_PORT": 1, "LOG_AGGREGATOR_PROTOCOL": "tcp", "LOG_AGGREGATOR_TYPE": "other", "LOG_AGGREGATOR_ENABLED": true} {
@@ -187,8 +185,8 @@ func TestSettingsLoggingTestTLS(t *testing.T) {
 	d.cleanSettings(loggingTLSKeys...)
 	spool := t.TempDir() // removed after the shipper closes
 	useShipper(t)
-	ca := testpki.NewCA(t, "zz ca")
-	leaf := ca.Issue(t, "aggregator", testpki.Options{IPs: []net.IP{net.ParseIP("127.0.0.1")}})
+	ca := newTestCA(t, "zz ca")
+	leaf := ca.Issue(t, "aggregator", pkiOptions{IPs: []net.IP{net.ParseIP("127.0.0.1")}})
 	ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{leaf.TLS(t)}})
 	if err != nil {
 		t.Fatal(err)
@@ -215,7 +213,7 @@ func TestSettingsLoggingTestTLS(t *testing.T) {
 	status, body = d.do("POST", "/api/v2/settings/logging/test/", map[string]any{})
 	d.expect(status, body, 202, "")
 
-	other := testpki.NewCA(t, "zz other")
+	other := newTestCA(t, "zz other")
 	status, body = d.do("PATCH", "/api/v2/settings/logging/", map[string]any{"LOG_AGGREGATOR_TLS_CA_CERTIFICATE": other.PEM})
 	d.expect(status, body, 200, "")
 	status, body = d.do("POST", "/api/v2/settings/logging/test/", map[string]any{})
@@ -229,7 +227,7 @@ func TestSettingsLoggingTestTLS(t *testing.T) {
 	d.expect(status, body, 202, "")
 
 	// A client certificate without its key, stored past the API.
-	client := ca.Issue(t, "ascender", testpki.Options{Client: true})
+	client := ca.Issue(t, "ascender", pkiOptions{Client: true})
 	if err := d.Settings.Set(context.Background(), "LOG_AGGREGATOR_TLS_CLIENT_CERTIFICATE", client.CertPEM); err != nil {
 		t.Fatal(err)
 	}

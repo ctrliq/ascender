@@ -11,8 +11,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/ctrliq/ascender/internal/testpki"
 )
 
 // tlsServer listens with TLS on 127.0.0.1 and hands each connection to
@@ -97,7 +95,7 @@ func relpServer(got chan<- string) func(*tls.Conn) {
 	}
 }
 
-func serverTLS(t *testing.T, leaf testpki.Leaf) *tls.Config {
+func serverTLS(t *testing.T, leaf testLeaf) *tls.Config {
 	return &tls.Config{Certificates: []tls.Certificate{leaf.TLS(t)}}
 }
 
@@ -119,8 +117,8 @@ func tlsConfig(host string, port int64, protocol string, ca string) Config {
 // TCP and RELP records travel over TLS, verified against the CA bundle
 // and the host name.
 func TestSendTLS(t *testing.T) {
-	ca := testpki.NewCA(t, "zz ca")
-	leaf := ca.Issue(t, "aggregator", testpki.Options{IPs: []net.IP{net.ParseIP("127.0.0.1")}, DNS: []string{"localhost"}})
+	ca := newTestCA(t, "zz ca")
+	leaf := ca.Issue(t, "aggregator", pkiOptions{IPs: []net.IP{net.ParseIP("127.0.0.1")}, DNS: []string{"localhost"}})
 	for _, protocol := range []string{"tcp", "relp"} {
 		t.Run(protocol, func(t *testing.T) {
 			got := make(chan string, 4)
@@ -147,11 +145,11 @@ func TestSendTLS(t *testing.T) {
 // With verification on, a certificate from another CA, or one that does
 // not name the host, is refused; with it off, both are accepted.
 func TestSendTLSVerification(t *testing.T) {
-	ca, other := testpki.NewCA(t, "zz ca"), testpki.NewCA(t, "zz other")
-	wrongName := ca.Issue(t, "wrongname", testpki.Options{DNS: []string{"wrongname"}})
-	untrusted := other.Issue(t, "aggregator", testpki.Options{IPs: []net.IP{net.ParseIP("127.0.0.1")}})
+	ca, other := newTestCA(t, "zz ca"), newTestCA(t, "zz other")
+	wrongName := ca.Issue(t, "wrongname", pkiOptions{DNS: []string{"wrongname"}})
+	untrusted := other.Issue(t, "aggregator", pkiOptions{IPs: []net.IP{net.ParseIP("127.0.0.1")}})
 	for _, protocol := range []string{"tcp", "relp"} {
-		for name, leaf := range map[string]testpki.Leaf{"wrongname": wrongName, "untrusted": untrusted} {
+		for name, leaf := range map[string]testLeaf{"wrongname": wrongName, "untrusted": untrusted} {
 			t.Run(protocol+"-"+name, func(t *testing.T) {
 				got := make(chan string, 4)
 				serve := lineServer(got)
@@ -177,8 +175,8 @@ func TestSendTLSVerification(t *testing.T) {
 // A blank CA bundle means the system trust store, which does not trust a
 // private CA.
 func TestSendTLSSystemTrust(t *testing.T) {
-	ca := testpki.NewCA(t, "zz ca")
-	leaf := ca.Issue(t, "aggregator", testpki.Options{IPs: []net.IP{net.ParseIP("127.0.0.1")}})
+	ca := newTestCA(t, "zz ca")
+	leaf := ca.Issue(t, "aggregator", pkiOptions{IPs: []net.IP{net.ParseIP("127.0.0.1")}})
 	host, port := tlsServer(t, serverTLS(t, leaf), lineServer(make(chan string, 1)))
 	if err := sendOnce(tlsConfig(host, port, "tcp", ""), "{}"); err == nil {
 		t.Fatal("a private CA was trusted without the bundle")
@@ -188,9 +186,9 @@ func TestSendTLSSystemTrust(t *testing.T) {
 // The client certificate is presented, with the chain; a RELP aggregator
 // that requires one refuses a session without it.
 func TestSendTLSClientCertificate(t *testing.T) {
-	ca, clientCA := testpki.NewCA(t, "zz ca"), testpki.NewCA(t, "zz client ca")
-	leaf := ca.Issue(t, "aggregator", testpki.Options{IPs: []net.IP{net.ParseIP("127.0.0.1")}})
-	client := clientCA.Issue(t, "ascender", testpki.Options{Client: true})
+	ca, clientCA := newTestCA(t, "zz ca"), newTestCA(t, "zz client ca")
+	leaf := ca.Issue(t, "aggregator", pkiOptions{IPs: []net.IP{net.ParseIP("127.0.0.1")}})
+	client := clientCA.Issue(t, "ascender", pkiOptions{Client: true})
 	pool := x509.NewCertPool()
 	pool.AddCert(clientCA.Cert)
 	scfg := serverTLS(t, leaf)
@@ -220,8 +218,8 @@ func TestSendTLSClientCertificate(t *testing.T) {
 // TLS settings that cannot be used stop the output: it never falls back
 // to sending in the clear.
 func TestSendTLSUnusableSettings(t *testing.T) {
-	ca := testpki.NewCA(t, "zz ca")
-	a, b := ca.Issue(t, "a", testpki.Options{Client: true}), ca.Issue(t, "b", testpki.Options{Client: true})
+	ca := newTestCA(t, "zz ca")
+	a, b := ca.Issue(t, "a", pkiOptions{Client: true}), ca.Issue(t, "b", pkiOptions{Client: true})
 	for name, c := range map[string]Config{
 		"cert without key": {TLSClientCertificate: a.CertPEM},
 		"key mismatch":     {TLSClientCertificate: a.CertPEM, TLSClientKey: b.KeyPEM},
@@ -247,8 +245,8 @@ func TestSendTLSUnusableSettings(t *testing.T) {
 // ProbeTLS opens the output's session and reports why one fails,
 // including an aggregator that turns the client away after the handshake.
 func TestProbeTLS(t *testing.T) {
-	ca := testpki.NewCA(t, "zz ca")
-	leaf := ca.Issue(t, "aggregator", testpki.Options{IPs: []net.IP{net.ParseIP("127.0.0.1")}})
+	ca := newTestCA(t, "zz ca")
+	leaf := ca.Issue(t, "aggregator", pkiOptions{IPs: []net.IP{net.ParseIP("127.0.0.1")}})
 	host, port := tlsServer(t, serverTLS(t, leaf), func(c *tls.Conn) { time.Sleep(time.Second) })
 	if err := tlsConfig(host, port, "tcp", ca.PEM).ProbeTLS(context.Background(), 5*time.Second); err != nil {
 		t.Fatalf("probe: %v", err)
