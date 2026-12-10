@@ -33,6 +33,9 @@ doppler-info: ## Show the tokens and every secret (project, config, name, value)
 	@curl -fsS '$(DOPPLER_URL)/emulator/' | python3 -I -m json.tool
 
 .PHONY: doppler-secret
+# make expands a variable it exports, so VALUE='pa$$word' would lose $$w: keep
+# the value as given.
+doppler-secret: override export VALUE := $(value VALUE)
 doppler-secret: ## Set a secret: PROJECT=example CONFIG=dev NAME=DB_PASSWORD VALUE=text
 	@# The values are read from the environment (make exports the variables
 	@# of its command line), so no quoting can break them.
