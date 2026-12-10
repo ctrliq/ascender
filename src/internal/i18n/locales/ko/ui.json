@@ -499,7 +499,6 @@
   "Email Options": "이메일 옵션",
   "Enable Concurrent Jobs": "동시 작업 활성화",
   "Enable Fact Storage": "실제 스토리지 활성화",
-  "Enable HTTPS certificate verification": "HTTPS 인증서 확인 활성화",
   "Enable Instance": "인스턴스 활성화",
   "Enable Webhook": "Webhook 활성화",
   "Enable content signing to verify that the content has remained secure when a project is synced. If the content has been tampered with, the job will not run.": "콘텐츠 서명을 활성화하여 프로젝트가 동기화될 때 콘텐츠가 안전하게 유지되었는지 확인합니다. 콘텐츠가 변조된 경우 작업이 실행되지 않습니다.",

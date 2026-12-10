@@ -499,7 +499,6 @@
   "Email Options": "Opciones de correo electrónico",
   "Enable Concurrent Jobs": "Activar los trabajos concurrentes",
   "Enable Fact Storage": "Habilitar almacenamiento de eventos",
-  "Enable HTTPS certificate verification": "Habilitar verificación del certificado HTTPS",
   "Enable Instance": "Alternar instancia",
   "Enable Webhook": "Habilitar Webhook",
   "Enable content signing to verify that the content has remained secure when a project is synced. If the content has been tampered with, the job will not run.": "Habilite la firma de contenido para verificar que el contenido ha permanecido seguro cuando se sincroniza un proyecto. Si el contenido ha sido manipulado, el trabajo no se ejecutará.",

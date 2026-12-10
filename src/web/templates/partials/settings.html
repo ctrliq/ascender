@@ -72,8 +72,8 @@
 	</div>
 {{else}}
 	{{$wide := or (eq .Kind "object") (eq .Kind "file")}}
-	{{if $wide}}<div class="ascender-form-full-width-layout">{{end}}
-	<div class="pf-v6-c-form__group ascender-shared-fields__form-group" id="{{.Key}}-field" data-setting="{{.Key}}" data-kind="{{.Kind}}"{{if .Type}} data-type="{{.Type}}"{{end}} data-default="{{.Default}}" data-initial="{{.Initial}}" data-current="{{.Current}}" data-help="{{.Help}}"{{if .Cond}} data-cond="{{.Cond}}" data-cond-values="{{.CondValues}}"{{end}}{{if .RequiredWhenEnabled}} data-required-when-enabled{{end}}{{if .Confirm}} data-confirm-on{{end}}{{if .Hidden}} hidden{{end}}>
+	{{if $wide}}<div class="ascender-form-full-width-layout"{{if .Hidden}} hidden{{end}}>{{end}}
+	<div class="pf-v6-c-form__group ascender-shared-fields__form-group" id="{{.Key}}-field" data-setting="{{.Key}}" data-kind="{{.Kind}}"{{if .Type}} data-type="{{.Type}}"{{end}} data-default="{{.Default}}" data-initial="{{.Initial}}" data-current="{{.Current}}" data-help="{{.Help}}"{{if .Cond}} data-cond="{{.Cond}}"{{end}}{{if .RequiredWhenEnabled}} data-required-when-enabled{{end}}{{if .Confirm}} data-confirm-on{{end}}{{if .Hidden}} hidden{{end}}>
 		<div class="pf-v6-c-form__group-label">
 			<label class="pf-v6-c-form__label" for="{{.Key}}">
 				<span class="pf-v6-c-form__label-text">{{.Label}}</span>

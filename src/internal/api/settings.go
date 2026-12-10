@@ -988,7 +988,12 @@ func (s *Server) categoryValidate(ctx context.Context, slug string, attrs map[st
 					}
 				}
 			}
+			errs = append(errs, s.loggingTLSSaveErrors(ctx, attrs)...)
 			return strings.Join(errs, "\n")
+		case "changed":
+			// The changed view skips the logging category's validator; the
+			// TLS checks still apply to a logging change made there.
+			return strings.Join(s.loggingTLSSaveErrors(ctx, attrs), "\n")
 		case "system":
 			if !has("CSRF_TRUSTED_ORIGINS") {
 				return ""
@@ -1314,7 +1319,8 @@ func (s *Server) settingDelete(w http.ResponseWriter, r *http.Request) error {
 // settingLoggingTest is SettingLoggingTest: it sends the test message the
 // way any record goes (through the destination's queue) and checks that
 // the log aggregator is enabled and, for the socket protocols, that its
-// port can be connected to.
+// port can be connected to, or with LOG_AGGREGATOR_TLS that a TLS session
+// with it can be opened.
 func (s *Server) settingLoggingTest(w http.ResponseWriter, r *http.Request) error {
 	u, err := RequireUser(r)
 	if err != nil {
@@ -1337,6 +1343,14 @@ func (s *Server) settingLoggingTest(w http.ResponseWriter, r *http.Request) erro
 		sh.Apply(s.LogDestinations(ctx))
 		sh.Emit(extlog.ServiceRecord(ctx, time.Now(), extlog.TestLoggerName(cfg.Loggers), "ERROR", "Ascender Connection Test Message", nil))
 	}
+	// TLS settings the output cannot use stop it rather than let it send
+	// in the clear.
+	if cfg.UsesTLS() {
+		if _, err := cfg.TLSConfig(); err != nil {
+			WriteJSON(w, http.StatusBadRequest, NewOMap().Set("error", "External logging is stopped: "+err.Error()))
+			return nil
+		}
+	}
 	protocol := cfg.Protocol
 	if protocol != "udp" && protocol != "tcp" && protocol != "relp" {
 		w.WriteHeader(http.StatusAccepted)
@@ -1344,6 +1358,17 @@ func (s *Server) settingLoggingTest(w http.ResponseWriter, r *http.Request) erro
 	}
 	if cfg.Port == 0 {
 		WriteJSON(w, http.StatusBadRequest, NewOMap().Set("error", "Port required for "+protocol))
+		return nil
+	}
+	if cfg.UsesTLS() {
+		// A real handshake with the output's CA, client certificate and
+		// name check: a TLS listener accepts the TCP connection whether or
+		// not the session would succeed.
+		if err := cfg.ProbeTLS(ctx, 10*time.Second); err != nil {
+			WriteJSON(w, http.StatusBadRequest, NewOMap().Set("error", fmt.Sprintf("TLS handshake with %s %d failed: %v", cfg.Host, cfg.Port, err)))
+			return nil
+		}
+		w.WriteHeader(http.StatusAccepted)
 		return nil
 	}
 	network := "tcp4"
@@ -1438,5 +1463,10 @@ func (s *Server) ExtLogConfig(ctx context.Context) extlog.Config {
 		ClusterHostID: s.Cfg.ClusterHostID,
 		InstallUUID:   s.Settings.String(ctx, "INSTALL_UUID"),
 		URLBase:       s.Settings.String(ctx, "ASCENDER_URL_BASE"),
+
+		TLS:                  s.Settings.Bool(ctx, "LOG_AGGREGATOR_TLS"),
+		TLSCACertificate:     s.Settings.String(ctx, "LOG_AGGREGATOR_TLS_CA_CERTIFICATE"),
+		TLSClientCertificate: s.Settings.String(ctx, "LOG_AGGREGATOR_TLS_CLIENT_CERTIFICATE"),
+		TLSClientKey:         s.Settings.String(ctx, "LOG_AGGREGATOR_TLS_CLIENT_KEY"),
 	}
 }

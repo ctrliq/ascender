@@ -499,7 +499,6 @@
   "Email Options": "خيارات البريد الإلكتروني",
   "Enable Concurrent Jobs": "تمكين المهام المتزامنة",
   "Enable Fact Storage": "تمكين تخزين الحقائق",
-  "Enable HTTPS certificate verification": "تمكين التحقق من شهادة HTTPS",
   "Enable Instance": "تمكين المثيل",
   "Enable Webhook": "تمكين Webhook",
   "Enable content signing to verify that the content has remained secure when a project is synced. If the content has been tampered with, the job will not run.": "قم بتمكين توقيع المحتوى للتحقق من أن المحتوى ظل آمنًا عند مزامنة مشروع. إذا تم العبث بالمحتوى، فلن يتم تشغيل المهمة.",

@@ -1142,6 +1142,12 @@ func settingValidator(name, value string) string {
 		return validateCACertificates(value)
 	case "validate_private_key":
 		return validatePEMCounts(value, 1, 1, 0, 0)
+	case "validate_tls_certificates":
+		return validateTLSCertificates(value, false)
+	case "validate_tls_client_certificates":
+		return validateTLSCertificates(value, true)
+	case "validate_unencrypted_private_key":
+		return validateUnencryptedPrivateKey(value)
 	}
 	return ""
 }

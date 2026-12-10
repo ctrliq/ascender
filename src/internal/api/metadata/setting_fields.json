@@ -1211,6 +1211,39 @@
         "class": "BooleanField",
         "default": true
     },
+    "LOG_AGGREGATOR_TLS": {
+        "category_slug": "logging",
+        "class": "BooleanField",
+        "default": false
+    },
+    "LOG_AGGREGATOR_TLS_CA_CERTIFICATE": {
+        "allow_blank": true,
+        "category_slug": "logging",
+        "class": "CharField",
+        "default": "",
+        "validators": [
+            "validate_tls_certificates"
+        ]
+    },
+    "LOG_AGGREGATOR_TLS_CLIENT_CERTIFICATE": {
+        "allow_blank": true,
+        "category_slug": "logging",
+        "class": "CharField",
+        "default": "",
+        "validators": [
+            "validate_tls_client_certificates"
+        ]
+    },
+    "LOG_AGGREGATOR_TLS_CLIENT_KEY": {
+        "allow_blank": true,
+        "category_slug": "logging",
+        "class": "CharField",
+        "default": "",
+        "encrypted": true,
+        "validators": [
+            "validate_unencrypted_private_key"
+        ]
+    },
     "MANAGE_ORGANIZATION_AUTH": {
         "category_slug": "system",
         "class": "BooleanField"

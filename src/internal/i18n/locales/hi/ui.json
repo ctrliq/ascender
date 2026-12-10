@@ -499,7 +499,6 @@
   "Email Options": "ईमेल विकल्प",
   "Enable Concurrent Jobs": "समवर्ती जॉब्स सक्षम करें",
   "Enable Fact Storage": "फ़ैक्ट स्टोरेज सक्षम करें",
-  "Enable HTTPS certificate verification": "HTTPS प्रमाणपत्र सत्यापन सक्षम करें",
   "Enable Instance": "इंस्टेंस सक्षम करें",
   "Enable Webhook": "वेबहुक सक्षम करें",
   "Enable content signing to verify that the content has remained secure when a project is synced. If the content has been tampered with, the job will not run.": "यह सत्यापित करने के लिए सामग्री साइनिंग सक्षम करें कि प्रोजेक्ट के सिंक होने पर सामग्री सुरक्षित रही है। यदि सामग्री के साथ छेड़छाड़ की गई है, तो जॉब नहीं चलेगा।",

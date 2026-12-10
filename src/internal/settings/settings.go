@@ -61,7 +61,7 @@ func (f *Field) DefaultValue() any {
 // EncryptedKeys are stored encrypted in conf_setting and rendered as
 // "$encrypted$" by the API.
 var EncryptedKeys = map[string]bool{
-	"LOG_AGGREGATOR_PASSWORD": true, "SOCIAL_AUTH_AZUREAD_OAUTH2_SECRET": true,
+	"LOG_AGGREGATOR_PASSWORD": true, "LOG_AGGREGATOR_TLS_CLIENT_KEY": true, "SOCIAL_AUTH_AZUREAD_OAUTH2_SECRET": true,
 	"SOCIAL_AUTH_AZUREAD_TENANT_OAUTH2_SECRET": true, "SOCIAL_AUTH_ENTRA_ID_SECRET": true,
 	"SOCIAL_AUTH_GITHUB_ENTERPRISE_ORG_SECRET": true, "SOCIAL_AUTH_GITHUB_ENTERPRISE_SECRET": true,
 	"SOCIAL_AUTH_GITHUB_ENTERPRISE_TEAM_SECRET": true, "SOCIAL_AUTH_GITHUB_ORG_SECRET": true,

@@ -499,7 +499,6 @@
   "Email Options": "电子邮件选项",
   "Enable Concurrent Jobs": "启用并发作业",
   "Enable Fact Storage": "启用事实缓存",
-  "Enable HTTPS certificate verification": "启用 HTTPS 证书验证",
   "Enable Instance": "启用实例",
   "Enable Webhook": "启用 Webhook",
   "Enable content signing to verify that the content has remained secure when a project is synced. If the content has been tampered with, the job will not run.": "启用内容签名以验证在同步项目时内容是否保持安全。如果内容已被篡改，任务将不会运行。",
