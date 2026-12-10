@@ -232,8 +232,14 @@ type credInjector struct {
 	ctx  context.Context
 	pdd  string
 	logf func(string, ...any)
-	// workload signs the tokens of oidc_workload_identity credentials.
-	workload *api.WorkloadScope
+	// workload signs the tokens of the workload identity cloud types
+	// (oidc_workload_identity, gcp_workload_identity); nil outside a run.
+	workload workloadSigner
+}
+
+// workloadSigner is what the injectors need of an api.WorkloadScope.
+type workloadSigner interface {
+	Token(ctx context.Context, audience string, forPlaybook bool) (string, error)
 }
 
 // workloadScope is the run's workload_identity_for scope.
@@ -253,8 +259,13 @@ func (r *jobRun) lookupContext(ctx context.Context) context.Context {
 }
 
 func (r *jobRun) injector() *credInjector {
-	r.workloadScope()
-	return &credInjector{d: r.d, ctx: r.ctx, pdd: r.pdd, logf: r.log, workload: r.workload}
+	ci := &credInjector{d: r.d, ctx: r.ctx, pdd: r.pdd, logf: r.log}
+	// Only a scope that exists: a nil *WorkloadScope would make a non-nil
+	// signer.
+	if w := r.workloadScope(); w != nil {
+		ci.workload = w
+	}
+	return ci
 }
 
 // injectCredential is CredentialType.inject_credential: managed types
@@ -636,18 +647,113 @@ func (r *credInjector) builtinInjector(c *credentialData, env map[string]string)
 		// A token signed for this job, for the playbook to trade with an
 		// external system that trusts the platform. Only the file's path
 		// goes in the environment, which ends up in localhost's facts.
-		if r.workload == nil {
-			return &api.WorkloadIdentityError{Msg: "A workload identity token can only be issued for a running job."}
-		}
-		token, err := r.workload.Token(r.ctx, c.get("audience"), true)
+		path, err := r.workloadTokenFile(c.get("audience"))
 		if err != nil {
 			return err
 		}
-		path, err := privateFile(r.pdd, "env", token, 0o600)
-		if err != nil {
-			return err
-		}
-		env["ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE"] = toContainerPath(path, r.pdd)
+		env["ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE"] = path
+	case "gcp_workload_identity":
+		return r.gcpWorkloadIdentity(c, env)
+	}
+	return nil
+}
+
+// workloadTokenFile signs the job's token for audience, for the playbook,
+// and writes it to a private file: the container path is returned.
+func (r *credInjector) workloadTokenFile(audience string) (string, error) {
+	if r.workload == nil {
+		return "", &api.WorkloadIdentityError{Msg: "A workload identity token can only be issued for a running job."}
+	}
+	token, err := r.workload.Token(r.ctx, audience, true)
+	if err != nil {
+		return "", err
+	}
+	path, err := privateFile(r.pdd, "env", token, 0o600)
+	if err != nil {
+		return "", err
+	}
+	return toContainerPath(path, r.pdd), nil
+}
+
+// gcpProviderName is the resource name of a workload identity pool
+// provider. The pools of workload identity federation are always global,
+// and STS wants the project number, not its ID.
+var gcpProviderName = regexp.MustCompile(`^projects/[0-9]+/locations/global/workloadIdentityPools/[a-z0-9-]+/providers/[a-z0-9-]+$`)
+
+var gcpServiceAccount = regexp.MustCompile(`^[^@/\s]+@[^@/\s]+$`)
+
+// gcpExternalAccount is Google's external_account credential configuration
+// (what gcloud iam workload-identity-pools create-cred-config writes) for a
+// token in a file. The client libraries, gcloud and Terraform read it, and
+// read the file again each time their access token runs out.
+type gcpExternalAccount struct {
+	Type                           string `json:"type"`
+	Audience                       string `json:"audience"`
+	SubjectTokenType               string `json:"subject_token_type"`
+	TokenURL                       string `json:"token_url"`
+	ServiceAccountImpersonationURL string `json:"service_account_impersonation_url,omitempty"`
+	CredentialSource               struct {
+		File   string `json:"file"`
+		Format struct {
+			Type string `json:"type"`
+		} `json:"format"`
+	} `json:"credential_source"`
+}
+
+// gcpWorkloadIdentity injects a Google Cloud Workload Identity Federation
+// credential: the job's token in a file, and an external_account
+// configuration naming it where Google's client libraries
+// (GOOGLE_APPLICATION_CREDENTIALS, with the google.cloud collection's
+// application auth kind) and gcloud (CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE)
+// look for credentials.
+func (r *credInjector) gcpWorkloadIdentity(c *credentialData, env map[string]string) error {
+	// The resource name, as gcloud describes the provider, or in its
+	// audience form (//iam.googleapis.com/..., with or without https:).
+	provider := strings.TrimSpace(c.get("workload_identity_provider"))
+	for _, p := range []string{"https://iam.googleapis.com/", "//iam.googleapis.com/"} {
+		provider = strings.TrimPrefix(provider, p)
+	}
+	provider = strings.Trim(provider, "/")
+	if !gcpProviderName.MatchString(provider) {
+		return errors.New("The Workload Identity Provider of a Google Cloud credential must be the provider's resource name, projects/<project number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>.")
+	}
+	sa := strings.TrimSpace(c.get("service_account"))
+	if sa != "" && !gcpServiceAccount.MatchString(sa) {
+		return errors.New("The Service Account of a Google Cloud credential must be an email address, such as deploy@my-project.iam.gserviceaccount.com.")
+	}
+	stsAudience := "//iam.googleapis.com/" + provider
+	// The provider accepts its own name as the audience unless it was
+	// given allowed audiences.
+	audience := strings.TrimSpace(c.get("audience"))
+	if audience == "" {
+		audience = stsAudience
+	}
+	tokenPath, err := r.workloadTokenFile(audience)
+	if err != nil {
+		return err
+	}
+	cfg := gcpExternalAccount{Type: "external_account", Audience: stsAudience, SubjectTokenType: "urn:ietf:params:oauth:token-type:jwt", TokenURL: "https://sts.googleapis.com/v1/token"}
+	if sa != "" {
+		cfg.ServiceAccountImpersonationURL = "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/" + sa + ":generateAccessToken"
+	}
+	cfg.CredentialSource.File = tokenPath
+	cfg.CredentialSource.Format.Type = "text"
+	b, _ := json.MarshalIndent(cfg, "", "  ")
+	path, err := privateFile(r.pdd, "env", string(b), 0o600)
+	if err != nil {
+		return err
+	}
+	cp := toContainerPath(path, r.pdd)
+	// Not ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE: that is the OIDC Workload
+	// Identity Token's, which a job may carry too, for another audience.
+	// The token's path is in the configuration (credential_source.file).
+	env["GOOGLE_APPLICATION_CREDENTIALS"] = cp
+	env["CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"] = cp
+	env["GCP_AUTH_KIND"] = "application"
+	if project := strings.TrimSpace(c.get("project")); project != "" {
+		env["GCP_PROJECT"] = project
+		env["GOOGLE_CLOUD_PROJECT"] = project
+		env["CLOUDSDK_CORE_PROJECT"] = project
 	}
 	return nil
 }

@@ -1653,6 +1653,7 @@
   "The inventory file to be synced by this source. You can select from the dropdown or enter a file within the input.": "Het inventarisbestand dat door deze bron moet worden gesynchroniseerd. U kunt kiezen uit de vervolgkeuzelijst of een bestand invoeren binnen de invoer.",
   "The inventory that this host belongs to.": "Selecteer de inventaris waartoe deze host zal behoren.",
   "The issuer to trust could not be read from the server. Try again later.": "De te vertrouwen uitgever kon niet van de server worden gelezen. Probeer het later opnieuw.",
+  "The job finds a Google Cloud credential configuration in the file named by the GOOGLE_APPLICATION_CREDENTIALS environment variable, and the token in the file named by its credential_source.file.": "De taak vindt een Google Cloud-referentieconfiguratie in het bestand dat de omgevingsvariabele GOOGLE_APPLICATION_CREDENTIALS noemt, en het token in het bestand dat de credential_source.file daarvan noemt.",
   "The job finds the token in the file named by the ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE environment variable.": "De taak vindt het token in het bestand dat de omgevingsvariabele ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE aangeeft.",
   "The last {dayOfWeek}": "De laatste {dayOfWeek}",
   "The last {weekday} of {month}": "De laatste {weekday} van {month}",

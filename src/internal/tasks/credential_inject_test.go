@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ctrliq/ascender/internal/api"
 	"github.com/ctrliq/ascender/internal/models"
 )
 
@@ -348,5 +350,116 @@ func TestInjectorDopplerToken(t *testing.T) {
 		if _, _, _, err := g.inject(c, nil); err == nil {
 			t.Errorf("%v: a project without a config, or the other way round, was injected", half)
 		}
+	}
+}
+
+// fakeSigner records the audiences it signs for.
+type fakeSigner struct{ audiences []string }
+
+func (f *fakeSigner) Token(_ context.Context, audience string, forPlaybook bool) (string, error) {
+	if !forPlaybook {
+		return "", errors.New("signed for a lookup")
+	}
+	f.audiences = append(f.audiences, audience)
+	return "jwt-for-" + audience, nil
+}
+
+// The Google Cloud type writes the job's token and an external_account
+// configuration naming it, for Google's libraries and gcloud: the
+// provider's name is the STS audience, and the token's unless the
+// credential gives another.
+func TestInjectorGCPWorkloadIdentity(t *testing.T) {
+	m, ok := models.ManagedCredentialTypes["gcp_workload_identity"]
+	if !ok {
+		t.Fatal("no managed gcp_workload_identity type")
+	}
+	var in models.CredentialTypeInputs
+	if err := json.Unmarshal(m.Inputs, &in); err != nil {
+		t.Fatal(err)
+	}
+	const provider = "projects/123456789012/locations/global/workloadIdentityPools/ascender/providers/ascender"
+	for _, tc := range []struct {
+		name        string
+		inputs      map[string]any
+		tokenAud    string
+		impersonate string
+		project     string
+	}{
+		{"defaults", map[string]any{"workload_identity_provider": provider}, "//iam.googleapis.com/" + provider, "", ""},
+		{"in its audience form, with a service account and project",
+			map[string]any{"workload_identity_provider": " //iam.googleapis.com/" + provider + "/", "service_account": "netapp-facts@infra-123.iam.gserviceaccount.com", "project": "infra-123"},
+			"//iam.googleapis.com/" + provider, "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/netapp-facts@infra-123.iam.gserviceaccount.com:generateAccessToken", "infra-123"},
+		{"allowed audience", map[string]any{"workload_identity_provider": "https://iam.googleapis.com/" + provider, "audience": "https://ascender.example.com/gcp"}, "https://ascender.example.com/gcp", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := newInjectRig(t)
+			c := g.cred(in.Fields, string(m.Injectors), tc.inputs)
+			c.Managed, c.Namespace = true, "gcp_workload_identity"
+			signer := &fakeSigner{}
+			env, safe := map[string]string{}, map[string]string{}
+			var args []string
+			ci := &credInjector{pdd: g.pdd, logf: func(string, ...any) {}, workload: signer}
+			if err := ci.injectCredential(c, env, safe, &args); err != nil {
+				t.Fatal(err)
+			}
+			if fmt.Sprint(signer.audiences) != fmt.Sprint([]string{tc.tokenAud}) {
+				t.Errorf("signed for %v, want %q", signer.audiences, tc.tokenAud)
+			}
+			// The generic type's variable is left to it: a job may have both.
+			if v, ok := env["ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE"]; ok {
+				t.Errorf("ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE = %q", v)
+			}
+			cfgPath := env["GOOGLE_APPLICATION_CREDENTIALS"]
+			if env["CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"] != cfgPath || env["GCP_AUTH_KIND"] != "application" {
+				t.Errorf("env: %v", env)
+			}
+			var cfg map[string]any
+			if err := json.Unmarshal([]byte(g.readContainerFile(cfgPath)), &cfg); err != nil {
+				t.Fatal(err)
+			}
+			tokenFile, _ := cfg["credential_source"].(map[string]any)["file"].(string)
+			if got := g.readContainerFile(tokenFile); got != "jwt-for-"+tc.tokenAud {
+				t.Errorf("token file holds %q", got)
+			}
+			want := map[string]any{"type": "external_account", "audience": "//iam.googleapis.com/" + provider, "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+				"token_url": "https://sts.googleapis.com/v1/token", "credential_source": map[string]any{"file": tokenFile, "format": map[string]any{"type": "text"}}}
+			if tc.impersonate != "" {
+				want["service_account_impersonation_url"] = tc.impersonate
+			}
+			if fmt.Sprint(cfg) != fmt.Sprint(want) {
+				t.Errorf("external_account:\n got %v\nwant %v", cfg, want)
+			}
+			for _, k := range []string{"GCP_PROJECT", "GOOGLE_CLOUD_PROJECT", "CLOUDSDK_CORE_PROJECT"} {
+				if env[k] != tc.project {
+					t.Errorf("%s = %q, want %q", k, env[k], tc.project)
+				}
+			}
+			for k, v := range env {
+				if strings.Contains(v, "jwt-for-") || strings.Contains(safe[k], "jwt-for-") {
+					t.Errorf("the token is in the environment: %s", k)
+				}
+			}
+		})
+	}
+
+	g := newInjectRig(t)
+	for _, bad := range []map[string]any{
+		{"workload_identity_provider": "projects/my-project/locations/global/workloadIdentityPools/p/providers/x"},
+		{"workload_identity_provider": "projects/123/locations/global/workloadIdentityPools/p"},
+		{"workload_identity_provider": provider, "service_account": "projects/-/serviceAccounts/x"},
+	} {
+		c := g.cred(in.Fields, string(m.Injectors), bad)
+		c.Managed, c.Namespace = true, "gcp_workload_identity"
+		ci := &credInjector{pdd: g.pdd, logf: func(string, ...any) {}, workload: &fakeSigner{}}
+		if err := ci.injectCredential(c, map[string]string{}, map[string]string{}, new([]string)); err == nil {
+			t.Errorf("%v was injected", bad)
+		}
+	}
+	// Outside a run there is no job to sign for.
+	c := g.cred(in.Fields, string(m.Injectors), map[string]any{"workload_identity_provider": provider})
+	c.Managed, c.Namespace = true, "gcp_workload_identity"
+	var wiErr *api.WorkloadIdentityError
+	if _, _, _, err := g.inject(c, nil); !errors.As(err, &wiErr) {
+		t.Errorf("no running job: %v", err)
 	}
 }

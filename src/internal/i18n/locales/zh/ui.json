@@ -1653,6 +1653,7 @@
   "The inventory file to be synced by this source. You can select from the dropdown or enter a file within the input.": "要由此源同步的库存文件。您可以从下拉列表中进行选择，也可以在输入内容中输入文件。",
   "The inventory that this host belongs to.": "此主机要属于的清单。",
   "The issuer to trust could not be read from the server. Try again later.": "无法从服务器读取要信任的签发者。请稍后重试。",
+  "The job finds a Google Cloud credential configuration in the file named by the GOOGLE_APPLICATION_CREDENTIALS environment variable, and the token in the file named by its credential_source.file.": "作业在环境变量 GOOGLE_APPLICATION_CREDENTIALS 指定的文件中找到 Google Cloud 凭据配置，并在其 credential_source.file 指定的文件中找到令牌。",
   "The job finds the token in the file named by the ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE environment variable.": "作业可以在环境变量 ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE 指向的文件中找到令牌。",
   "The last {dayOfWeek}": "最后一个 {dayOfWeek}",
   "The last {weekday} of {month}": "{month}的最后一个 {weekday}",

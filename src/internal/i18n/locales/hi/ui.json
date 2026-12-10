@@ -1653,6 +1653,7 @@
   "The inventory file to be synced by this source. You can select from the dropdown or enter a file within the input.": "इस स्रोत द्वारा सिंक की जाने वाली इन्वेंटरी फ़ाइल। आप ड्रॉपडाउन से चुन सकते हैं या इनपुट के भीतर एक फ़ाइल दर्ज कर सकते हैं।",
   "The inventory that this host belongs to.": "वह इन्वेंटरी जिससे यह होस्ट संबंधित है।",
   "The issuer to trust could not be read from the server. Try again later.": "भरोसा करने योग्य जारीकर्ता सर्वर से पढ़ा नहीं जा सका। बाद में फिर से प्रयास करें।",
+  "The job finds a Google Cloud credential configuration in the file named by the GOOGLE_APPLICATION_CREDENTIALS environment variable, and the token in the file named by its credential_source.file.": "जॉब को Google Cloud क्रेडेंशियल कॉन्फ़िगरेशन GOOGLE_APPLICATION_CREDENTIALS एनवायरनमेंट वेरिएबल द्वारा नामित फ़ाइल में मिलता है, और टोकन उसके credential_source.file द्वारा नामित फ़ाइल में।",
   "The job finds the token in the file named by the ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE environment variable.": "जॉब को टोकन ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE पर्यावरण चर द्वारा बताई गई फ़ाइल में मिलता है।",
   "The last {dayOfWeek}": "अंतिम {dayOfWeek}",
   "The last {weekday} of {month}": "{month} का अंतिम {weekday}",

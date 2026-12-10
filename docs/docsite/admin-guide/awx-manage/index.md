@@ -31,7 +31,7 @@ Use your `ASCENDER_NAMESPACE` instead of `ascender` if you changed it. The conta
 | `register_queue --queuename NAME [--instance_percent N] [--instance_minimum N] [--hostnames NAME,...]` | Creates an instance group, or updates its policy, and adds the named instances to it |
 | `add_receptor_address --instance NAME --address ADDRESS [--port N] [--protocol PROTOCOL] [--websocket_path PATH] [--is_internal] [--canonical] [--peers_from_control_nodes]` | Adds a receptor address to a registered node. The protocol is `tcp` (the default), `ws`, or `wss` |
 | `deprovision_instance --hostname NAME` | Removes a node |
-| `rotate_workload_identity_key [--keep N]` | Starts signing [workload identity](../workload-identity) tokens with a new key |
+| `rotate_workload_identity_key [--stage \| --activate] [--keep N]` | Starts signing [workload identity](../workload-identity) tokens with a new key, or with `--stage` publishes one that `--activate` then starts signing with |
 
 The task container has one command of its own, `ascender-task check_instance_ready`, which exits with status 0 when the node's instance is ready. The operator's readiness probe for the task container runs it.
 
