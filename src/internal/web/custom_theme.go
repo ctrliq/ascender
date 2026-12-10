@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 )
 
 // customThemeID is the theme id an administrator's CUSTOM_THEME stylesheet
@@ -86,14 +87,9 @@ func (u *UI) serveCustomTheme(w http.ResponseWriter, r *http.Request) {
 		h.Set("Cache-Control", "private, no-cache")
 	}
 	h.Set("ETag", `"`+t.Version+`"`)
-	if match := r.Header.Get("If-None-Match"); match != "" && strings.Contains(match, `"`+t.Version+`"`) {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	if r.Method == http.MethodHead {
-		return
-	}
-	_, _ = w.Write([]byte(t.css))
+	// ServeContent answers the conditional request against that ETag
+	// (If-None-Match with a list, a weak tag or *), and HEAD.
+	http.ServeContent(w, r, "custom-theme.css", time.Time{}, strings.NewReader(t.css))
 }
 
 // themeEntry is one theme menu entry, as window.ASCENDER.themes and the
