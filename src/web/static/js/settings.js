@@ -319,13 +319,27 @@
   if (fields.DEFAULT_EXECUTION_ENVIRONMENT) fields.DEFAULT_EXECUTION_ENVIRONMENT.disabled = fields.DEFAULT_EXECUTION_ENVIRONMENT.value === null;
 
   // LoggingEdit: the switch needs a host and a type, the host and type are
-  // required once it is on, and two fields follow the protocol.
+  // required once it is on, and some fields follow the protocol and TLS.
   var NOTE = t('Cannot enable log aggregator without providing logging aggregator host and logging aggregator type.');
   function setRequired(f, on) {
     var label = $('.pf-v6-c-form__label', f.group), mark = $('.pf-v6-c-form__label-required', label);
     if (on && !mark) label.insertAdjacentHTML('beforeend', '<span class="pf-v6-c-form__label-required" aria-hidden="true">&nbsp;*</span>');
     if (!on && mark) mark.remove();
     if (f.kind === 'input') { if (on) f.control.setAttribute('required', ''); else f.control.removeAttribute('required'); }
+  }
+  // A field's condition (web/settings.go, loggingConds): alternatives
+  // split by "|", each a ";" list of KEY=value,value that must all hold.
+  // A setting the form does not edit (the settings file gives it) is read
+  // from data-cond-fixed.
+  function condHolds(g) {
+    var fixed = JSON.parse(g.getAttribute('data-cond-fixed') || '{}');
+    return g.getAttribute('data-cond').split('|').some(function (alt) {
+      return alt.split(';').every(function (c) {
+        var i = c.indexOf('='), key = c.slice(0, i);
+        var v = fields[key] ? String(val(key)) : (key in fixed ? fixed[key] : 'undefined');
+        return c.slice(i + 1).split(',').indexOf(v) !== -1;
+      });
+    });
   }
   function onChange(key) {
     if (kind !== 'logging') return;
@@ -337,10 +351,12 @@
       if (help) help.setAttribute('data-popover-html', esc(en.group.getAttribute('data-help') || '') + (locked ? '<br><br>' + esc(NOTE) : ''));
       $$('[data-required-when-enabled]', form).forEach(function (g) { setRequired(fields[g.getAttribute('data-setting')], truthy(val('LOG_AGGREGATOR_ENABLED'))); });
     }
-    if (key === 'LOG_AGGREGATOR_PROTOCOL' || key === null) {
+    if (key === 'LOG_AGGREGATOR_PROTOCOL' || key === 'LOG_AGGREGATOR_TLS' || key === null) {
       $$('[data-cond]', form).forEach(function (g) {
-        var on = g.getAttribute('data-cond-values').split(',').indexOf(String(val(g.getAttribute('data-cond')))) !== -1;
-        g.hidden = !on;
+        g.hidden = !condHolds(g);
+        // a full-width field is wrapped in a layout div of its own
+        var wrap = g.parentElement;
+        if (wrap && wrap.classList.contains('ascender-form-full-width-layout') && wrap.children.length === 1) wrap.hidden = g.hidden;
       });
     }
   }

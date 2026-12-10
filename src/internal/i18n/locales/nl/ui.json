@@ -499,7 +499,6 @@
   "Email Options": "E-mailopties",
   "Enable Concurrent Jobs": "Gelijktijdige taken inschakelen",
   "Enable Fact Storage": "Feitenopslag inschakelen",
-  "Enable HTTPS certificate verification": "HTTPS-certificaatcontrole inschakelen",
   "Enable Instance": "Instantie wisselen",
   "Enable Webhook": "Webhook inschakelen",
   "Enable content signing to verify that the content has remained secure when a project is synced. If the content has been tampered with, the job will not run.": "Schakel content-ondertekening in om te controleren of de content veilig is gebleven wanneer een project wordt gesynchroniseerd. Als er met de content is geknoeid, wordt de taak niet uitgevoerd.",

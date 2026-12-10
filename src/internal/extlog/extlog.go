@@ -31,6 +31,10 @@ type Config struct {
 	Timeout    time.Duration
 	Loggers    []string
 	Level      string
+	// TLS is LOG_AGGREGATOR_TLS (tcp and relp only), with the PEM text of
+	// its CA bundle, client certificate chain and client key.
+	TLS                                                  bool
+	TLSCACertificate, TLSClientCertificate, TLSClientKey string
 	// Metadata added to every record.
 	ClusterHostID, InstallUUID, URLBase string
 }

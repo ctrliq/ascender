@@ -499,7 +499,6 @@
   "Email Options": "メールオプション",
   "Enable Concurrent Jobs": "同時実行ジョブの有効化",
   "Enable Fact Storage": "ファクトストレージの有効化",
-  "Enable HTTPS certificate verification": "HTTPS 証明書の検証を有効化",
   "Enable Instance": "インスタンスを有効にする",
   "Enable Webhook": "Webhook の有効化",
   "Enable content signing to verify that the content has remained secure when a project is synced. If the content has been tampered with, the job will not run.": "コンテンツの署名を有効にして、プロジェクトの同期時にコンテンツが安全に保たれていることを確認します。コンテンツが改ざんされている場合、ジョブは実行されません。",

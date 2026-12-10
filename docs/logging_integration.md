@@ -68,7 +68,7 @@ For `tcp`, `udp` and `relp`, `LOG_AGGREGATOR_HOST` is a host name or address
 only, used as it is, and `LOG_AGGREGATOR_PORT` is required. While the port is
 missing there is no destination: records are discarded, not queued, and
 whatever an earlier destination left spooled stays on disk until there is
-one again. These protocols have no TLS.
+one again.
 
 On TCP, keepalive probes find a connection that a firewall or load balancer
 dropped while it was idle: `LOG_AGGREGATOR_TCP_KEEPALIVE` (default on) sends
@@ -77,6 +77,60 @@ the first probe after `LOG_AGGREGATOR_TCP_KEEPALIVE_TIME` seconds of idleness
 (default 30), and gives the connection up after
 `LOG_AGGREGATOR_TCP_KEEPALIVE_PROBES` unanswered probes (default 3). The
 other protocols ignore these settings.
+
+
+### TLS for TCP and RELP
+
+`LOG_AGGREGATOR_TLS` (default off) encrypts the `tcp` and `relp` protocols:
+each connection starts with a TLS handshake (TLS 1.2 or later), and the
+records then travel inside the session as they would without it. A new
+TCP session waits up to half a second (or `LOG_AGGREGATOR_TCP_TIMEOUT`, if
+shorter) before its first record: with TLS 1.3 an aggregator refuses a
+client certificate only after the handshake, and nothing on a TCP stream
+acknowledges a record, so a record written before the refusal would be
+lost. RELP needs no wait, since the aggregator answers every command. The
+aggregator must accept TLS on `LOG_AGGREGATOR_PORT`, for example rsyslog's
+`imtcp` with a TLS stream driver, or `imrelp` with `tls="on"`. `https` takes
+TLS from its URL instead, and `udp` ignores the setting.
+
+Both protocols treat the settings the same way:
+
+- With `LOG_AGGREGATOR_VERIFY_CERT` on (the default), the aggregator's
+  certificate must chain to a CA in `LOG_AGGREGATOR_TLS_CA_CERTIFICATE`
+  (PEM certificates), or to the system trust store when that is blank, and
+  must name `LOG_AGGREGATOR_HOST` in its subjectAltName: a DNS name, matched
+  case-insensitively with `*.` wildcards, or the IP address when the host is
+  one. The common name is not used.
+- With it off, nothing about the certificate is checked: the connection is
+  encrypted, but any server is accepted.
+- `LOG_AGGREGATOR_TLS_CLIENT_CERTIFICATE` and `LOG_AGGREGATOR_TLS_CLIENT_KEY`
+  are optional, for an aggregator that requires client certificates. They
+  are set together, as PEM; intermediate certificates may follow the
+  client certificate. The key must not have a passphrase. It is stored
+  encrypted, reads back as `$encrypted$`, and is never written to disk.
+
+A save is refused with `400`, under the setting's name for a value that is
+not right in itself and under `__all__` for the others, when:
+
+- one of the certificate settings is not PEM X.509 certificates, or the key
+  is not one PEM private key without a passphrase (these errors never quote
+  the value);
+- the client certificate and key are not set together, or the key does not
+  match the first certificate. A key left unchanged arrives as `$encrypted$`,
+  and the stored key is compared;
+- the save changes how TLS is used (`LOG_AGGREGATOR_ENABLED`, `_PROTOCOL`,
+  `_TLS`, `_VERIFY_CERT` or one of the three certificate and key settings),
+  TLS ends up in use, and a certificate in use is outside its validity dates.
+  With verification off, the CA bundle is not used and not checked.
+
+The checks across settings run on the logging category, on
+`/api/v2/settings/all/` and on `/api/v2/settings/changed/`, but only for a
+save that changes a logging setting, so an expired certificate never blocks
+saving another screen.
+Stored certificates are not checked again as they age: renew them before
+they expire. When the stored TLS settings cannot be used (a value written
+past the API), the output stops and logs the reason instead of sending
+without TLS; records keep queueing.
 
 
 ## Aggregator types
@@ -330,7 +384,10 @@ All in the logging category:
 | `LOG_AGGREGATOR_LEVEL` | `INFO` | The least severe level sent. |
 | `LOG_AGGREGATOR_PROTOCOL` | `https` | `https`, `tcp`, `udp` or `relp`. |
 | `LOG_AGGREGATOR_TCP_TIMEOUT` | `5` | Seconds to connect or send, and between retries. |
-| `LOG_AGGREGATOR_VERIFY_CERT` | `true` | Checks an HTTPS aggregator's certificate. |
+| `LOG_AGGREGATOR_VERIFY_CERT` | `true` | Checks the aggregator's certificate: HTTPS, and TCP or RELP with TLS. |
+| `LOG_AGGREGATOR_TLS` | `false` | TLS for TCP and RELP (see [TLS for TCP and RELP](#tls-for-tcp-and-relp)). |
+| `LOG_AGGREGATOR_TLS_CA_CERTIFICATE` | `""` | CA certificates for the aggregator's certificate; blank uses the system trust store. |
+| `LOG_AGGREGATOR_TLS_CLIENT_CERTIFICATE`, `LOG_AGGREGATOR_TLS_CLIENT_KEY` | `""` | The client certificate chain and its key (stored encrypted). |
 | `LOG_AGGREGATOR_TCP_KEEPALIVE`, `_TIME`, `_INTERVAL`, `_PROBES` | `true`, `120`, `30`, `3` | TCP keepalive probes. |
 | `LOG_AGGREGATOR_ACTION_QUEUE_SIZE` | `131072` | Records the queue holds in memory. |
 | `LOG_AGGREGATOR_ACTION_QUEUE_DISCARD_SEVERITY` | `5` | Which records a nearly full queue discards. |
@@ -362,7 +419,8 @@ need a restart.
 - A change to the loggers or the level applies to the records made from
   then on.
 - A change to the host, port, protocol, type, credentials, certificate
-  check, timeout or keepalive closes the connection and opens a new one.
+  check, TLS settings, timeout or keepalive closes the connection and opens
+  a new one.
   The queued records are kept and go to the new destination, in the format
   they were queued with.
 - A change to the spool directory moves the queue there; what was queued
@@ -486,6 +544,16 @@ checks the saved settings. Only superusers may use it (others get `403`).
   address, `{"error": "[Errno -9] Address family for hostname not
   supported"}`. Connecting over UDP sends nothing and almost always
   succeeds, so it only shows that the host name resolves.
+- With `LOG_AGGREGATOR_TLS` on, for `tcp` and `relp`: stored TLS settings
+  the output cannot use get `400` with
+  `{"error": "External logging is stopped: <reason>"}`. Otherwise, instead of
+  only connecting, the endpoint opens a TLS session as the output would,
+  with the same CA, client certificate and checks, within 10 seconds,
+  name lookup included. A TCP connection alone would succeed against any
+  TLS listener. After the handshake it waits up to half a second for the
+  aggregator to refuse the client certificate (TLS 1.3 refuses only then) or
+  close the session. It answers `202` with no body, or `400` with
+  `{"error": "TLS handshake with <host> <port> failed: <reason>"}`.
 
 
 ## API error records

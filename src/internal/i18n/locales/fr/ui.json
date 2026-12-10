@@ -499,7 +499,6 @@
   "Email Options": "Options d'email",
   "Enable Concurrent Jobs": "Activer les tâches parallèles",
   "Enable Fact Storage": "Utiliser le cache des facts",
-  "Enable HTTPS certificate verification": "Activer la vérification de certificat HTTPS",
   "Enable Instance": "Activer l'instance",
   "Enable Webhook": "Activer le webhook",
   "Enable content signing to verify that the content has remained secure when a project is synced. If the content has been tampered with, the job will not run.": "Activez la signature de contenu pour vérifier que le contenu est resté sécurisé lors de la synchronisation d'un projet. Si le contenu a été altéré, le job ne s'exécutera pas.",

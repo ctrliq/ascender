@@ -51,6 +51,9 @@ type transport struct {
 	Protocol, Host, Type, Username, Password string
 	Port                                     int64
 	VerifyCert                               bool
+	TLS                                      bool
+	TLSCACertificate, TLSClientCertificate   string
+	TLSClientKey                             string
 	Timeout                                  time.Duration
 	KeepAlive                                KeepAlive
 	ErrorFile                                string
@@ -58,7 +61,8 @@ type transport struct {
 
 func (d Destination) transport() transport {
 	return transport{Protocol: d.Config.Protocol, Host: d.Config.Host, Type: d.Config.Type, Username: d.Config.Username, Password: d.Config.Password,
-		Port: d.Config.Port, VerifyCert: d.Config.VerifyCert, Timeout: d.Config.Timeout, KeepAlive: d.KeepAlive, ErrorFile: d.ErrorFile}
+		Port: d.Config.Port, VerifyCert: d.Config.VerifyCert, TLS: d.Config.TLS, TLSCACertificate: d.Config.TLSCACertificate,
+		TLSClientCertificate: d.Config.TLSClientCertificate, TLSClientKey: d.Config.TLSClientKey, Timeout: d.Config.Timeout, KeepAlive: d.KeepAlive, ErrorFile: d.ErrorFile}
 }
 
 func (t transport) timeout() time.Duration {
@@ -69,6 +73,15 @@ func (t transport) timeout() time.Duration {
 }
 
 func newSink(t transport, cfg Config, logf func(string, ...any)) (sink, error) {
+	// TLS settings that cannot be used stop the output rather than let
+	// it send in the clear.
+	var tlsCfg *tls.Config
+	if t.usesTLS() {
+		var err error
+		if tlsCfg, err = t.tlsConfig(); err != nil {
+			return nil, fmt.Errorf("TLS cannot be used: %w", err)
+		}
+	}
 	switch {
 	case strings.HasPrefix(t.Protocol, "http"):
 		u, err := cfg.HTTPTarget()
@@ -81,12 +94,12 @@ func newSink(t transport, cfg Config, logf func(string, ...any)) (sink, error) {
 		if t.Host == "" || t.Port == 0 {
 			return nil, errors.New("no host or port")
 		}
-		return &streamSink{t: t, addr: net.JoinHostPort(t.Host, strconv.FormatInt(t.Port, 10)), logf: logf}, nil
+		return &streamSink{t: t, addr: net.JoinHostPort(t.Host, strconv.FormatInt(t.Port, 10)), tls: tlsCfg, logf: logf}, nil
 	case t.Protocol == "relp":
 		if t.Host == "" || t.Port == 0 {
 			return nil, errors.New("no host or port")
 		}
-		return &relpSink{t: t, addr: net.JoinHostPort(t.Host, strconv.FormatInt(t.Port, 10))}, nil
+		return &relpSink{t: t, addr: net.JoinHostPort(t.Host, strconv.FormatInt(t.Port, 10)), tls: tlsCfg}, nil
 	}
 	return nil, fmt.Errorf("unsupported protocol %q", t.Protocol)
 }
@@ -165,11 +178,12 @@ func (s *httpSink) writeError(msg []byte, status int, body []byte) {
 func (s *httpSink) close() { s.client.CloseIdleConnections() }
 
 // streamSink is omfwd: a TCP stream of LF-framed records, probed with
-// keepalives so a connection a firewall dropped while idle is noticed, or
-// UDP datagrams.
+// keepalives so a connection a firewall dropped while idle is noticed and
+// wrapped in TLS when tls is set, or UDP datagrams.
 type streamSink struct {
 	t    transport
 	addr string
+	tls  *tls.Config
 	conn net.Conn
 	logf func(string, ...any)
 }
@@ -190,6 +204,19 @@ func (s *streamSink) dial(ctx context.Context) error {
 	c, err := d.DialContext(ctx, s.t.Protocol, s.addr)
 	if err != nil {
 		return err
+	}
+	if s.tls != nil && s.t.Protocol == "tcp" {
+		tc, err := handshake(ctx, c, s.tls, s.t.timeout())
+		if err != nil {
+			return err
+		}
+		// Nothing on a TCP stream acknowledges a record, so a refusal
+		// after the handshake has to be waited for before writing.
+		if err := afterHandshake(tc, min(refusalWait, s.t.timeout())); err != nil {
+			tc.Close()
+			return err
+		}
+		c = tc
 	}
 	s.conn = c
 	return nil
@@ -258,10 +285,12 @@ func (s *streamSink) close() {
 }
 
 // relpSink is omrelp: a RELP session in which every record is
-// acknowledged, and one that is not is sent again.
+// acknowledged, and one that is not is sent again, over TLS when tls is
+// set.
 type relpSink struct {
 	t    transport
 	addr string
+	tls  *tls.Config
 	conn net.Conn
 	r    *bufio.Reader
 	txnr int
@@ -351,6 +380,15 @@ func (s *relpSink) send(ctx context.Context, msg []byte) error {
 		c, err := d.DialContext(ctx, "tcp", s.addr)
 		if err != nil {
 			return err
+		}
+		if s.tls != nil {
+			// The open command's answer shows a refusal after the
+			// handshake: RELP acknowledges everything.
+			tc, err := handshake(ctx, c, s.tls, s.t.timeout())
+			if err != nil {
+				return err
+			}
+			c = tc
 		}
 		s.conn, s.r, s.txnr = c, bufio.NewReader(c), 0
 		if err := s.command("open", []byte("relp_version=0\nrelp_software=ascender\ncommands=syslog")); err != nil {

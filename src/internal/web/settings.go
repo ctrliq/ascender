@@ -198,15 +198,18 @@ var settingsScreens = []*settingsScreen{
 		}},
 	{Path: "logging", Title: "Logging", NotFound: "View Logging settings", Slug: "logging", Sort: true,
 		Pluck: []string{"LOG_AGGREGATOR_ENABLED", "LOG_AGGREGATOR_HOST", "LOG_AGGREGATOR_INDIVIDUAL_FACTS", "LOG_AGGREGATOR_LEVEL", "LOG_AGGREGATOR_LOGGERS",
-			"LOG_AGGREGATOR_PASSWORD", "LOG_AGGREGATOR_PORT", "LOG_AGGREGATOR_PROTOCOL", "LOG_AGGREGATOR_TCP_TIMEOUT", "LOG_AGGREGATOR_TYPE", "LOG_AGGREGATOR_USERNAME",
-			"LOG_AGGREGATOR_VERIFY_CERT", "API_400_ERROR_LOG_FORMAT"},
+			"LOG_AGGREGATOR_PASSWORD", "LOG_AGGREGATOR_PORT", "LOG_AGGREGATOR_PROTOCOL", "LOG_AGGREGATOR_TCP_TIMEOUT", "LOG_AGGREGATOR_TLS",
+			"LOG_AGGREGATOR_TLS_CA_CERTIFICATE", "LOG_AGGREGATOR_TLS_CLIENT_CERTIFICATE", "LOG_AGGREGATOR_TLS_CLIENT_KEY", "LOG_AGGREGATOR_TYPE",
+			"LOG_AGGREGATOR_USERNAME", "LOG_AGGREGATOR_VERIFY_CERT", "API_400_ERROR_LOG_FORMAT"},
 		Edit: func(*settingsTab) *settingsEdit {
 			return &settingsEdit{Slug: "logging", Kind: "logging", Fields: fields(settingsFieldDef{K: "LOG_AGGREGATOR_ENABLED", Kind: "boolean", Aria: "Enable external logging"},
 				fIn("LOG_AGGREGATOR_HOST"), fNum("LOG_AGGREGATOR_PORT"), fChoice("LOG_AGGREGATOR_TYPE"), fIn("LOG_AGGREGATOR_USERNAME"), fEnc("LOG_AGGREGATOR_PASSWORD"),
 				settingsFieldDef{K: "LOG_AGGREGATOR_INDIVIDUAL_FACTS", Kind: "boolean", Aria: "Enable log system tracking facts individually"},
 				fChoice("LOG_AGGREGATOR_PROTOCOL"), fChoice("LOG_AGGREGATOR_LEVEL"), req(fNum("LOG_AGGREGATOR_TCP_TIMEOUT")),
-				settingsFieldDef{K: "LOG_AGGREGATOR_VERIFY_CERT", Kind: "boolean", Aria: "Enable HTTPS certificate verification"},
-				fObj("LOG_AGGREGATOR_LOGGERS"), settingsFieldDef{Kind: "full", Children: []settingsFieldDef{fIn("API_400_ERROR_LOG_FORMAT")}})}
+				settingsFieldDef{K: "LOG_AGGREGATOR_TLS", Kind: "boolean", Aria: "Encrypt TCP and RELP log aggregator connections with TLS"},
+				settingsFieldDef{K: "LOG_AGGREGATOR_VERIFY_CERT", Kind: "boolean", Aria: "Enable certificate verification"},
+				settingsFieldDef{K: "LOG_AGGREGATOR_TLS_CA_CERTIFICATE", Kind: "file"}, settingsFieldDef{K: "LOG_AGGREGATOR_TLS_CLIENT_CERTIFICATE", Kind: "file"},
+				settingsFieldDef{K: "LOG_AGGREGATOR_TLS_CLIENT_KEY", Kind: "file"}, fObj("LOG_AGGREGATOR_LOGGERS"), settingsFieldDef{Kind: "full", Children: []settingsFieldDef{fIn("API_400_ERROR_LOG_FORMAT")}})}
 		}},
 	{Path: "ui", Title: "User Interface", NotFound: "View User Interface settings", Slug: "ui",
 		Pluck: uiSettingKeys,
@@ -681,7 +684,7 @@ type settingField struct {
 	InvalidControl      bool
 	ShowError           bool
 	Cond                string
-	CondValues          string
+	CondFixed           string
 	RequiredWhenEnabled bool
 }
 
@@ -996,12 +999,22 @@ func (f *settingsForm) view(d settingsFieldDef, errs map[string]string) *setting
 		case "LOG_AGGREGATOR_HOST", "LOG_AGGREGATOR_TYPE":
 			v.Required = jsTruthy(f.current["LOG_AGGREGATOR_ENABLED"])
 			v.RequiredWhenEnabled = true
-		case "LOG_AGGREGATOR_TCP_TIMEOUT":
-			v.Cond, v.CondValues = "LOG_AGGREGATOR_PROTOCOL", "tcp,https,relp"
-			v.Hidden = !contains([]string{"tcp", "https", "relp"}, jsString(f.current["LOG_AGGREGATOR_PROTOCOL"]))
-		case "LOG_AGGREGATOR_VERIFY_CERT":
-			v.Cond, v.CondValues = "LOG_AGGREGATOR_PROTOCOL", "https"
-			v.Hidden = jsString(f.current["LOG_AGGREGATOR_PROTOCOL"]) != "https"
+		}
+		if cond, ok := loggingConds[d.K]; ok {
+			v.Cond = cond
+			v.Hidden = !condHolds(cond, f.condValue)
+			// The settings the condition reads that the form does not
+			// edit (given in the settings file), for settings.js.
+			fixed := map[string]string{}
+			for _, k := range condKeys(cond) {
+				if _, edited := f.current[k]; !edited {
+					fixed[k] = f.condValue(k)
+				}
+			}
+			if len(fixed) > 0 {
+				b, _ := json.Marshal(fixed)
+				v.CondFixed = string(b)
+			}
 		}
 	}
 	v.Disabled = disabled && d.Kind != "ee"
@@ -1026,6 +1039,59 @@ func jsNumber(f float64) string {
 }
 
 // jsString is String(value).
+// loggingConds are when LoggingEdit shows a field, as settings.js reads
+// them: alternatives separated by "|", each a ";"-separated list of
+// KEY=value,value conditions that must all hold.
+var loggingConds = map[string]string{
+	"LOG_AGGREGATOR_TCP_TIMEOUT":            "LOG_AGGREGATOR_PROTOCOL=tcp,https,relp",
+	"LOG_AGGREGATOR_TLS":                    "LOG_AGGREGATOR_PROTOCOL=tcp,relp",
+	"LOG_AGGREGATOR_VERIFY_CERT":            "LOG_AGGREGATOR_PROTOCOL=https|LOG_AGGREGATOR_PROTOCOL=tcp,relp;LOG_AGGREGATOR_TLS=true",
+	"LOG_AGGREGATOR_TLS_CA_CERTIFICATE":     "LOG_AGGREGATOR_PROTOCOL=tcp,relp;LOG_AGGREGATOR_TLS=true",
+	"LOG_AGGREGATOR_TLS_CLIENT_CERTIFICATE": "LOG_AGGREGATOR_PROTOCOL=tcp,relp;LOG_AGGREGATOR_TLS=true",
+	"LOG_AGGREGATOR_TLS_CLIENT_KEY":         "LOG_AGGREGATOR_PROTOCOL=tcp,relp;LOG_AGGREGATOR_TLS=true",
+}
+
+// condValue is a setting's value as a condition reads it: the form's, or,
+// for a setting the form does not edit because the settings file gives it
+// (the PUT metadata leaves those out), its effective value.
+func (f *settingsForm) condValue(k string) string {
+	if v, ok := f.current[k]; ok {
+		return jsString(v)
+	}
+	return jsString(omGet(f.data, k))
+}
+
+// condKeys are the settings a loggingConds expression reads.
+func condKeys(cond string) []string {
+	var keys []string
+	for _, alt := range strings.Split(cond, "|") {
+		for _, c := range strings.Split(alt, ";") {
+			if k, _, _ := strings.Cut(c, "="); !contains(keys, k) {
+				keys = append(keys, k)
+			}
+		}
+	}
+	return keys
+}
+
+// condHolds evaluates a loggingConds expression on the form's values.
+func condHolds(cond string, val func(string) string) bool {
+	for _, alt := range strings.Split(cond, "|") {
+		all := true
+		for _, c := range strings.Split(alt, ";") {
+			k, values, _ := strings.Cut(c, "=")
+			if !contains(strings.Split(values, ","), val(k)) {
+				all = false
+				break
+			}
+		}
+		if all {
+			return true
+		}
+	}
+	return false
+}
+
 func jsString(v any) string {
 	switch t := v.(type) {
 	case nil:
@@ -1366,7 +1432,7 @@ func (f *settingsForm) validate() map[string]string {
 				case "LOG_AGGREGATOR_HOST", "LOG_AGGREGATOR_TYPE":
 					required = jsTruthy(f.current["LOG_AGGREGATOR_ENABLED"])
 				case "LOG_AGGREGATOR_TCP_TIMEOUT":
-					if !contains([]string{"tcp", "https", "relp"}, jsString(f.current["LOG_AGGREGATOR_PROTOCOL"])) {
+					if !contains([]string{"tcp", "https", "relp"}, f.condValue("LOG_AGGREGATOR_PROTOCOL")) {
 						continue
 					}
 				}
