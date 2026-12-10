@@ -22,6 +22,22 @@ import (
 
 type workloadScopeKey struct{}
 
+// lookupTestKey marks the context of the lookups a test view runs, with a
+// lookupTest: a plugin that makes something (a Doppler service token) makes
+// it short-lived for a test, and undoes it straight away when its value is
+// thrown away.
+type lookupTestKey struct{}
+
+type lookupTest int
+
+const (
+	// testInputs are the lookups of the tested credential's own linked
+	// fields, whose values the tested lookup goes on to use.
+	testInputs lookupTest = iota + 1
+	// testLookup is the tested lookup, whose value is thrown away.
+	testLookup
+)
+
 // WithWorkloadScope is workload_identity_for: lookups made with the
 // returned context sign their tokens for the scope's job.
 func WithWorkloadScope(ctx context.Context, w *WorkloadScope) context.Context {
@@ -48,6 +64,7 @@ func tokenForCurrentWorkload(ctx context.Context, audience string) (string, erro
 // set_environ(**ASCENDER_TASK_ENV), which the credential type test left out.
 func (s *Server) lookupEnv(ctx context.Context, withTaskEnv bool) credplugins.Env {
 	env := credplugins.Env{AllowAWSDefaultCredentials: s.Settings.Bool(ctx, "AWS_SECRETS_MANAGER_ALLOW_DEFAULT_CREDENTIALS")}
+	lookupRun(ctx, &env)
 	if !withTaskEnv {
 		return env
 	}
@@ -60,6 +77,17 @@ func (s *Server) lookupEnv(ctx context.Context, withTaskEnv bool) credplugins.En
 		}
 	}
 	return env
+}
+
+// lookupRun tells a lookup what it runs for: the job whose workload scope
+// ctx carries, and whether a test view runs it.
+func lookupRun(ctx context.Context, env *credplugins.Env) {
+	if w := WorkloadScopeFrom(ctx); w != nil {
+		env.JobID, env.JobTimeout = w.jobID, w.ttl
+	}
+	if t, ok := ctx.Value(lookupTestKey{}).(lookupTest); ok {
+		env.Test, env.TestDiscard = true, t == testLookup
+	}
 }
 
 // LookupError is a lookup that failed while a job was prepared. The old
@@ -386,7 +414,7 @@ func (s *Server) externalTest(w http.ResponseWriter, r *http.Request, u *auth.Us
 	if sent != nil && sent.Len() > 0 {
 		details.Set("details", NewOMap().Set("sent_jwt_payload", sent))
 	}
-	if _, err := s.runPlugin(r.Context(), ct, kw, withTaskEnv); err != nil {
+	if _, err := s.runPlugin(context.WithValue(r.Context(), lookupTestKey{}, testLookup), ct, kw, withTaskEnv); err != nil {
 		if r.Context().Err() != nil {
 			return err
 		}
@@ -461,7 +489,7 @@ func (s *Server) credentialExternalTest(w http.ResponseWriter, r *http.Request) 
 			continue
 		}
 		looked[src.InputFieldName] = true
-		v, err := s.inputSourceValue(r.Context(), src, 0)
+		v, err := s.inputSourceValue(context.WithValue(r.Context(), lookupTestKey{}, testInputs), src, 0)
 		if err != nil {
 			return err
 		}

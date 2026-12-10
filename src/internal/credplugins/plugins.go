@@ -31,6 +31,13 @@ type Env struct {
 	TaskEnv map[string]string
 	// AllowAWSDefaultCredentials is AWS_SECRETS_MANAGER_ALLOW_DEFAULT_CREDENTIALS.
 	AllowAWSDefaultCredentials bool
+	// JobID is the job whose credentials are being looked up, and
+	// JobTimeout its timeout in seconds (0 for none); both 0 outside a job.
+	JobID, JobTimeout int64
+	// Test is a lookup one of the test views runs, the tested one or one
+	// for a field of the tested credential: what it makes need not outlast
+	// the test. TestDiscard is the tested one, whose value is thrown away.
+	Test, TestDiscard bool
 }
 
 // getenv reads the environment a lookup ran in: the task environment over
@@ -60,6 +67,8 @@ var backends = map[string]Backend{
 	"azure_kv":                      azureKeyVaultBackend,
 	"bitwarden_sm":                  bitwardenSecretsManagerBackend,
 	"onepassword_connect":           onePasswordConnectBackend,
+	"doppler":                       dopplerBackend,
+	"doppler_service_token":         dopplerServiceTokenBackend,
 }
 
 // Lookup runs the backend of the plugin namespace names.
@@ -80,6 +89,10 @@ type HTTPError struct {
 	// redirect.
 	Msg  string
 	body []byte
+	// reasoned is a Msg that carries the server's own reasons, picked
+	// from its answer, which the credential test shows: a plugin the old
+	// application did not have has no old message to keep.
+	reasoned bool
 }
 
 func (e *HTTPError) Error() string {
@@ -126,12 +139,13 @@ func classOf(err error) string {
 
 // TestMessage is what the credential test answers a failed lookup with:
 // only the status of a response, never its body (unless the lookup logged
-// in as a job, where Vault's reasons are the point of the test), and the
-// exception class otherwise.
+// in as a job, where Vault's reasons are the point of the test, or the
+// plugin picked the server's reasons out of it), and the exception class
+// otherwise.
 func TestMessage(err error, loggedInAsJob bool) string {
 	switch e := err.(type) {
 	case *HTTPError:
-		if loggedInAsJob {
+		if loggedInAsJob || e.reasoned {
 			return e.Msg
 		}
 		return fmt.Sprintf("HTTP %d", e.StatusCode)

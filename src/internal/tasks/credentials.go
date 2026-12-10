@@ -3,6 +3,7 @@ package tasks
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -615,6 +616,22 @@ func (r *credInjector) builtinInjector(c *credentialData, env map[string]string)
 			return err
 		}
 		env["TF_BACKEND_CONFIG_FILE"] = toContainerPath(path, r.pdd)
+	case "doppler_token":
+		// What Doppler's CLI and SDKs read. The project, the config and
+		// the API host are only set when given: a service token reads its
+		// own config, and the CLI's default host is Doppler's.
+		project, config := c.get("project"), c.get("config")
+		if (project == "") != (config == "") {
+			// The CLI takes neither or both.
+			return errors.New("The Project and the Config of a Doppler credential must be given together.")
+		}
+		env["DOPPLER_TOKEN"] = c.get("token")
+		if project != "" {
+			env["DOPPLER_PROJECT"], env["DOPPLER_CONFIG"] = project, config
+		}
+		if v := strings.TrimRight(c.get("url"), "/"); v != "" && v != "https://api.doppler.com" {
+			env["DOPPLER_API_HOST"] = v
+		}
 	case "oidc_workload_identity":
 		// A token signed for this job, for the playbook to trade with an
 		// external system that trusts the platform. Only the file's path
