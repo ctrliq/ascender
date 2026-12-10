@@ -571,6 +571,8 @@ Google cloud credentials are exposed as the following environment variables duri
 
 All of the Google modules will implicitly use these credentials when run via Ascender without having to set the `service_account_email`, `project_id`, or `pem_file` module options.
 
+A **Google Cloud Workload Identity Federation** credential sets `GOOGLE_APPLICATION_CREDENTIALS`, `CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE`, and `GCP_AUTH_KIND` instead, and `GCP_PROJECT` when it has a project; see [Google Cloud Workload Identity Federation](../credentials#google-cloud-workload-identity-federation).
+
 ### Azure
 
 Azure cloud credentials are exposed as the following environment variables during playbook execution (in the job template, choose the cloud credential needed for your setup):

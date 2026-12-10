@@ -173,19 +173,54 @@ func run() int {
 		return status
 	}
 
-	// ascender-web rotate_workload_identity_key [--keep N]: the old
-	// management command. The key in use stays published so the tokens it
-	// signed keep validating; the ones before it are dropped.
+	// ascender-web rotate_workload_identity_key [--stage | --activate]
+	// [--keep N]: the old management command, with a staging step for
+	// relying parties that were given the keys rather than the discovery
+	// URL. The key in use stays published so the tokens it signed keep
+	// validating; the ones before it are dropped.
 	if len(os.Args) > 1 && os.Args[1] == "rotate_workload_identity_key" {
 		fs := flag.NewFlagSet("rotate_workload_identity_key", flag.ExitOnError)
+		stage := fs.Bool("stage", false, "Publish a new key without signing with it, to hand to the relying parties ahead of --activate.")
+		activate := fs.Bool("activate", false, "Sign with the staged key from now on.")
 		keep := fs.Int("keep", 1, "How many of the previous keys stay published (default 1). 0 drops them all at once, which invalidates every token already issued.")
 		_ = fs.Parse(os.Args[2:])
-		newKid, dropped, err := apiServer.RotateWorkloadIdentityKey(ctx, max(*keep, 0))
-		if err != nil {
-			log.Error("rotate workload identity key", "err", err)
+		// A word without its dashes ("stage") would otherwise be ignored,
+		// and the key rotated at once: exactly what staging is there to
+		// avoid.
+		if fs.NArg() > 0 {
+			fmt.Fprintf(os.Stderr, "Unexpected argument %q: the options are --stage, --activate and --keep N.\n", fs.Arg(0))
+			return 2
+		}
+		keepSet := false
+		fs.Visit(func(f *flag.Flag) { keepSet = keepSet || f.Name == "keep" })
+		mode := api.WIRotate
+		switch {
+		case *stage && *activate:
+			fmt.Fprintln(os.Stderr, "--stage and --activate cannot be given together.")
+			return 2
+		case *stage && keepSet:
+			fmt.Fprintln(os.Stderr, "--keep goes with --activate: staging drops no key.")
+			return 2
+		case *stage:
+			mode = api.WIStage
+		case *activate:
+			mode = api.WIActivate
+		}
+		// The table of staged keys, which --stage writes to.
+		if _, err := database.Migrate(ctx, log, true); err != nil {
+			log.Error("migrate", "err", err)
 			return 1
 		}
-		fmt.Printf("Signing with %s\n", newKid)
+		newKid, dropped, err := apiServer.RotateWorkloadIdentityKey(ctx, mode, max(*keep, 0))
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "rotate_workload_identity_key: %v\n", err)
+			return 1
+		}
+		if mode == api.WIStage {
+			fmt.Printf("Staged %s: published in jwks.json, signing nothing until --activate\n", newKid)
+		} else {
+			fmt.Printf("Signing with %s\n", newKid)
+		}
 		for _, kid := range dropped {
 			fmt.Printf("Dropped %s\n", kid)
 		}

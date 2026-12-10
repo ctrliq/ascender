@@ -26,7 +26,7 @@ type pluginInput struct {
 var workloadIdentityLookups = map[string]bool{"hashivault_kv_oidc": true, "hashivault_ssh_oidc": true}
 
 func isWorkloadIdentityType(ns string) bool {
-	return workloadIdentityLookups[ns] || ns == "oidc_workload_identity"
+	return workloadIdentityLookups[ns] || ns == "oidc_workload_identity" || ns == "gcp_workload_identity"
 }
 
 // credentialInputSources maps a credential's looked-up fields to their

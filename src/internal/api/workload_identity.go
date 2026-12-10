@@ -88,32 +88,67 @@ func (s *Server) wiIssuer(ctx context.Context) (string, error) {
 type wiKey struct {
 	kid string
 	key *rsa.PrivateKey
+	// staged is true while the key is published but signs nothing yet.
+	staged bool
 }
 
-// wiKeys are the published keys, newest first.
-func (s *Server) wiKeys(ctx context.Context, q db.Querier) ([]wiKey, error) {
-	rows, err := q.Query(ctx, `SELECT kid, private_key FROM main_workloadidentitykey ORDER BY created DESC, id DESC`)
+// wiKeyRow is a stored key, still encrypted.
+type wiKeyRow struct {
+	kid, enc string
+	staged   bool
+}
+
+// wiKeyRows are the stored keys: those that are not staged newest first,
+// so the signing key comes first, then a staged one. Before migration
+// 0011 has made the table of staged keys, none is. Its absence is looked
+// up rather than met as an error, which would abort the transaction q may
+// be.
+func wiKeyRows(ctx context.Context, q db.Querier) ([]wiKeyRow, error) {
+	var staging bool
+	if err := q.QueryRow(ctx, `SELECT to_regclass('public.ascender_workload_identity_staged_key') IS NOT NULL`).Scan(&staging); err != nil {
+		return nil, err
+	}
+	query := `SELECT kid, private_key, false FROM main_workloadidentitykey ORDER BY created DESC, id DESC`
+	if staging {
+		query = `SELECT k.kid, k.private_key, s.kid IS NOT NULL FROM main_workloadidentitykey k
+			LEFT JOIN ascender_workload_identity_staged_key s ON s.kid = k.kid
+			ORDER BY s.kid IS NOT NULL, k.created DESC, k.id DESC`
+	}
+	rows, err := q.Query(ctx, query)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []wiKey
+	var out []wiKeyRow
 	for rows.Next() {
-		var kid, enc string
-		if err := rows.Scan(&kid, &enc); err != nil {
+		var r wiKeyRow
+		if err := rows.Scan(&r.kid, &r.enc, &r.staged); err != nil {
 			return nil, err
 		}
-		pemText, err := crypto.DecryptValue(crypto.EncryptionKey(s.Cfg.SecretKey, "value", nil), enc)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// wiKeys are the published keys, decrypted, in wiKeyRows' order.
+func (s *Server) wiKeys(ctx context.Context, q db.Querier) ([]wiKey, error) {
+	rows, err := wiKeyRows(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	var out []wiKey
+	for _, r := range rows {
+		pemText, err := crypto.DecryptValue(crypto.EncryptionKey(s.Cfg.SecretKey, "value", nil), r.enc)
 		if err != nil {
-			return nil, fmt.Errorf("workload identity key %s: %w", kid, err)
+			return nil, fmt.Errorf("workload identity key %s: %w", r.kid, err)
 		}
 		key, err := parseRSAPrivateKey(pemText)
 		if err != nil {
-			return nil, fmt.Errorf("workload identity key %s: %w", kid, err)
+			return nil, fmt.Errorf("workload identity key %s: %w", r.kid, err)
 		}
-		out = append(out, wiKey{kid, key})
+		out = append(out, wiKey{kid: r.kid, key: key, staged: r.staged})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func parseRSAPrivateKey(pemText string) (*rsa.PrivateKey, error) {
@@ -140,8 +175,8 @@ func wiKeyID(k *rsa.PrivateKey) string {
 var wiKeyMu sync.Mutex
 
 // wiCreateKey stores a new 2048-bit key, encrypted as an OAuth2
-// application secret is.
-func (s *Server) wiCreateKey(ctx context.Context, tx pgx.Tx) (wiKey, error) {
+// application secret is: signing from now on, or staged.
+func (s *Server) wiCreateKey(ctx context.Context, tx pgx.Tx, signing bool) (wiKey, error) {
 	k, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		return wiKey{}, err
@@ -159,18 +194,36 @@ func (s *Server) wiCreateKey(ctx context.Context, tx pgx.Tx) (wiKey, error) {
 	if _, err := tx.Exec(ctx, `INSERT INTO main_workloadidentitykey (kid, private_key, created) VALUES ($1, $2, now())`, kid, enc); err != nil {
 		return wiKey{}, err
 	}
-	s.Log.InfoContext(ctx, "Created workload identity signing key "+kid)
-	return wiKey{kid, k}, nil
+	if signing {
+		s.Log.InfoContext(ctx, "Created workload identity signing key "+kid)
+	} else {
+		if _, err := tx.Exec(ctx, `INSERT INTO ascender_workload_identity_staged_key (kid, staged) VALUES ($1, now())`, kid); err != nil {
+			return wiKey{}, err
+		}
+		s.Log.InfoContext(ctx, "Staged workload identity signing key "+kid)
+	}
+	return wiKey{kid: kid, key: k, staged: !signing}, nil
 }
 
-// wiSigningKey is the newest key, making the first one under an advisory
-// lock so two nodes do not each make one.
+// wiActivateKey makes a staged key the signing key.
+func (s *Server) wiActivateKey(ctx context.Context, tx pgx.Tx, kid string) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM ascender_workload_identity_staged_key WHERE kid = $1`, kid); err != nil {
+		return err
+	}
+	s.Log.InfoContext(ctx, "Signing with workload identity key "+kid)
+	return nil
+}
+
+// wiSigningKey is the key that signs, making the first one under an
+// advisory lock so two nodes do not each make one. While none has signed
+// yet, a staged key is the first: it was staged so it could be handed to
+// a relying party ahead of the first token.
 func (s *Server) wiSigningKey(ctx context.Context) (wiKey, error) {
 	keys, err := s.wiKeys(ctx, s.Q())
 	if err != nil {
 		return wiKey{}, err
 	}
-	if len(keys) > 0 {
+	if len(keys) > 0 && !keys[0].staged {
 		return keys[0], nil
 	}
 	wiKeyMu.Lock()
@@ -184,47 +237,87 @@ func (s *Server) wiSigningKey(ctx context.Context) (wiKey, error) {
 		if err != nil {
 			return err
 		}
-		if len(keys) > 0 {
-			out = keys[0]
-			return nil
+		if len(keys) == 0 {
+			out, err = s.wiCreateKey(ctx, tx, true)
+			return err
 		}
-		out, err = s.wiCreateKey(ctx, tx)
-		return err
+		out = keys[0]
+		if out.staged {
+			out.staged = false
+			return s.wiActivateKey(ctx, tx, out.kid)
+		}
+		return nil
 	})
 	return out, err
 }
 
-// RotateWorkloadIdentityKey is rotate_signing_key: sign with a new key and
-// keep the keep newest of the old ones published.
-func (s *Server) RotateWorkloadIdentityKey(ctx context.Context, keep int) (string, []string, error) {
+// How RotateWorkloadIdentityKey changes the keys.
+const (
+	// WIRotate signs with a new key from now on.
+	WIRotate = "rotate"
+	// WIStage publishes a new key that signs nothing yet.
+	WIStage = "stage"
+	// WIActivate signs with the staged key from now on.
+	WIActivate = "activate"
+)
+
+// RotateWorkloadIdentityKey is rotate_signing_key, in three modes: rotate
+// signs with a new key at once, stage publishes a new key without signing
+// with it, and activate signs with the staged key. Rotating and activating
+// keep the keep newest of the keys that signed before published and drop
+// the rest. Only one key can be staged at a time, and no other key can be
+// made while one is, so the key handed to a relying party is the one that
+// signs next, and once activated it is the newest key. It returns the new
+// or activated key and the dropped ones.
+func (s *Server) RotateWorkloadIdentityKey(ctx context.Context, mode string, keep int) (string, []string, error) {
 	var newKid string
 	var dropped []string
 	err := s.DB.Tx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, db.AdvisoryLockKey("workload_identity_signing_key")); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT kid FROM main_workloadidentitykey ORDER BY created DESC, id DESC`)
+		keys, err := wiKeyRows(ctx, tx)
 		if err != nil {
 			return err
 		}
+		// old are the keys that signed, the signing one first.
 		var old []string
-		for rows.Next() {
-			var k string
-			if err := rows.Scan(&k); err != nil {
-				rows.Close()
+		staged := ""
+		for _, k := range keys {
+			if k.staged {
+				staged = k.kid
+			} else {
+				old = append(old, k.kid)
+			}
+		}
+		switch mode {
+		case WIStage:
+			if staged != "" {
+				return fmt.Errorf("key %s is already staged: sign with it with --activate before staging another", staged)
+			}
+			k, err := s.wiCreateKey(ctx, tx, false)
+			newKid = k.kid
+			return err
+		case WIActivate:
+			if staged == "" {
+				return fmt.Errorf("no key is staged: stage one with --stage first")
+			}
+			if err := s.wiActivateKey(ctx, tx, staged); err != nil {
 				return err
 			}
-			old = append(old, k)
+			newKid = staged
+		case WIRotate:
+			if staged != "" {
+				return fmt.Errorf("key %s is staged: sign with it with --activate rather than with a new key", staged)
+			}
+			k, err := s.wiCreateKey(ctx, tx, true)
+			if err != nil {
+				return err
+			}
+			newKid = k.kid
+		default:
+			return fmt.Errorf("unknown rotation mode %q", mode)
 		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		k, err := s.wiCreateKey(ctx, tx)
-		if err != nil {
-			return err
-		}
-		newKid = k.kid
 		if keep < len(old) {
 			dropped = old[keep:]
 			_, err = tx.Exec(ctx, `DELETE FROM main_workloadidentitykey WHERE kid = ANY($1)`, dropped)
@@ -432,8 +525,10 @@ func (s *Server) SignWorkloadToken(ctx context.Context, claims *OMap, audience s
 	if ttl <= 0 {
 		ttl = s.Settings.Int(ctx, "WORKLOAD_IDENTITY_DEFAULT_TTL")
 	}
-	if ttl > wiMaxTTLSeconds {
-		ttl = wiMaxTTLSeconds
+	// A day at most from iat to exp, the allowance for clock drift
+	// included: some relying parties refuse a token that lasts longer.
+	if ttl > wiMaxTTLSeconds-wiClockSkewSeconds {
+		ttl = wiMaxTTLSeconds - wiClockSkewSeconds
 	}
 	lifetime := ttl + wiClockSkewSeconds
 	now := time.Now().Unix()

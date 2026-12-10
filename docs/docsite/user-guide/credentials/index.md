@@ -251,6 +251,105 @@ GitLab PAT credentials require a value in the **Token** field, which is provided
 
 This credential can be used for establishing an API connection to GitLab for use in webhook listener jobs, to post status updates.
 
+### Google Cloud Workload Identity Federation
+
+Lets a job use Google Cloud as itself, with no service account key stored in Ascender. Each job gets a short-lived token, signed by Ascender for that job, which Google trades for an access token through a workload identity pool that trusts Ascender. Workload identity has to be turned on, and Google Cloud set up to trust Ascender; see [Workload Identity](/admin-guide/workload-identity#setting-up-google-cloud).
+
+The attributes are:
+
+- **Workload Identity Provider** (required): the resource name of the provider in the pool, for example `projects/123456789012/locations/global/workloadIdentityPools/ascender/providers/ascender`. It starts with the project number, not the project ID. Its audience form, starting with `//iam.googleapis.com/`, is accepted too.
+- **Service Account Email Address**: the service account the job acts as. Leave it empty when the roles are granted to the job's federated identity directly.
+- **Project**: the project the Google Cloud tools use by default.
+- **Audience**: the `aud` claim of the token, only needed when the provider was given allowed audiences. By default it is the provider's own name, `//iam.googleapis.com/` followed by the resource name.
+
+The job is given:
+
+- `GOOGLE_APPLICATION_CREDENTIALS` and `CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE`: the path of a credential configuration file of type `external_account`, which the Google Cloud client libraries, the `google.cloud` collection, `gcloud`, and Terraform all read. They trade the token for an access token themselves, and again whenever the access token runs out.
+- `GCP_AUTH_KIND`, set to `application`, so the `google.cloud` modules read that file.
+- `GCP_PROJECT`, `GOOGLE_CLOUD_PROJECT`, and `CLOUDSDK_CORE_PROJECT`, when the credential has a project.
+
+As with **OIDC Workload Identity Token**, the token is in a file and never in the environment, and it lasts as long as the timeout of the job, at most a day. The path of the file is in the configuration, as `credential_source.file`. A job can have an **OIDC Workload Identity Token** credential as well, for another system: its token is a separate file, in `ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE`.
+
+Don't give a job a **Google Compute Engine** credential as well: both set `GOOGLE_APPLICATION_CREDENTIALS` and `GCP_AUTH_KIND`, and the one applied last wins. For the same reason, an inventory source of type **Google Compute Engine** takes only a **Google Compute Engine** credential.
+
+The execution environment needs the tools the playbook uses: the Google Cloud CLI for `gcloud`, or the `google-auth` Python library for the `google.cloud` collection. Neither is in the default execution environment. A playbook can also make the exchange itself with `ansible.builtin.uri` and needs neither; see the second example below.
+
+For example, to call `gcloud`, or a Google API with an access token:
+
+```yaml
+- name: List the storage pools
+  ansible.builtin.command: gcloud netapp storage-pools list --location us-east4 --format json
+  register: pools
+  changed_when: false
+
+- name: Get an access token
+  ansible.builtin.command: gcloud auth print-access-token
+  register: gcp_token
+  changed_when: false
+  no_log: true
+
+- name: Call the API
+  ansible.builtin.uri:
+    url: "https://netapp.googleapis.com/v1/projects/infra-123/locations/us-east4/storagePools/pool-1"
+    headers:
+      Authorization: "Bearer {{ gcp_token.stdout }}"
+```
+
+Without Google's tools, the playbook makes the two calls `gcloud` would: it trades the job's token with Google's Security Token Service for a federated token, then, when the credential names a service account, has that service account issue an access token. The configuration in `GOOGLE_APPLICATION_CREDENTIALS` has everything they need: the path of the token, the STS audience and address, and the address that impersonates the service account. For example, to read the SVMs of the ONTAP-mode storage pools of a static inventory, one host per pool, named after the pool, with `gcp_project` and `gcp_location` as inventory variables:
+
+```yaml
+- hosts: all
+  connection: local
+  gather_facts: false
+  vars:
+    gcp: "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'GOOGLE_APPLICATION_CREDENTIALS')) | from_json }}"
+  tasks:
+    - name: Trade the job's token for a federated token
+      ansible.builtin.uri:
+        url: "{{ gcp.token_url }}"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          grant_type: urn:ietf:params:oauth:grant-type:token-exchange
+          audience: "{{ gcp.audience }}"
+          scope: https://www.googleapis.com/auth/cloud-platform
+          requested_token_type: urn:ietf:params:oauth:token-type:access_token
+          subject_token_type: "{{ gcp.subject_token_type }}"
+          subject_token: "{{ lookup('ansible.builtin.file', gcp.credential_source.file) }}"
+      register: sts
+      run_once: true
+      no_log: true
+
+    - name: Have the service account issue an access token
+      ansible.builtin.uri:
+        url: "{{ gcp.service_account_impersonation_url }}"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ sts.json.access_token }}"
+        body_format: json
+        body:
+          scope: ["https://www.googleapis.com/auth/cloud-platform"]
+          lifetime: 3600s
+      register: sa_token
+      run_once: true
+      no_log: true
+
+    - name: Read the SVMs of the pool
+      ansible.builtin.uri:
+        url: "https://netapp.googleapis.com/v1/projects/{{ gcp_project }}/locations/{{ gcp_location }}/storagePools/{{ inventory_hostname }}/ontap/api/svm/svms"
+        headers:
+          Authorization: "Bearer {{ sa_token.json.accessToken }}"
+      register: svms
+```
+
+Without a service account, leave out the second call and use the federated token, `sts.json.access_token`, directly. Each call is made once for the play, and its result is registered rather than set as a fact, so no token ends up in the job's fact cache; `no_log` keeps the tokens out of its output. The access token lasts the `lifetime` asked for, at most an hour unless the organization policy allows more; the job's own token is only needed for the first call.
+
+<Hint type="note">
+
+The playbook holds the token and can trade it as the job. Only grant roles to the templates whose project you trust.
+
+</Hint>
+
 ### Google Compute Engine
 
 Selecting this credential type enables synchronization of cloud inventory with Google Compute Engine (GCE).
@@ -455,7 +554,7 @@ For more information, refer to the *Inside Playbook* blog, [Porting Ansible Netw
 
 ### OIDC Workload Identity Token
 
-Gives the job a short-lived token, signed by Ascender for that job, for the playbook to trade with a system that trusts Ascender as an OIDC issuer: an AWS role through `AssumeRoleWithWebIdentity`, an Azure federated credential, a Google workload identity pool, or the JWT login of Vault from the playbook itself. Workload identity has to be turned on; see [Workload Identity](/admin-guide/workload-identity).
+Gives the job a short-lived token, signed by Ascender for that job, for the playbook to trade with a system that trusts Ascender as an OIDC issuer: an AWS role through `AssumeRoleWithWebIdentity`, an Azure federated credential, a Google workload identity pool, or the JWT login of Vault from the playbook itself. For Google Cloud, [Google Cloud Workload Identity Federation](#google-cloud-workload-identity-federation) also sets up Google's tools to trade it. Workload identity has to be turned on; see [Workload Identity](/admin-guide/workload-identity).
 
 The only attribute is **Audience** (required): who the token is for, as that system expects it in the `aud` claim, for example `sts.amazonaws.com` or `api://AzureADTokenExchange`.
 

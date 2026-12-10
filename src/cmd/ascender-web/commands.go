@@ -57,8 +57,9 @@ Without a command the web server starts.
       Add a receptor address to a registered node.
   deprovision_instance --hostname NAME
       Remove a node.
-  rotate_workload_identity_key [--keep N]
-      Start signing workload identity tokens with a new key.
+  rotate_workload_identity_key [--stage | --activate] [--keep N]
+      Start signing workload identity tokens with a new key, or with
+      --stage publish one first and start signing with it with --activate.
 `
 
 // managementCommands are the commands runManagementCommand answers to.
