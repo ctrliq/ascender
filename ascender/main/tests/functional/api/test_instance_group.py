@@ -404,3 +404,117 @@ class TestMeshNode:
         url = reverse('api:instance_group_detail', kwargs={'pk': group.pk})
         patch(url, {'is_container_group': False}, admin, expect=400)
         patch(url, {'is_container_group': False, 'mesh_node': None}, admin, expect=200)
+
+
+@pytest.mark.django_db
+class TestExecutionSettings:
+    def test_new_groups_follow_the_global_settings(self, post, admin):
+        resp = post(reverse('api:instance_group_list'), {'name': 'east'}, admin, expect=201)
+        assert resp.data['container_run_options'] is None
+        assert resp.data['isolation_show_paths'] is None
+        assert resp.data['task_env'] is None
+
+    def test_set_and_clear(self, patch, admin, instance_group):
+        url = reverse('api:instance_group_detail', kwargs={'pk': instance_group.pk})
+        data = {
+            'container_run_options': ['--network', 'pasta'],
+            'isolation_show_paths': ['/etc/pki/ca-trust:/etc/pki/ca-trust:O'],
+            'task_env': {'HTTPS_PROXY': 'proxy.lab:3128', 'RETRIES': 3},
+        }
+        resp = patch(url, data, admin, expect=200)
+        assert resp.data['container_run_options'] == ['--network', 'pasta']
+        assert resp.data['isolation_show_paths'] == ['/etc/pki/ca-trust:/etc/pki/ca-trust:O']
+        # stored the way the global setting stores them, as strings
+        assert resp.data['task_env'] == {'HTTPS_PROXY': 'proxy.lab:3128', 'RETRIES': '3'}
+
+        # an empty list is a real value, distinct from following the global setting
+        resp = patch(url, {'container_run_options': []}, admin, expect=200)
+        assert resp.data['container_run_options'] == []
+
+        patch(url, {'container_run_options': None, 'isolation_show_paths': None, 'task_env': None}, admin, expect=200)
+        instance_group.refresh_from_db()
+        assert instance_group.container_run_options is None
+        assert instance_group.isolation_show_paths is None
+        assert instance_group.task_env is None
+
+    @pytest.mark.parametrize(
+        'field, value',
+        [
+            ('container_run_options', '--network pasta'),
+            ('container_run_options', [{'network': 'pasta'}]),
+            ('isolation_show_paths', ['relative/path']),
+            ('isolation_show_paths', ['/src:/dest:bogus']),
+            ('task_env', ['FOO=bar']),
+            ('task_env', {'FOO': {'nested': 'value'}}),
+        ],
+    )
+    def test_invalid_values(self, patch, admin, instance_group, field, value):
+        url = reverse('api:instance_group_detail', kwargs={'pk': instance_group.pk})
+        resp = patch(url, {field: value}, admin, expect=400)
+        assert field in resp.data
+
+    def test_container_groups_take_no_podman_options(self, post, patch, admin, containerized_instance_group):
+        url = reverse('api:instance_group_detail', kwargs={'pk': containerized_instance_group.pk})
+        resp = patch(url, {'container_run_options': ['--network', 'pasta']}, admin, expect=400)
+        assert 'pod_spec_override' in str(resp.data['container_run_options'])
+        post(reverse('api:instance_group_list'), {'name': 'pods', 'is_container_group': True, 'container_run_options': []}, admin, expect=400)
+
+        # the paths and the environment do reach their pods
+        patch(url, {'isolation_show_paths': ['/etc/pki'], 'task_env': {'FOO': 'bar'}}, admin, expect=200)
+
+    def test_cannot_turn_into_a_container_group_with_podman_options(self, patch, admin, instance_group):
+        instance_group.container_run_options = ['--network', 'pasta']
+        instance_group.save()
+        url = reverse('api:instance_group_detail', kwargs={'pk': instance_group.pk})
+        patch(url, {'is_container_group': True}, admin, expect=400)
+        patch(url, {'is_container_group': True, 'container_run_options': None}, admin, expect=200)
+
+    @pytest.mark.parametrize(
+        'field, value',
+        [
+            ('container_run_options', ['--privileged']),
+            ('isolation_show_paths', ['/:/host']),
+            ('task_env', {'LD_PRELOAD': '/tmp/evil.so'}),
+        ],
+    )
+    def test_only_system_admins_change_them(self, patch, put, rando, instance_group, field, value):
+        instance_group.container_run_options = ['--network', 'pasta']
+        instance_group.save()
+        instance_group.admin_role.members.add(rando)
+        url = reverse('api:instance_group_detail', kwargs={'pk': instance_group.pk})
+
+        # the group's own admin can still edit the rest of it, and send these back unchanged
+        patch(url, {'max_forks': 10}, rando, expect=200)
+        put(url, {'name': instance_group.name}, rando, expect=200)
+        put(url, {'name': instance_group.name, 'container_run_options': ['--network', 'pasta']}, rando, expect=200)
+
+        patch(url, {field: value}, rando, expect=403)
+        instance_group.refresh_from_db()
+        assert getattr(instance_group, field) != value
+
+    def test_options_shows_the_global_settings_to_system_admins(self, options, admin, rando, instance_group, settings, default_job_execution_environment):
+        settings.DEFAULT_CONTAINER_RUN_OPTIONS = ['--network', 'slirp4netns:enable_ipv6=true']
+        settings.ASCENDER_ISOLATION_SHOW_PATHS = ['/etc/pki']
+        url = reverse('api:instance_group_detail', kwargs={'pk': instance_group.pk})
+
+        put_meta = options(url, admin, expect=200).data['actions']['PUT']
+        assert put_meta['container_run_options']['default'] == ['--network', 'slirp4netns:enable_ipv6=true']
+        assert put_meta['isolation_show_paths']['default'] == ['/etc/pki']
+
+        instance_group.admin_role.members.add(rando)
+        put_meta = options(url, rando, expect=200).data['actions']['PUT']
+        assert 'default' not in put_meta['container_run_options']
+
+    def test_shown_to_whoever_reads_the_global_settings(self, get, admin, rando, system_auditor, instance_group):
+        instance_group.task_env = {'HTTPS_PROXY': 'http://user:sekrit@proxy.lab:3128'}
+        instance_group.save()
+        instance_group.read_role.members.add(rando)
+        url = reverse('api:instance_group_detail', kwargs={'pk': instance_group.pk})
+
+        for user in (admin, system_auditor):
+            assert get(url, user, expect=200).data['task_env'] == {'HTTPS_PROXY': 'http://user:sekrit@proxy.lab:3128'}
+
+        resp = get(url, rando, expect=200)
+        for field in InstanceGroup.EXECUTION_SETTINGS_FIELDS:
+            assert field not in resp.data
+        assert 'sekrit' not in str(get(reverse('api:instance_group_list'), rando, expect=200).data)

@@ -144,9 +144,9 @@ msgstr "{selectedItemsCount, plural, one {Click to run a health check on the sel
 msgid "Denied - {0}.  See the Activity Stream for more information."
 msgstr "Refusé - {0}. Consultez le Flux d’activité pour plus d’informations."
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:72
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:89
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:109
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:73
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:90
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:115
 msgid "Maximum number of forks to allow across all jobs running concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "Nombre maximum de forks autorisés pour l'ensemble des jobs exécutés simultanément sur ce groupe.\n"
@@ -190,7 +190,7 @@ msgstr "Projets"
 msgid "Saturday"
 msgstr "Samedi"
 
-#: components/CodeEditor/CodeEditor.tsx:369
+#: components/CodeEditor/CodeEditor.tsx:459
 msgid "Press Enter to edit. Press ESC to stop editing."
 msgstr "Appuyez sur Entrée pour modifier. Appuyez sur ESC pour arrêter la modification."
 
@@ -261,7 +261,7 @@ msgstr "Faire défiler la page précédente"
 msgid "Failed to copy project."
 msgstr "Le projet n'a pas été copié."
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Hide description"
 msgstr "Masquer la description"
@@ -361,8 +361,8 @@ msgstr "Branche à extraire. En plus des branches, vous pouvez saisir des balise
 #: screens/ExecutionEnvironment/ExecutionEnvironmentTemplate/ExecutionEnvironmentTemplateList.tsx:98
 #: screens/ExecutionEnvironment/ExecutionEnvironmentTemplate/ExecutionEnvironmentTemplateList.tsx:120
 #: screens/ExecutionEnvironment/ExecutionEnvironmentTemplate/ExecutionEnvironmentTemplateListItem.tsx:27
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:58
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:57
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:59
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:58
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupList.tsx:195
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:74
 #: screens/Inventory/ConstructedInventoryDetail/ConstructedInventoryDetail.tsx:182
@@ -422,7 +422,7 @@ msgid "Timed out"
 msgstr "Expiré"
 
 #. placeholder {0}: header || t`Items`
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 msgid "Select {0}"
 msgstr "Sélectionnez {0}"
 
@@ -498,8 +498,8 @@ msgstr "Il y a eu une erreur dans l'analyse du fichier. Veuillez vérifier le fo
 msgid "This field must not exceed {max} characters"
 msgstr "Ce champ ne doit pas dépasser {max} caractères"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:150
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:138
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:152
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:140
 msgid "Delete instance group"
 msgstr "Supprimer un groupe d'instances"
 
@@ -581,8 +581,8 @@ msgstr "Définissez le nombre de jours pendant lesquels les données doivent êt
 msgid "Waiting for job output…"
 msgstr "En attente du résultat du job…"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:59
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:60
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:60
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:61
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:76
 msgid "Container group"
 msgstr "Groupe de conteneurs"
@@ -595,7 +595,7 @@ msgstr "{0, plural, one {You cannot cancel the following job because it is not r
 #: components/NotificationList/NotificationList.tsx:265
 #: components/NotificationList/NotificationListItem.tsx:64
 #: screens/Credential/shared/TypeInputsSubForm.tsx:60
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:112
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:118
 #: screens/Instances/Shared/InstanceForm.tsx:106
 #: screens/Inventory/shared/ConstructedInventoryForm.tsx:177
 #: screens/Inventory/shared/InventoryForm.tsx:100
@@ -660,7 +660,7 @@ msgstr "source ./vars"
 msgid "View Miscellaneous Authentication settings"
 msgstr "Afficher les paramètres d'authentification divers"
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:61
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:62
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:77
 msgid "Instance group"
 msgstr "Groupe d'instance"
@@ -714,6 +714,10 @@ msgstr "N'a pas réussi à supprimer un ou plusieurs groupes d'instances."
 #: screens/Inventory/shared/Inventory.helptext.tsx:49
 msgid "JSON:"
 msgstr "JSON :"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:221
+msgid "Override container run options"
+msgstr "Remplacer les options d'exécution du conteneur"
 
 #: routeConfig.tsx:56
 #: screens/ActivityStream/ActivityStream.tsx:167
@@ -817,8 +821,8 @@ msgstr "Afficher le flux d’activité"
 msgid "Copy Notification Template"
 msgstr "Copie du modèle de notification"
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:73
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:35
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:74
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:42
 msgid "Policy instance percentage"
 msgstr "Pourcentage d'instances de stratégie"
 
@@ -883,7 +887,7 @@ msgid "LDAP 5"
 msgstr "LDAP 5"
 
 #: components/Lookup/HostFilterLookup.tsx:386
-#: components/Lookup/Lookup.tsx:238
+#: components/Lookup/Lookup.tsx:271
 msgid "Lookup modal"
 msgstr "Recherche modale"
 
@@ -911,6 +915,10 @@ msgstr "HipChat"
 #: screens/User/UserTokens/UserTokens.tsx:79
 msgid "Refresh Token"
 msgstr "Actualiser Jeton"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:250
+msgid "JSON list of options passed to podman run, for example [\"--network\", \"pasta\"]. An empty list passes none."
+msgstr "Liste JSON d'options passées à podman run, par exemple [\"--network\", \"pasta\"]. Une liste vide n'en passe aucune."
 
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:146
 msgid "These are the variables the workflow ran with. Whatever is left here replaces them for the nodes that run again; nodes carried forward keep the results they already had."
@@ -1082,7 +1090,7 @@ msgstr "Supprimez entièrement le dépôt local avant d'effectuer une mise à jo
 msgid "Setting category"
 msgstr "Catégorie de paramètre"
 
-#: screens/Credential/Credential.tsx:81
+#: screens/Credential/Credential.tsx:83
 msgid "Back to Credentials"
 msgstr "Retour à Références"
 
@@ -1148,9 +1156,9 @@ msgstr "Tentatives maximales"
 msgid "Provide a host pattern to further constrain the list of hosts that will be managed or affected by the workflow. Multiple patterns are allowed. Refer to Ansible documentation for more information and examples on patterns."
 msgstr "Fournissez un modèle d'hôte pour restreindre davantage la liste des hôtes qui seront gérés ou affectés par le flux de travail. Plusieurs modèles sont autorisés. Consultez la documentation Ansible pour plus d'informations et d'exemples sur les modèles."
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:65
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:82
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:100
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:66
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:83
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:106
 msgid "Maximum number of jobs to run concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "Nombre maximum de jobs à exécuter simultanément sur ce groupe.\n"
@@ -1160,7 +1168,7 @@ msgstr "Nombre maximum de jobs à exécuter simultanément sur ce groupe.\n"
 msgid "Select a credential Type"
 msgstr "Sélectionnez un type d’identifiant"
 
-#: components/CodeEditor/VariablesDetail.tsx:111
+#: components/CodeEditor/VariablesDetail.tsx:113
 msgid "Error:"
 msgstr "Erreur :"
 
@@ -1355,6 +1363,10 @@ msgstr "Types de nœud"
 msgid "documentation"
 msgstr "documentation"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:278
+msgid "JSON object of environment variables, for example {\"HTTPS_PROXY\": \"proxy.example.com:3128\"}."
+msgstr "Objet JSON de variables d'environnement, par exemple {\"HTTPS_PROXY\": \"proxy.example.com:3128\"}."
+
 #: components/JobCancelButton/JobCancelButton.tsx:121
 msgid "Are you sure you want to cancel this job?"
 msgstr "Êtes-vous certain de vouloir annuler ce job ?"
@@ -1426,6 +1438,10 @@ msgstr "E-mail"
 #: screens/Template/WorkflowJobTemplateDetail/WorkflowJobTemplateDetail.tsx:153
 msgid "Job Type"
 msgstr "Type de Job"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:69
+msgid "Environment variables set for the jobs of this group, on top of the global Extra Environment Variables."
+msgstr "Variables d'environnement des tâches de ce groupe, en plus des variables d'environnement supplémentaires globales."
 
 #: screens/Job/JobOutput/JobOutputSearch.tsx:131
 msgid "No Hosts Matched"
@@ -1598,7 +1614,7 @@ msgstr "Jetons"
 msgid "Select the source inventories for this federated inventory. When a job is launched, hosts will be routed to each source inventory's instance group automatically."
 msgstr "Sélectionnez les inventaires sources pour cet inventaire fédéré. Lorsqu'un job est lancé, les hôtes seront acheminés automatiquement vers le groupe d'instances de chaque inventaire source."
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:76
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:82
 msgid "Hop node of the receptor mesh that runs the pods of this group in the cluster it lives in, using its own service account. The work reaches it through the mesh, so this cluster needs no access to that one. Leave blank to run the pods through the API of this cluster."
 msgstr "Noeud Hop du maillage receptor qui exécute les pods de ce groupe dans le cluster où il se trouve, avec son propre compte de service. Le travail lui parvient par le maillage, ce cluster n'a donc pas besoin d'accéder à l'autre. Laissez vide pour exécuter les pods via l'API de ce cluster."
 
@@ -1681,8 +1697,8 @@ msgstr "Créer un nouvel inventaire fédéré"
 #: components/Lookup/InventoryLookup.tsx:201
 #: components/Lookup/InventoryLookup.tsx:249
 #: components/Lookup/InventoryLookup.tsx:264
-#: components/Lookup/JobTemplateLookup.tsx:122
-#: components/Lookup/JobTemplateLookup.tsx:132
+#: components/Lookup/JobTemplateLookup.tsx:131
+#: components/Lookup/JobTemplateLookup.tsx:141
 #: components/Lookup/MultiCredentialsLookup.tsx:221
 #: components/Lookup/MultiCredentialsLookup.tsx:236
 #: components/Lookup/OrganizationLookup.tsx:151
@@ -1755,8 +1771,8 @@ msgstr "Créer un nouvel inventaire fédéré"
 #: screens/Host/HostList/HostList.tsx:149
 #: screens/Host/HostList/HostList.tsx:170
 #: screens/Host/HostList/HostListItem.tsx:49
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:53
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:52
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:54
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:53
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupList.tsx:161
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupList.tsx:194
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:69
@@ -1765,8 +1781,8 @@ msgstr "Créer un nouvel inventaire fédéré"
 #: screens/InstanceGroup/Instances/InstanceList.tsx:331
 #: screens/InstanceGroup/Instances/InstanceList.tsx:365
 #: screens/InstanceGroup/Instances/InstanceListItem.tsx:138
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:68
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:19
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:74
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:26
 #: screens/Instances/InstanceList/InstanceList.tsx:170
 #: screens/Instances/InstanceList/InstanceList.tsx:187
 #: screens/Instances/InstanceList/InstanceList.tsx:231
@@ -2045,7 +2061,7 @@ msgstr "Clé"
 #: components/AddRole/AddResourceRole.tsx:65
 #: components/ResourceAccessList/ResourceAccessList.tsx:178
 #: components/ResourceAccessList/ResourceAccessList.tsx:231
-#: screens/Login/Login.tsx:350
+#: screens/Login/Login.tsx:363
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:200
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:336
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:386
@@ -2158,9 +2174,9 @@ msgid "Parent node outcome required before the condition is evaluated."
 msgstr "Le résultat du nœud parent est requis avant l'évaluation de la condition."
 
 #: components/JobList/JobListItem.tsx:248
-#: components/Lookup/JobTemplateLookup.tsx:103
-#: components/Lookup/JobTemplateLookup.tsx:108
-#: components/Lookup/JobTemplateLookup.tsx:138
+#: components/Lookup/JobTemplateLookup.tsx:111
+#: components/Lookup/JobTemplateLookup.tsx:116
+#: components/Lookup/JobTemplateLookup.tsx:147
 #: components/TemplateList/TemplateList.tsx:229
 #: components/TemplateList/TemplateListItem.tsx:170
 #: components/Workflow/WorkflowLegend.tsx:30
@@ -2226,7 +2242,7 @@ msgstr "Le champ correspond à l'expression régulière donnée."
 msgid "{0, plural, one {This credential type is currently being used by some credentials and cannot be deleted.} other {Credential types that are being used by credentials cannot be deleted. Are you sure you want to delete anyway?}}"
 msgstr "{0, plural, one {This credential type is currently being used by some credentials and cannot be deleted.} other {Credential types that are being used by credentials cannot be deleted. Are you sure you want to delete anyway?}}"
 
-#: screens/Login/Login.tsx:348
+#: screens/Login/Login.tsx:361
 #: screens/NotificationTemplate/shared/TypeInputsSubForm.tsx:156
 #: screens/Template/Survey/SurveyQuestionForm.tsx:82
 #: screens/User/shared/UserForm.tsx:127
@@ -2461,7 +2477,7 @@ msgid "Management job launch error"
 msgstr "Erreur de lancement d'un job de gestion"
 
 #: components/Lookup/HostFilterLookup.tsx:309
-#: components/Lookup/Lookup.tsx:183
+#: components/Lookup/Lookup.tsx:209
 msgid "Search"
 msgstr "Rechercher"
 
@@ -2536,7 +2552,7 @@ msgstr "{0} (supprimé)"
 msgid "The inventory that this host belongs to."
 msgstr "Inventaire auquel cet hôte appartiendra."
 
-#: screens/Login/Login.tsx:333
+#: screens/Login/Login.tsx:346
 msgid "Log In"
 msgstr "Connexion"
 
@@ -2729,6 +2745,7 @@ msgid "Allow Jobs While Syncing: If enabled, jobs against this inventory do not 
 msgstr ""
 
 #: components/LaunchPrompt/steps/OtherPromptsStep.tsx:218
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:220
 #: components/PromptDetail/PromptDetail.tsx:432
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:164
 #: components/Schedule/ScheduleDetail/ScheduleDetail.tsx:523
@@ -3041,12 +3058,12 @@ msgstr "{0, plural, one {Veuillez saisir un numéro de téléphone valide.} othe
 msgid "Facts"
 msgstr "Facts"
 
-#: screens/Login/Login.tsx:357
+#: screens/Login/Login.tsx:370
 msgid "or"
 msgstr "ou"
 
 #: components/AssociateModal/AssociateModal.tsx:69
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 #: components/PaginatedTable/PaginatedTable.tsx:77
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:59
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:36
@@ -3226,7 +3243,7 @@ msgstr "Le format suggéré pour les noms de variables est en minuscules et\n"
 msgid "This job template is currently being used by other resources. Are you sure you want to delete it?"
 msgstr "Ce modèle de poste est actuellement utilisé par d'autres ressources. Êtes-vous sûr de vouloir le supprimer ?"
 
-#: screens/Credential/Credential.tsx:120
+#: screens/Credential/Credential.tsx:122
 msgid "View all Credentials."
 msgstr "Voir toutes les informations d’identification."
 
@@ -3237,8 +3254,8 @@ msgstr "Voir tous les modèles de notification."
 
 #: screens/InstanceGroup/InstanceDetails/InstanceDetails.tsx:293
 #: screens/InstanceGroup/InstanceDetails/InstanceDetails.tsx:299
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:95
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:103
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:96
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:104
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:48
 #: screens/InstanceGroup/Instances/InstanceListItem.tsx:72
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:324
@@ -3412,8 +3429,8 @@ msgstr "Moins ou égal à la comparaison."
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:141
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:145
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:168
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:156
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:144
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:158
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:146
 #: screens/Inventory/ConstructedInventoryDetail/ConstructedInventoryDetail.tsx:376
 #: screens/Inventory/FederatedInventoryDetail/FederatedInventoryDetail.tsx:197
 #: screens/Inventory/InventoryDetail/InventoryDetail.tsx:212
@@ -3519,7 +3536,7 @@ msgstr "Ordre d'édition"
 msgid "Minimum"
 msgstr "Minimum"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:96
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:97
 msgid "Refresh Token Expiration"
 msgstr "Actualiser l’expiration du jeton"
 
@@ -3565,8 +3582,8 @@ msgstr "GitHub Team"
 #: screens/ExecutionEnvironment/ExecutionEnvironmentDetails/ExecutionEnvironmentDetails.tsx:111
 #: screens/ExecutionEnvironment/ExecutionEnvironmentList/ExecutionEnvironmentList.tsx:149
 #: screens/Host/HostDetail/HostDetail.tsx:95
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:109
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:111
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:110
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:113
 #: screens/Inventory/AdvancedInventoryHostDetail/AdvancedInventoryHostDetail.tsx:55
 #: screens/Inventory/ConstructedInventoryDetail/ConstructedInventoryDetail.tsx:334
 #: screens/Inventory/FederatedInventoryDetail/FederatedInventoryDetail.tsx:169
@@ -3633,7 +3650,7 @@ msgstr "Dim."
 msgid "Job status graph tab"
 msgstr "Onglet Graphique de l'état des Jobs"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:79
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:80
 msgid "Hop node of the receptor mesh that runs the pods of this group in its own cluster"
 msgstr "Noeud Hop du maillage receptor qui exécute les pods de ce groupe dans son propre cluster"
 
@@ -3681,6 +3698,10 @@ msgstr "Allez à la dernière page de la liste"
 msgid "Exact match (default lookup if not specified)."
 msgstr "Correspondance exacte (recherche par défaut si non spécifiée)."
 
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:53
+msgid "Paths exposed to the jobs of this group, instead of the global ones."
+msgstr "Chemins exposés aux tâches de ce groupe, à la place des chemins globaux."
+
 #: screens/User/UserTeams/UserTeamList.tsx:223
 msgid "This action will disassociate all roles for this user from the selected teams."
 msgstr "Cette action permettra de dissocier tous les rôles de cet utilisateur des équipes sélectionnées."
@@ -3699,9 +3720,9 @@ msgstr "Cette action permettra de dissocier tous les rôles de cet utilisateur d
 #: components/LaunchButton/WorkflowRelaunchForceSuccessModal.tsx:155
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:133
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:137
-#: components/LaunchPrompt/LaunchPrompt.tsx:181
+#: components/LaunchPrompt/LaunchPrompt.tsx:182
 #: components/Lookup/HostFilterLookup.tsx:407
-#: components/Lookup/Lookup.tsx:260
+#: components/Lookup/Lookup.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:248
 #: components/ResourceAccessList/DeleteRoleConfirmationModal.tsx:47
 #: components/Schedule/shared/ScheduleForm.tsx:624
@@ -4041,6 +4062,7 @@ msgstr "Créer un nouveau modèle de notification"
 #: components/Schedule/shared/ScheduleFormFields.tsx:211
 #: components/Schedule/shared/ScheduleFormFields.tsx:218
 #: components/Workflow/WorkflowNodeHelp.tsx:119
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:31
 msgid "None"
 msgstr "Aucun"
 
@@ -4051,6 +4073,10 @@ msgstr "Aucun"
 #: screens/Inventory/shared/InventoryForm.tsx:117
 msgid "Allow Jobs While Syncing"
 msgstr ""
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:222
+msgid "Use these podman run options for the jobs of this group instead of the global Container Run Options, for example when its execution nodes run a podman that needs a different network."
+msgstr "Utiliser ces options de podman run pour les tâches de ce groupe à la place des options d'exécution du conteneur globales, par exemple lorsque ses nœuds d'exécution ont un podman qui a besoin d'un autre réseau."
 
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:73
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:74
@@ -4128,7 +4154,7 @@ msgstr "Avant"
 msgid "View node details"
 msgstr "Voir les détails de nœuds"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:130
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:136
 msgid "Custom pod spec"
 msgstr "Spécifications des pods personnalisés"
 
@@ -4165,8 +4191,8 @@ msgstr "Supprimer les informations d’identification"
 #: screens/CredentialType/CredentialTypeDetails/CredentialTypeDetails.tsx:118
 #: screens/ExecutionEnvironment/ExecutionEnvironmentDetails/ExecutionEnvironmentDetails.tsx:129
 #: screens/Host/HostDetail/HostDetail.tsx:117
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:142
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:130
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:144
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:132
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:361
 #: screens/Inventory/ConstructedInventoryDetail/ConstructedInventoryDetail.tsx:351
 #: screens/Inventory/FederatedInventoryDetail/FederatedInventoryDetail.tsx:186
@@ -4197,8 +4223,8 @@ msgstr "Supprimer les informations d’identification"
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:112
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:85
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:89
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:122
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:126
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:124
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:128
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:85
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:89
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:96
@@ -4312,7 +4338,7 @@ msgstr "Inventaire construit introuvable."
 msgid "Edit Question"
 msgstr "Modifier la question"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:127
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:129
 msgid "Custom Kubernetes or OpenShift Pod specification."
 msgstr "Spécification pod Kubernetes ou OpenShift personnalisée."
 
@@ -4352,7 +4378,7 @@ msgstr "Échec de la mise à jour de l'ajustement des capacités."
 msgid "Overwriting Variables on Relaunch"
 msgstr "Remplacement des variables à la relance"
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:74
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:75
 msgid "Minimum percentage of all instances that will be automatically\n"
 "          assigned to this group when new instances come online."
 msgstr "Pourcentage minimum de toutes les instances qui seront automatiquement\n"
@@ -4587,7 +4613,7 @@ msgstr "Supprimer des pairs ?"
 msgid "Search text input"
 msgstr "Saisie de texte de recherche"
 
-#: components/Lookup/Lookup.tsx:100
+#: components/Lookup/Lookup.tsx:118
 msgid "That value was not found. Please enter or select a valid value."
 msgstr "Cette valeur n’a pas été trouvée. Veuillez entrer ou sélectionner une valeur valide."
 
@@ -4623,7 +4649,7 @@ msgstr "Voir les détails de l'organisation"
 #: components/JobList/JobList.tsx:335
 #: components/JobList/JobList.tsx:346
 #: components/LaunchButton/LaunchButton.tsx:305
-#: components/LaunchPrompt/LaunchPrompt.tsx:118
+#: components/LaunchPrompt/LaunchPrompt.tsx:119
 #: components/NotificationList/NotificationList.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:172
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:268
@@ -4933,7 +4959,7 @@ msgstr "N'a pas réussi à supprimer une ou plusieurs organisations."
 msgid "Scroll first"
 msgstr "Faites défiler d'abord"
 
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:50
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:57
 msgid "Maximum number of jobs to run concurrently on this group. Zero means no limit will be enforced."
 msgstr "Nombre maximum de tâches à exécuter simultanément sur ce groupe. Zéro signifie qu'aucune limite ne sera appliquée."
 
@@ -5034,6 +5060,10 @@ msgstr "Ajouter  des rôles d’équipe"
 #: screens/Setting/SettingList.tsx:71
 msgid "Jobs settings"
 msgstr "Paramètres Job"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:214
+msgid "Execution settings"
+msgstr "Paramètres d'exécution"
 
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginSelected.tsx:33
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginSelected.tsx:39
@@ -5217,7 +5247,7 @@ msgstr "Effondrement"
 
 #: components/JobList/JobListItem.tsx:341
 #: components/LabelLists/LabelLists.tsx:56
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:258
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:257
 #: components/PromptDetail/PromptDetail.tsx:393
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:217
 #: components/PromptDetail/PromptWFJobTemplateDetail.tsx:129
@@ -5288,7 +5318,7 @@ msgstr "Informations d’identification"
 msgid "Use one email address per line to create a recipient list for this type of notification."
 msgstr "Saisir une adresse email par ligne pour créer une liste des destinataires pour ce type de notification."
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:68
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:69
 msgid "Minimum number of instances that will be automatically\n"
 "          assigned to this group when new instances come online."
 msgstr "Nombre minimum d'instances qui seront automatiquement\n"
@@ -5567,7 +5597,7 @@ msgstr "Informations sur la fréquence"
 #: components/AdHocCommands/useAdHocDetailsStep.tsx:47
 #: components/AdHocCommands/useAdHocExecutionEnvironmentStep.tsx:26
 #: components/AdHocCommands/useAdHocInstanceGroupsStep.tsx:27
-#: components/LaunchPrompt/LaunchPrompt.tsx:182
+#: components/LaunchPrompt/LaunchPrompt.tsx:183
 #: components/Schedule/shared/SchedulePromptableFields.tsx:154
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:73
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:234
@@ -5575,7 +5605,7 @@ msgid "Next"
 msgstr "Suivant"
 
 #: components/LabelSelect/LabelSelect.tsx:204
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:264
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:263
 #: components/MultiSelect/TagMultiSelect.tsx:134
 #: screens/Credential/shared/CredentialFormFields/BecomeMethodField.tsx:149
 #: screens/Inventory/shared/InventoryForm.tsx:97
@@ -5668,7 +5698,7 @@ msgstr "Automatisation"
 msgid "Node Type"
 msgstr "Type de nœud"
 
-#: screens/Credential/Credential.tsx:171
+#: screens/Credential/Credential.tsx:173
 msgid "View Credential Details"
 msgstr "Afficher les détails des informations d'identification"
 
@@ -5732,7 +5762,7 @@ msgstr "Les deux dernières semaines"
 
 #: components/AddRole/AddResourceRole.tsx:300
 #: components/AdHocCommands/AdHocCommandsWizard.tsx:68
-#: components/LaunchPrompt/LaunchPrompt.tsx:180
+#: components/LaunchPrompt/LaunchPrompt.tsx:181
 #: components/Schedule/shared/SchedulePromptableFields.tsx:152
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:97
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:91
@@ -6161,6 +6191,10 @@ msgstr "Il s'agit des niveaux de verbosité pour les standards hors du cycle de 
 msgid "Updating"
 msgstr "Mise à jour en cours"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:39
+msgid "Options passed to podman run for the jobs of this group, instead of the global Container Run Options."
+msgstr "Options passées à podman run pour les tâches de ce groupe, à la place des options d'exécution du conteneur globales."
+
 #: components/Schedule/ScheduleList/ScheduleList.tsx:282
 msgid "Failed to delete one or more schedules."
 msgstr "N'a pas réussi à supprimer une ou plusieurs programmations."
@@ -6194,7 +6228,7 @@ msgstr "ici."
 
 #: components/StatusLabel/StatusLabel.tsx:72
 #: screens/InstanceGroup/InstanceDetails/InstanceDetails.tsx:302
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:105
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:106
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupListItem.tsx:53
 #: screens/InstanceGroup/Instances/InstanceListItem.tsx:77
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:333
@@ -6260,6 +6294,10 @@ msgstr "Les balises à ignorer sont utiles lorsque vous avez un grand playbook e
 #: screens/User/User.tsx:146
 msgid "View User Details"
 msgstr "Voir les détails de l'utilisateur"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:264
+msgid "JSON list of paths in the format HOST-DIR[:CONTAINER-DIR[:OPTIONS]]. An empty list exposes none."
+msgstr "Liste JSON de chemins au format HOST-DIR[:CONTAINER-DIR[:OPTIONS]]. Une liste vide n'en expose aucun."
 
 #: routeConfig.tsx:75
 #: screens/ActivityStream/ActivityStream.tsx:34
@@ -6354,7 +6392,7 @@ msgstr "Relancer à partir du nœud défaillant avec de nouvelles variables"
 msgid "System Auditor"
 msgstr "Auditeur système"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:154
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:156
 msgid "This container group is currently being by other resources. Are you sure you want to delete it?"
 msgstr "Ce groupe de conteneurs est actuellement utilisé par d'autres ressources. Êtes-vous sûr de vouloir le supprimer ?"
 
@@ -6376,7 +6414,7 @@ msgstr "Activer la connexion simplifiée pour vos applications {brandName}"
 msgid "Thursday"
 msgstr "Jeudi"
 
-#: screens/Credential/Credential.tsx:100
+#: screens/Credential/Credential.tsx:102
 #: screens/Credential/Credentials.tsx:33
 #: screens/Inventory/ConstructedInventory.tsx:85
 #: screens/Inventory/FederatedInventory.tsx:81
@@ -6614,8 +6652,8 @@ msgstr "Réorganiser {label}"
 #: components/AdHocCommands/useAdHocCredentialStep.tsx:27
 #: components/PromptDetail/PromptInventorySourceDetail.tsx:109
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:146
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:94
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:82
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:95
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:88
 #: screens/Inventory/InventorySourceDetail/InventorySourceDetail.tsx:318
 #: screens/Inventory/shared/InventorySourceSubForms/AzureSubForm.tsx:46
 #: screens/Inventory/shared/InventorySourceSubForms/ControllerSubForm.tsx:47
@@ -6703,8 +6741,8 @@ msgstr "Voir les paramètres des Jobs"
 #: screens/CredentialType/CredentialTypeDetails/CredentialTypeDetails.tsx:114
 #: screens/ExecutionEnvironment/ExecutionEnvironmentDetails/ExecutionEnvironmentDetails.tsx:125
 #: screens/Host/HostDetail/HostDetail.tsx:113
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:138
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:126
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:140
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:128
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:357
 #: screens/Inventory/InventoryHostDetail/InventoryHostDetail.tsx:106
 #: screens/Inventory/InventorySourceDetail/InventorySourceDetail.tsx:349
@@ -6813,12 +6851,12 @@ msgstr "Projet non trouvé."
 msgid "Provisioning Callbacks"
 msgstr "Rappels d’exécution "
 
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:31
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:38
 msgid "Minimum number of instances that will be automatically assigned to this group when new instances come online."
 msgstr "Nombre minimum d'instances qui seront automatiquement attribuées à ce groupe lorsque de nouvelles instances seront mises en ligne."
 
 #. placeholder {0}: resource.name
-#: components/LaunchPrompt/LaunchPrompt.tsx:152
+#: components/LaunchPrompt/LaunchPrompt.tsx:153
 msgid "Launch | {0}"
 msgstr "Lancer | {0}"
 
@@ -6854,7 +6892,7 @@ msgstr "Plus d'informations pour {label}"
 
 #: routeConfig.tsx:128
 #: screens/ActivityStream/ActivityStream.tsx:190
-#: screens/Credential/Credential.tsx:90
+#: screens/Credential/Credential.tsx:92
 #: screens/Credential/Credentials.tsx:32
 #: screens/Inventory/ConstructedInventory.tsx:76
 #: screens/Inventory/FederatedInventory.tsx:76
@@ -6999,7 +7037,7 @@ msgstr "Veuillez sélectionner une autre recherche par le filtre ci-dessus"
 msgid "Are you sure you want to edit login redirect override URL?  Doing so could impact users' ability to log in to the system once local authentication is also disabled."
 msgstr "Êtes-vous sûr de vouloir modifier l'URL de substitution de la redirection de la connexion ?  Cela pourrait avoir un impact sur la capacité des utilisateurs à se connecter au système une fois que l'authentification locale est également désactivée."
 
-#: screens/Credential/Credential.tsx:119
+#: screens/Credential/Credential.tsx:121
 msgid "Credential not found."
 msgstr "Informations d'identification introuvables."
 
@@ -7289,7 +7327,7 @@ msgstr "Valeur à comparer à l'artefact. Interprétée comme JSON lorsque cela 
 msgid "Failed to delete one or more groups."
 msgstr "N'a pas réussi à supprimer un ou plusieurs groupes."
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:211
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:212
 msgid "Confirm Disable Local Authorization"
 msgstr "Confirmer Désactiver l'autorisation locale"
 
@@ -7459,6 +7497,10 @@ msgstr "{numJobsToCancel, plural, one {Cette action annulera la tâche suivante 
 #: screens/ActivityStream/ActivityStream.tsx:237
 msgid "Keyword"
 msgstr "Mot-clé "
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:239
+msgid "Set these environment variables for the jobs of this group, on top of the global Extra Environment Variables. A variable set here wins over the global one."
+msgstr "Définir ces variables d'environnement pour les tâches de ce groupe, en plus des variables d'environnement supplémentaires globales. Une variable définie ici l'emporte sur la variable globale."
 
 #: components/PromptDetail/PromptProjectDetail.tsx:53
 #: screens/Project/ProjectDetail/ProjectDetail.tsx:103
@@ -7720,10 +7762,10 @@ msgstr "Cela rétablira toutes les valeurs de configuration de cette page à\n"
 msgid "On or after"
 msgstr "Le ou après"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:63
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:80
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:95
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:45
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:64
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:81
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:101
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:52
 msgid "Max concurrent jobs"
 msgstr "Jobs Simultanées"
 
@@ -8016,7 +8058,7 @@ msgstr "Tâche démarrée"
 msgid "End date/time"
 msgstr "Date/Heure de fin"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:95
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:96
 msgid "Credential to authenticate with Kubernetes or OpenShift"
 msgstr "Identifiant pour l'authentification avec Kubernetes ou OpenShift"
 
@@ -8085,7 +8127,7 @@ msgstr "{0, plural, one {Cette instance est actuellement utilisée par d'autres 
 #: screens/Setting/LDAP/LDAPDetail/LDAPDetail.tsx:105
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:70
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:44
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:84
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:86
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:44
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:45
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:54
@@ -8284,8 +8326,8 @@ msgstr "Retour aux sources"
 msgid "Are you sure you want to remove the node below:"
 msgstr "Êtes-vous sûr de vouloir supprimer le nœud ci-dessous :"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:116
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:117
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:122
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:123
 msgid "Customize pod specification"
 msgstr "Personnaliser les spécifications du pod"
 
@@ -8380,15 +8422,15 @@ msgstr "Erreurs de synchronisation du projet"
 msgid "Run on"
 msgstr "Continuer"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Show description"
 msgstr "Afficher la description"
 
 #: components/Lookup/MeshNodeLookup.tsx:113
 #: components/Lookup/MeshNodeLookup.tsx:127
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:78
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:75
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:79
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:81
 msgid "Mesh node"
 msgstr "Noeud du maillage"
 
@@ -8423,6 +8465,10 @@ msgstr "Effondrer tous les événements de la tâche"
 msgid "Disassociate"
 msgstr "Dissocier"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:128
+msgid "Enter a JSON object of variable names and values."
+msgstr "Saisissez un objet JSON de noms de variables et de valeurs."
+
 #: screens/Application/ApplicationDetails/ApplicationDetails.tsx:90
 #: screens/Application/shared/ApplicationForm.tsx:96
 msgid "Authorization grant type"
@@ -8443,7 +8489,7 @@ msgstr "ID du panneau (facultatif)"
 msgid "Prevent Instance Group Fallback"
 msgstr "Empêcher le repli du groupe d'instances"
 
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:59
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:66
 msgid "Maximum number of forks to allow across all jobs running concurrently on this group. Zero means no limit will be enforced."
 msgstr "Nombre maximum de fourches pour permettre à tous les travaux exécutés simultanément sur ce groupe. Zéro signifie qu'aucune limite ne sera appliquée."
 
@@ -8552,6 +8598,10 @@ msgstr "Mattermost"
 #: screens/Job/JobDetail/JobDetail.tsx:227
 msgid "Job ID"
 msgstr "ID Job"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:231
+msgid "Mount these host paths in the pods of this group instead of the global ones. They are only mounted when mounting isolated paths on Kubernetes is enabled."
+msgstr "Monter ces chemins de l'hôte dans les pods de ce groupe à la place des chemins globaux. Ils ne sont montés que si le montage des chemins isolés sur Kubernetes est activé."
 
 #: components/PromptDetail/PromptDetail.tsx:181
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeTypeStep/NodeTypeStep.tsx:298
@@ -8692,6 +8742,10 @@ msgstr "Mettre à jour Révision au lancement"
 #: screens/Job/Job.helptext.tsx:7
 msgid "The project containing the playbook this job will execute."
 msgstr "Le projet contenant le playbook que ce job exécutera."
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:238
+msgid "Add environment variables"
+msgstr "Ajouter des variables d'environnement"
 
 #: screens/Credential/shared/CredentialForm.tsx:234
 msgid "Select Credential Type"
@@ -8863,7 +8917,7 @@ msgstr "Nom de variable de réponse"
 
 #: components/JobList/JobListItem.tsx:114
 #: components/Lookup/HostFilterLookup.tsx:399
-#: components/Lookup/Lookup.tsx:251
+#: components/Lookup/Lookup.tsx:284
 #: components/Pagination/Pagination.tsx:36
 msgid "Select"
 msgstr "Sélectionner"
@@ -9040,11 +9094,16 @@ msgstr "N'a pas réussi à supprimer une ou plusieurs applications"
 msgid "Miscellaneous Authentication"
 msgstr "Divers Authentification"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:52
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:263
+msgid "Paths to expose to isolated jobs"
+msgstr "Chemins à exposer aux tâches isolées"
+
 #: screens/TopologyView/Tooltip.tsx:230
 msgid "Download bundle"
 msgstr "Téléchargement de l’ensemble (Bundle)"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:175
+#: components/LaunchPrompt/LaunchPrompt.tsx:176
 #: components/Schedule/shared/SchedulePromptableFields.tsx:147
 msgid "Content Loading"
 msgstr "Chargement du contenu"
@@ -9256,7 +9315,7 @@ msgstr "Utilisez des messages personnalisés pour modifier le contenu des\n"
 "                notifications envoyées lorsqu'un job démarre, réussit ou échoue. Utilisez\n"
 "                des accolades pour accéder aux informations sur le job :"
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:120
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:122
 msgid "Pod spec override"
 msgstr "Remplacement des spécifications du pod"
 
@@ -9308,8 +9367,8 @@ msgstr "Mettre à jour les options"
 #: screens/CredentialType/CredentialTypeDetails/CredentialTypeDetails.tsx:104
 #: screens/ExecutionEnvironment/ExecutionEnvironmentDetails/ExecutionEnvironmentDetails.tsx:116
 #: screens/Host/HostDetail/HostDetail.tsx:98
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:114
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:116
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:115
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:118
 #: screens/Inventory/InventoryDetail/InventoryDetail.tsx:189
 #: screens/Inventory/InventoryGroupDetail/InventoryGroupDetail.tsx:56
 #: screens/Inventory/InventoryHostDetail/InventoryHostDetail.tsx:91
@@ -9351,8 +9410,8 @@ msgstr "Jeton d'accès"
 #: screens/CredentialType/CredentialTypeList/CredentialTypeList.tsx:202
 #: screens/ExecutionEnvironment/ExecutionEnvironmentDetails/ExecutionEnvironmentDetails.tsx:151
 #: screens/ExecutionEnvironment/ExecutionEnvironmentList/ExecutionEnvironmentList.tsx:230
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:164
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:152
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:166
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:154
 #: screens/InstanceGroup/InstanceGroupList/InstanceGroupList.tsx:222
 #: screens/Job/JobOutput/JobOutputSearch.tsx:114
 #: screens/TopologyView/Legend.tsx:192
@@ -9375,6 +9434,11 @@ msgstr "Une mission a déjà été lancée"
 #: screens/Job/JobOutput/JobOutputSearch.tsx:118
 msgid "Host Async OK"
 msgstr "Désynchronisation des hôtes OK"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:38
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:249
+msgid "Container run options"
+msgstr "Options d'exécution du conteneur"
 
 #: screens/Dashboard/Dashboard.tsx:131
 msgid "Recent Templates"
@@ -9438,7 +9502,7 @@ msgstr "Réussi"
 #~ msgid "Redirecting to dashboard"
 #~ msgstr "Redirection vers le tableau de bord"
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:142
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:144
 msgid "This instance group is currently being by other resources. Are you sure you want to delete it?"
 msgstr "Ce groupe d'instance est actuellement utilisé par d'autres ressources. Êtes-vous sûr de vouloir le supprimer ?"
 
@@ -10006,6 +10070,10 @@ msgstr "État"
 msgid "Allow Forcing Failed Nodes as Successful on Relaunch"
 msgstr "Autoriser à forcer les nœuds défaillants comme réussis lors de la relance"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:228
+msgid "Override paths to expose to isolated jobs"
+msgstr "Remplacer les chemins à exposer aux tâches isolées"
+
 #: components/DeleteButton/DeleteButton.tsx:147
 msgid "Are you sure you want to delete:"
 msgstr "Êtes-vous sûr de vouloir supprimer :"
@@ -10075,7 +10143,7 @@ msgstr "Basculer les outils"
 msgid "Organization"
 msgstr "Organisation"
 
-#: screens/Login/Login.tsx:311
+#: screens/Login/Login.tsx:315
 msgid "Your session has expired. Please log in to continue where you left off."
 msgstr "Votre session a expiré. Veuillez vous connecter pour continuer là où vous vous êtes arrêté."
 
@@ -10138,7 +10206,7 @@ msgstr "Connectez-vous avec Azure AD Tenant"
 msgid "Case-insensitive version of endswith."
 msgstr "Version non sensible à la casse de endswith."
 
-#: components/Lookup/Lookup.tsx:258
+#: components/Lookup/Lookup.tsx:291
 msgid "Cancel lookup"
 msgstr "Annuler la recherche"
 
@@ -10147,7 +10215,7 @@ msgstr "Annuler la recherche"
 #: components/Schedule/Schedule.tsx:93
 #: screens/Application/Application/Application.tsx:85
 #: screens/Application/Applications.tsx:38
-#: screens/Credential/Credential.tsx:88
+#: screens/Credential/Credential.tsx:90
 #: screens/Credential/Credentials.tsx:31
 #: screens/CredentialType/CredentialType.tsx:70
 #: screens/CredentialType/CredentialTypes.tsx:29
@@ -10186,7 +10254,7 @@ msgstr "Annuler la recherche"
 #: screens/Setting/Jobs/JobsDetail/JobsDetail.tsx:65
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:77
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:51
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:91
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:93
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:51
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:52
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:61
@@ -10546,13 +10614,18 @@ msgstr "Page actuelle"
 msgid "The number of parallel or simultaneous processes to use while executing the playbook. An empty value, or a value less than 1 will use the Ansible default which is usually 5. The default number of forks can be overwritten with a change to"
 msgstr "Le nombre de processus parallèles ou simultanés à utiliser lors de l'exécution du playbook. Une valeur vide, ou une valeur inférieure à 1, utilisera la valeur par défaut d'Ansible, qui est généralement 5. Le nombre de forks par défaut peut être remplacé en modifiant"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:127
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:133
 msgid "Field for passing a custom Kubernetes or OpenShift Pod specification."
 msgstr "Champ permettant de passer une spécification de pod Kubernetes ou OpenShift personnalisée."
 
 #: components/Schedule/ScheduleDetail/FrequencyDetails.tsx:164
 msgid "The last {dayOfWeek}"
 msgstr "Le dernier {dayOfWeek}"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsDetails.tsx:68
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:277
+msgid "Environment variables"
+msgstr "Variables d'environnement"
 
 #: screens/Inventory/shared/InventorySourceSyncButton.tsx:47
 msgid "Start sync source"
@@ -10577,10 +10650,10 @@ msgstr "La ressource associée à ce nœud a été supprimée."
 msgid "Set to Public or Confidential depending on how secure the client device is."
 msgstr "Définissez sur Public ou Confidentiel selon le niveau de sécurité de l'appareil client."
 
-#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:70
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:87
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:104
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:54
+#: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:71
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:88
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:110
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:61
 msgid "Max forks"
 msgstr "Fourches max"
 
@@ -11150,6 +11223,10 @@ msgstr "Ajouter un groupe de conteneurs"
 msgid "Continue"
 msgstr "Continuer"
 
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:104
+msgid "Enter a JSON list of strings."
+msgstr "Saisissez une liste JSON de chaînes."
+
 #: components/ContentError/ContentError.tsx:55
 #: screens/Job/Job.tsx:178
 msgid "The page you requested could not be found."
@@ -11306,7 +11383,7 @@ msgstr "S'il est spécifié, ce champ sera affiché sur le nœud au lieu du nom 
 msgid "Sign in with GitHub"
 msgstr "Connectez-vous à GitHub"
 
-#: components/CodeEditor/CodeEditor.tsx:263
+#: components/CodeEditor/CodeEditor.tsx:349
 msgid "Code editor"
 msgstr "Éditeur de code"
 
@@ -11492,7 +11569,7 @@ msgstr "Refusé avec succès"
 msgid "Not configured for inventory sync."
 msgstr "Non configuré pour la synchronisation de l'inventaire."
 
-#: components/Lookup/JobTemplateLookup.tsx:124
+#: components/Lookup/JobTemplateLookup.tsx:133
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:201
 #: components/TemplateList/TemplateList.tsx:234
 #: components/UserAndTeamAccessAdd/UserAndTeamAccessAdd.tsx:96
@@ -11504,6 +11581,10 @@ msgstr "Nom du playbook"
 #: screens/Inventory/InventoryList/InventoryList.tsx:138
 msgid "Add constructed inventory"
 msgstr "Ajouter un inventaire construit"
+
+#: screens/InstanceGroup/shared/ExecutionSettingsFields.tsx:232
+msgid "Expose these paths to the jobs of this group instead of the global ones."
+msgstr "Exposer ces chemins aux tâches de ce groupe à la place des chemins globaux."
 
 #: screens/Instances/Shared/RemoveInstanceButton.tsx:161
 msgid "Remove Instances"
@@ -11700,7 +11781,7 @@ msgstr "Temps en secondes pour considérer qu'une synchronisation d'inventaire e
 #~ msgid "Automation controller version"
 #~ msgstr "Version de contrôleur d’Automation"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:90
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:91
 msgid "Access Token Expiration"
 msgstr "Expiration du jeton d'accès"
 
@@ -11854,7 +11935,7 @@ msgstr "Nœud annulé, nouvelles variables"
 #~ msgid "Insights system ID"
 #~ msgstr "ID du système Insights"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:103
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:104
 msgid "Authorization Code Expiration"
 msgstr "Expiration du code d'autorisation"
 
@@ -11871,8 +11952,8 @@ msgstr "Fermer"
 msgid "Delete Survey"
 msgstr "Supprimer le questionnaire"
 
-#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:66
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:26
+#: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:67
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:33
 msgid "Policy instance minimum"
 msgstr "Instances de stratégies minimum"
 
@@ -11971,7 +12052,7 @@ msgstr "Approuver"
 msgid "Greater than or equal to comparison."
 msgstr "Supérieur ou égal à la comparaison."
 
-#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:40
+#: screens/InstanceGroup/shared/InstanceGroupForm.tsx:47
 msgid "Minimum percentage of all instances that will be automatically assigned to this group when new instances come online."
 msgstr "Pourcentage minimum de toutes les instances qui seront automatiquement attribuées à ce groupe lorsque de nouvelles instances seront mises en ligne."
 
@@ -12028,7 +12109,7 @@ msgstr "Lancer"
 msgid "Explanation"
 msgstr "Explication"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:89
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:95
 msgid "Credential to authenticate with Kubernetes or OpenShift. Must be of type \"Kubernetes/OpenShift API Bearer Token\". If left blank, the underlying Pod's service account will be used."
 msgstr "Jeton pour s'authentifier auprès de Kubernetes ou OpenShift. Doit être de type \"Kubernetes/OpenShift API Bearer Token\". S'il est laissé vide, le compte de service du Pod sous-jacent sera utilisé."
 
@@ -12138,7 +12219,7 @@ msgstr "N'a pas réussi à supprimer l'hôte."
 #: components/Lookup/CredentialLookup.tsx:225
 #: components/Lookup/InventoryLookup.tsx:191
 #: components/Lookup/InventoryLookup.tsx:254
-#: components/Lookup/JobTemplateLookup.tsx:128
+#: components/Lookup/JobTemplateLookup.tsx:137
 #: components/Lookup/MultiCredentialsLookup.tsx:226
 #: components/Lookup/OrganizationLookup.tsx:156
 #: components/Lookup/ProjectLookup.tsx:177

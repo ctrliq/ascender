@@ -17,6 +17,7 @@ from rest_framework import validators
 from ascender.main.models import Instance, InstanceGroup, InstanceLink, ReceptorAddress
 from ascender.main.scheduler.task_manager_models import TaskManagerModels
 from ascender.api.validators import HostnameRegexValidator
+from ascender.conf.fields import KeyValueField, StringListField, StringListIsolatedPathField
 from ascender.api.serializers.base import (
     BaseSerializer,
 )
@@ -407,6 +408,30 @@ class InstanceGroupSerializer(BaseSerializer):
         label=_('Policy Instance List'),
         help_text=_("List of exact-match Instances that will be assigned to this group"),
     )
+    container_run_options = StringListField(
+        required=False,
+        allow_null=True,
+        label=_('Container Run Options'),
+        help_text=_(
+            "Options passed to podman run for the jobs of this group, used instead of the global Container Run Options. "
+            "Null uses the global setting, an empty list passes none."
+        ),
+    )
+    isolation_show_paths = StringListIsolatedPathField(
+        required=False,
+        allow_null=True,
+        label=_('Paths to expose to isolated jobs'),
+        help_text=_(
+            "Paths exposed to the jobs of this group, used instead of the global setting. "
+            "The supported format is HOST-DIR[:CONTAINER-DIR[:OPTIONS]]. Null uses the global setting, an empty list exposes none."
+        ),
+    )
+    task_env = KeyValueField(
+        required=False,
+        allow_null=True,
+        label=_('Extra Environment Variables'),
+        help_text=_("Environment variables for the jobs of this group, added on top of the global Extra Environment Variables. A variable set here wins."),
+    )
 
     class Meta:
         model = InstanceGroup
@@ -433,6 +458,9 @@ class InstanceGroupSerializer(BaseSerializer):
             "policy_instance_minimum",
             "policy_instance_list",
             "pod_spec_override",
+            "container_run_options",
+            "isolation_show_paths",
+            "task_env",
             "summary_fields",
         )
 
@@ -448,6 +476,17 @@ class InstanceGroupSerializer(BaseSerializer):
             res['mesh_node'] = self.reverse('api:instance_detail', kwargs={'pk': obj.mesh_node_id})
 
         return res
+
+    def to_representation(self, obj):
+        ret = super().to_representation(obj)
+        # They stand in for the global job settings and can hold the same secrets (a proxy with its
+        # password in the environment, say), so they are shown to whoever may read those settings.
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        if user is not None and not (user.is_superuser or user.is_system_auditor):
+            for field in InstanceGroup.EXECUTION_SETTINGS_FIELDS:
+                ret.pop(field, None)
+        return ret
 
     def validate_policy_instance_list(self, value):
         if self.instance and self.instance.name in [settings.DEFAULT_EXECUTION_QUEUE_NAME, settings.DEFAULT_CONTROL_PLANE_QUEUE_NAME]:
@@ -516,6 +555,10 @@ class InstanceGroupSerializer(BaseSerializer):
                 raise serializers.ValidationError(
                     {'mesh_node': _("A container group behind a mesh node uses that node's service account and cannot have a credential.")}
                 )
+
+        # A container group runs its jobs in pods, not through podman: pod_spec_override is how to change those
+        if current('is_container_group') and current('container_run_options') is not None:
+            raise serializers.ValidationError({'container_run_options': _('Container groups do not run podman. Use pod_spec_override to change their pods.')})
 
         return attrs
 

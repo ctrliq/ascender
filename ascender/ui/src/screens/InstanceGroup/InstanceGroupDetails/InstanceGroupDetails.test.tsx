@@ -81,6 +81,40 @@ describe('<InstanceGroupDetails/>', () => {
     );
   });
 
+  test('shows the execution settings the group sets itself', () => {
+    const instanceGroup = {
+      ...buildInstanceGroup(),
+      container_run_options: ['--network', 'pasta'],
+      isolation_show_paths: [],
+      task_env: { HTTPS_PROXY: 'proxy.lab:3128', NO_PROXY: '.lab' },
+    };
+    renderWithContexts(
+      <InstanceGroupDetails
+        instanceGroup={instanceGroup as unknown as InstanceGroup}
+      />
+    );
+
+    assertDetail('Container run options', '--network pasta');
+    // an empty list is a choice of its own, unlike following the global setting
+    assertDetail('Paths to expose to isolated jobs', 'None');
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.getAttribute('data-cy') === 'instance-group-task-env-lines'
+      )
+    ).toHaveTextContent('HTTPS_PROXY=proxy.lab:3128 NO_PROXY=.lab');
+  });
+
+  test('shows nothing for the settings left to the global ones', () => {
+    renderWithContexts(
+      <InstanceGroupDetails
+        instanceGroup={buildInstanceGroup() as unknown as InstanceGroup}
+      />
+    );
+    expect(screen.queryByText('Container run options')).not.toBeInTheDocument();
+    expect(screen.queryByText('Environment variables')).not.toBeInTheDocument();
+  });
+
   test('expected api call is made for delete', async () => {
     const instanceGroup = buildInstanceGroup();
     const history = createMemoryHistory({
