@@ -1653,6 +1653,7 @@
   "The inventory file to be synced by this source. You can select from the dropdown or enter a file within the input.": "ملف المخزون المراد مزامنته بواسطة هذا المصدر. يمكنك التحديد من القائمة المنسدلة أو إدخال ملف داخل الإدخال.",
   "The inventory that this host belongs to.": "المخزون الذي ينتمي إليه هذا المضيف.",
   "The issuer to trust could not be read from the server. Try again later.": "تعذّرت قراءة جهة الإصدار الموثوقة من الخادم. حاول مرة أخرى لاحقًا.",
+  "The job finds a Google Cloud credential configuration in the file named by the GOOGLE_APPLICATION_CREDENTIALS environment variable, and the token in the file named by its credential_source.file.": "تجد المهمة إعداد بيانات اعتماد Google Cloud في الملف الذي يحدده متغير البيئة GOOGLE_APPLICATION_CREDENTIALS، والرمز في الملف الذي يحدده الحقل credential_source.file فيه.",
   "The job finds the token in the file named by the ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE environment variable.": "تجد المهمة الرمز في الملف الذي يحدده متغير البيئة ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE.",
   "The last {dayOfWeek}": "آخر {dayOfWeek}",
   "The last {weekday} of {month}": "آخر {weekday} من {month}",

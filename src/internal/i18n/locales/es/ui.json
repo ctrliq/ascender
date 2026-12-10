@@ -1653,6 +1653,7 @@
   "The inventory file to be synced by this source. You can select from the dropdown or enter a file within the input.": "El archivo de inventario a sincronizar por esta fuente. Puede seleccionar desde el menú desplegable o introducir un archivo dentro de la entrada.",
   "The inventory that this host belongs to.": "Seleccione el inventario al que pertenecerá este host.",
   "The issuer to trust could not be read from the server. Try again later.": "No se pudo leer del servidor el emisor en el que confiar. Inténtalo de nuevo más tarde.",
+  "The job finds a Google Cloud credential configuration in the file named by the GOOGLE_APPLICATION_CREDENTIALS environment variable, and the token in the file named by its credential_source.file.": "El trabajo encuentra una configuración de credenciales de Google Cloud en el fichero indicado por la variable de entorno GOOGLE_APPLICATION_CREDENTIALS, y el token en el fichero indicado por su credential_source.file.",
   "The job finds the token in the file named by the ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE environment variable.": "El trabajo encuentra el token en el fichero indicado por la variable de entorno ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE.",
   "The last {dayOfWeek}": "El último {dayOfWeek}",
   "The last {weekday} of {month}": "El último {weekday} de {month}",

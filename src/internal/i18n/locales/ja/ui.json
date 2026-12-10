@@ -1653,6 +1653,7 @@
   "The inventory file to be synced by this source. You can select from the dropdown or enter a file within the input.": "このソースによって同期されるインベントリファイル。ドロップダウンから選択するか、入力内にファイルを入力します。",
   "The inventory that this host belongs to.": "このホストが属するインベントリー。",
   "The issuer to trust could not be read from the server. Try again later.": "信頼する発行者をサーバーから読み取れませんでした。後でもう一度お試しください。",
+  "The job finds a Google Cloud credential configuration in the file named by the GOOGLE_APPLICATION_CREDENTIALS environment variable, and the token in the file named by its credential_source.file.": "ジョブは、環境変数 GOOGLE_APPLICATION_CREDENTIALS で指定されたファイルで Google Cloud の認証情報構成を見つけ、その credential_source.file で指定されたファイルでトークンを見つけます。",
   "The job finds the token in the file named by the ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE environment variable.": "ジョブは環境変数 ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE が指すファイルでトークンを取得できます。",
   "The last {dayOfWeek}": "最後の {dayOfWeek}",
   "The last {weekday} of {month}": "{month} の最後の {weekday}",

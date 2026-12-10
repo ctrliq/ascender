@@ -1653,6 +1653,7 @@
   "The inventory file to be synced by this source. You can select from the dropdown or enter a file within the input.": "이 소스에 의해 동기화될 인벤토리 파일. 드롭다운에서 선택하거나 입력란에 파일을 입력할 수 있습니다.",
   "The inventory that this host belongs to.": "이 호스트가 속할 인벤토리입니다.",
   "The issuer to trust could not be read from the server. Try again later.": "신뢰할 발급자를 서버에서 읽을 수 없습니다. 나중에 다시 시도하십시오.",
+  "The job finds a Google Cloud credential configuration in the file named by the GOOGLE_APPLICATION_CREDENTIALS environment variable, and the token in the file named by its credential_source.file.": "작업은 GOOGLE_APPLICATION_CREDENTIALS 환경 변수가 가리키는 파일에서 Google Cloud 자격 증명 구성을 찾고, 그 구성의 credential_source.file이 가리키는 파일에서 토큰을 찾습니다.",
   "The job finds the token in the file named by the ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE environment variable.": "작업은 환경 변수 ASCENDER_WORKLOAD_IDENTITY_TOKEN_FILE이 가리키는 파일에서 토큰을 찾을 수 있습니다.",
   "The last {dayOfWeek}": "마지막 {dayOfWeek}",
   "The last {weekday} of {month}": "{month}의 마지막 {weekday}",
