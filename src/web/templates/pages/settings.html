@@ -78,7 +78,7 @@
 						{{template "content_error" .Data.error}}
 					{{else}}
 						{{$f := .Data.form}}
-						<form novalidate="" autocomplete="off" class="pf-v6-c-form" method="post" data-settings-form data-settings-kind="{{$f.kind}}">
+						<form novalidate="" autocomplete="off" class="pf-v6-c-form" method="post" enctype="multipart/form-data" data-settings-form data-settings-kind="{{$f.kind}}">
 							<input type="hidden" name="csrfmiddlewaretoken" value="{{.CSRF}}">
 							<input type="hidden" name="__values" value="" data-settings-values>
 							<input type="hidden" name="action" value="" data-settings-action>

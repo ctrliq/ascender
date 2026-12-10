@@ -18,10 +18,13 @@
 		<link rel="stylesheet" href="{{static "css/login.css"}}">
 		<link rel="stylesheet" href="{{static "css/app.css"}}">
 		<link rel="stylesheet" href="{{static "css/workflow.css"}}">
+		{{with .CustomTheme}}
+			<link id="ascender-custom-theme" rel="stylesheet" href="/custom-theme.css?v={{.Version}}">
+		{{end}}
 		<style>.app{height: 100%;}</style>
 		<script nonce="{{.Nonce}}">
 (function(){
-  var dark = {"default": true, "dark": true, "light": false, "awx": false};
+  var dark = {{json .ThemeDark}};
   try {
     // A signed-in account's theme wins over what this browser stored.
     var acct = {{if .UC}}{{.UC.Theme}}{{else}}null{{end}};

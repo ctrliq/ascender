@@ -14,7 +14,7 @@
 		</div>
 		<div class="ascender-code-detail__editor" data-cy="{{.Key}}-value">
 			<div class="ascender-code-editor__focus-wrapper" tabindex="-1">
-				<div data-cy="code-editor" class="ascender-code-editor__wrapper ascender-code-editor__wrapper--read-only pf-v6-c-form-control" data-code-editor data-readonly data-editor-id="{{.Key}}-editor" data-rows="4" data-mode="javascript">
+				<div data-cy="code-editor" class="ascender-code-editor__wrapper ascender-code-editor__wrapper--read-only pf-v6-c-form-control" data-code-editor data-readonly data-editor-id="{{.Key}}-editor" data-rows="{{or .Rows 4}}" data-mode="{{or .Mode "javascript"}}">
 					<textarea hidden data-code-editor-value>{{.Value}}</textarea>
 				</div>
 			</div>

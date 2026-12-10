@@ -1747,7 +1747,51 @@
     }
     function yamlToJson(src) { if (!src || !src.trim()) return '{}'; var v = CM.jsyaml.load(src); if (!v) return '{}'; if (typeof v !== 'object') throw new Error('yaml is not in object format'); return JSON.stringify(v, null, 2); }
     function jsonToYaml(src) { if (src.trim() === '') return '---\n'; var v = JSON.parse(src); if (Object.keys(v).length === 0) return '---\n'; return CM.jsyaml.dump(v); }
-    function language(mode) { if (mode === 'jinja2') return CM.StreamLanguage.define(CM.jinja2); return (mode === 'javascript' || mode === 'json') ? CM.json() : CM.yaml(); }
+    // cssMode: the editor bundle has no CSS language, so the custom theme's
+    // stylesheet (Settings > User Interface) is highlighted by this small
+    // stream mode: comments, strings, at-rules, selectors, property names,
+    // numbers with units, colours and !important.
+    var cssMode = {
+      name: 'css',
+      startState: function () { return { comment: false, depth: 0, value: false }; },
+      token: function (stream, state) {
+        if (state.comment) {
+          if (stream.skipTo('*/')) { stream.next(); stream.next(); state.comment = false; } else stream.skipToEnd();
+          return 'comment';
+        }
+        if (stream.eatSpace()) return null;
+        if (stream.match('/*')) { state.comment = true; return 'comment'; }
+        var ch = stream.peek();
+        if (ch === '"' || ch === "'") {
+          stream.next(); var esc = false, c;
+          while ((c = stream.next()) != null) { if (c === ch && !esc) break; esc = !esc && c === '\\'; }
+          return 'string';
+        }
+        if (ch === '{') { stream.next(); state.depth++; state.value = false; return null; }
+        if (ch === '}') { stream.next(); if (state.depth > 0) state.depth--; state.value = false; return null; }
+        if (ch === ';') { stream.next(); state.value = false; return null; }
+        if (stream.match(/^@[\w-]+/)) return 'keyword';
+        if (stream.match(/^!\s*important\b/i)) return 'keyword';
+        if (state.value) {
+          if (stream.match(/^#[0-9a-fA-F]{3,8}\b/)) return 'atom';
+          if (stream.match(/^-?(\d+\.?\d*|\.\d+)(%|[a-zA-Z]+)?/)) return 'number';
+          if (stream.match(/^[\w-]+(?=\()/)) return 'variableName.function';
+          if (stream.match(/^-?[a-zA-Z_][\w-]*/)) return 'atom';
+          stream.next(); return null;
+        }
+        // Inside a block, a word then ":" on a line without "{" is a
+        // declaration (a nested "a:hover {" is a selector).
+        var decl = state.depth > 0 && stream.string.indexOf('{', stream.pos) < 0;
+        if (decl && stream.match(/^-?-?[a-zA-Z_][\w-]*(?=\s*:)/)) return 'propertyName';
+        if (decl && ch === ':') { stream.next(); state.value = true; return null; }
+        if (stream.match(/^[.#][\w-]+/)) return 'className';
+        if (stream.match(/^::?[\w-]+/)) return 'keyword';
+        if (stream.match(/^[a-zA-Z][\w-]*/)) return 'tagName';
+        if (ch === '[') { stream.skipTo(']') ? stream.next() : stream.skipToEnd(); return 'attributeName'; }
+        stream.next(); return null;
+      }
+    };
+    function language(mode) { if (mode === 'jinja2') return CM.StreamLanguage.define(CM.jinja2); if (mode === 'css') return CM.StreamLanguage.define(cssMode); return (mode === 'javascript' || mode === 'json') ? CM.json() : CM.yaml(); }
     // openingAnchor: YAML documents open with the cursor after a leading
     // "---" line, as CodeEditor did.
     function openingAnchor(doc, mode) {
