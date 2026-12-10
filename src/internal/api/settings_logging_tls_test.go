@@ -20,7 +20,10 @@ func TestValidateTLSCertificates(t *testing.T) {
 			t.Errorf("%q: %s", ok[:20], msg)
 		}
 	}
-	for _, bad := range []string{"zz", ca.PEM + leaf.KeyPEM, "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"} {
+	// A block pem.Decode would skip (four dashes pass the PEM framing
+	// check) must not drop a certificate silently.
+	skipped := ca.PEM + "----BEGIN CERTIFICATE----\nAAAA\n----END CERTIFICATE----\n"
+	for _, bad := range []string{"zz", ca.PEM + leaf.KeyPEM, "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n", skipped} {
 		if msg := validateTLSCertificates(bad, false); msg != "Must be one or more PEM-encoded X.509 certificates." {
 			t.Errorf("%q: %q", bad, msg)
 		}

@@ -251,6 +251,9 @@ func TestSendTLSUnusableSettings(t *testing.T) {
 		"cert without key": {TLSClientCertificate: a.CertPEM},
 		"key mismatch":     {TLSClientCertificate: a.CertPEM, TLSClientKey: b.KeyPEM},
 		"bad CA":           {TLSCACertificate: "not a certificate"},
+		// Stored past the API: a block pem.Decode alone would skip.
+		"unreadable CA block": {TLSCACertificate: "-----BEGIN CERTIFICATE-----\n!!!!\n-----END CERTIFICATE-----\n" + ca.PEM},
+		"text after the CA":   {TLSCACertificate: ca.PEM + "junk\n"},
 	} {
 		c.Protocol, c.Host, c.Port, c.TLS = "tcp", "127.0.0.1", 1, true
 		_, err := newSink(Destination{Config: c}.transport(), c, nolog)

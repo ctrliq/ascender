@@ -1,6 +1,7 @@
 package extlog
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -70,7 +71,9 @@ func clientTLSConfig(host string, verify bool, ca, certificate, key string) (*tl
 
 // ParseCertificates reads one or more PEM certificates. Text without
 // BEGIN/END lines is read as one base64 certificate, the leniency
-// validate_certificate has.
+// validate_certificate has. Every block must be a certificate that parses,
+// and nothing else may be there: pem.Decode on its own skips a block it
+// cannot read, which would drop that certificate without a word.
 func ParseCertificates(text string) ([]*x509.Certificate, error) {
 	text = strings.TrimSpace(text)
 	if !strings.Contains(text, "BEGIN ") {
@@ -82,19 +85,37 @@ func ParseCertificates(text string) ([]*x509.Certificate, error) {
 	var out []*x509.Certificate
 	rest := []byte(text)
 	for {
-		var b *pem.Block
-		b, rest = pem.Decode(rest)
-		if b == nil {
+		rest = bytes.TrimLeft(rest, " \t\r\n")
+		if len(rest) == 0 {
 			break
 		}
+		n := len(out) + 1
+		if !bytes.HasPrefix(rest, []byte("-----BEGIN ")) {
+			return nil, fmt.Errorf("block %d: not PEM", n)
+		}
+		// Decode only this block, up to the end of its END line.
+		end := bytes.Index(rest, []byte("-----END "))
+		if end < 0 {
+			return nil, fmt.Errorf("block %d: no END line", n)
+		}
+		if nl := bytes.IndexByte(rest[end:], '\n'); nl >= 0 {
+			end += nl + 1
+		} else {
+			end = len(rest)
+		}
+		b, left := pem.Decode(rest[:end])
+		if b == nil || len(bytes.TrimSpace(left)) > 0 {
+			return nil, fmt.Errorf("block %d cannot be read", n)
+		}
 		if b.Type != "CERTIFICATE" {
-			continue
+			return nil, fmt.Errorf("block %d is not a certificate", n)
 		}
 		c, err := x509.ParseCertificate(b.Bytes)
 		if err != nil {
-			return nil, fmt.Errorf("certificate %d: %w", len(out)+1, err)
+			return nil, fmt.Errorf("certificate %d: %w", n, err)
 		}
 		out = append(out, c)
+		rest = rest[end:]
 	}
 	if len(out) == 0 {
 		return nil, errors.New("no certificate")
