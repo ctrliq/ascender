@@ -329,11 +329,15 @@
   }
   // A field's condition (web/settings.go, loggingConds): alternatives
   // split by "|", each a ";" list of KEY=value,value that must all hold.
-  function condHolds(cond) {
-    return cond.split('|').some(function (alt) {
+  // A setting the form does not edit (the settings file gives it) is read
+  // from data-cond-fixed.
+  function condHolds(g) {
+    var fixed = JSON.parse(g.getAttribute('data-cond-fixed') || '{}');
+    return g.getAttribute('data-cond').split('|').some(function (alt) {
       return alt.split(';').every(function (c) {
-        var i = c.indexOf('=');
-        return c.slice(i + 1).split(',').indexOf(String(val(c.slice(0, i)))) !== -1;
+        var i = c.indexOf('='), key = c.slice(0, i);
+        var v = fields[key] ? String(val(key)) : (key in fixed ? fixed[key] : 'undefined');
+        return c.slice(i + 1).split(',').indexOf(v) !== -1;
       });
     });
   }
@@ -349,7 +353,7 @@
     }
     if (key === 'LOG_AGGREGATOR_PROTOCOL' || key === 'LOG_AGGREGATOR_TLS' || key === null) {
       $$('[data-cond]', form).forEach(function (g) {
-        g.hidden = !condHolds(g.getAttribute('data-cond'));
+        g.hidden = !condHolds(g);
         // a full-width field is wrapped in a layout div of its own
         var wrap = g.parentElement;
         if (wrap && wrap.classList.contains('ascender-form-full-width-layout') && wrap.children.length === 1) wrap.hidden = g.hidden;

@@ -684,6 +684,7 @@ type settingField struct {
 	InvalidControl      bool
 	ShowError           bool
 	Cond                string
+	CondFixed           string
 	RequiredWhenEnabled bool
 }
 
@@ -1001,7 +1002,19 @@ func (f *settingsForm) view(d settingsFieldDef, errs map[string]string) *setting
 		}
 		if cond, ok := loggingConds[d.K]; ok {
 			v.Cond = cond
-			v.Hidden = !condHolds(cond, func(k string) string { return jsString(f.current[k]) })
+			v.Hidden = !condHolds(cond, f.condValue)
+			// The settings the condition reads that the form does not
+			// edit (given in the settings file), for settings.js.
+			fixed := map[string]string{}
+			for _, k := range condKeys(cond) {
+				if _, edited := f.current[k]; !edited {
+					fixed[k] = f.condValue(k)
+				}
+			}
+			if len(fixed) > 0 {
+				b, _ := json.Marshal(fixed)
+				v.CondFixed = string(b)
+			}
 		}
 	}
 	v.Disabled = disabled && d.Kind != "ee"
@@ -1036,6 +1049,29 @@ var loggingConds = map[string]string{
 	"LOG_AGGREGATOR_TLS_CA_CERTIFICATE":     "LOG_AGGREGATOR_PROTOCOL=tcp,relp;LOG_AGGREGATOR_TLS=true",
 	"LOG_AGGREGATOR_TLS_CLIENT_CERTIFICATE": "LOG_AGGREGATOR_PROTOCOL=tcp,relp;LOG_AGGREGATOR_TLS=true",
 	"LOG_AGGREGATOR_TLS_CLIENT_KEY":         "LOG_AGGREGATOR_PROTOCOL=tcp,relp;LOG_AGGREGATOR_TLS=true",
+}
+
+// condValue is a setting's value as a condition reads it: the form's, or,
+// for a setting the form does not edit because the settings file gives it
+// (the PUT metadata leaves those out), its effective value.
+func (f *settingsForm) condValue(k string) string {
+	if v, ok := f.current[k]; ok {
+		return jsString(v)
+	}
+	return jsString(omGet(f.data, k))
+}
+
+// condKeys are the settings a loggingConds expression reads.
+func condKeys(cond string) []string {
+	var keys []string
+	for _, alt := range strings.Split(cond, "|") {
+		for _, c := range strings.Split(alt, ";") {
+			if k, _, _ := strings.Cut(c, "="); !contains(keys, k) {
+				keys = append(keys, k)
+			}
+		}
+	}
+	return keys
 }
 
 // condHolds evaluates a loggingConds expression on the form's values.
@@ -1396,7 +1432,7 @@ func (f *settingsForm) validate() map[string]string {
 				case "LOG_AGGREGATOR_HOST", "LOG_AGGREGATOR_TYPE":
 					required = jsTruthy(f.current["LOG_AGGREGATOR_ENABLED"])
 				case "LOG_AGGREGATOR_TCP_TIMEOUT":
-					if !contains([]string{"tcp", "https", "relp"}, jsString(f.current["LOG_AGGREGATOR_PROTOCOL"])) {
+					if !contains([]string{"tcp", "https", "relp"}, f.condValue("LOG_AGGREGATOR_PROTOCOL")) {
 						continue
 					}
 				}
