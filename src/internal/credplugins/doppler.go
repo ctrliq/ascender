@@ -152,7 +152,7 @@ func dopplerBackend(ctx context.Context, env Env, kw Kwargs) (any, error) {
 // Doppler deletes a token when it expires. Nothing revokes it when the job
 // ends, so it lives as long as the job may: its timeout, or
 // dopplerDefaultTTL for a job without one, unless the lookup's ttl says
-// otherwise (at most dopplerMaxTTL), plus dopplerExpirySlack.
+// otherwise, plus dopplerExpirySlack: at most dopplerMaxTTL in all.
 
 const (
 	dopplerDefaultTTL = 3600
@@ -198,7 +198,8 @@ func dopplerServiceTokenBackend(ctx context.Context, env Env, kw Kwargs) (any, e
 			return nil, exc("ValueError", "The lifetime must be a number of seconds from 1 to %d (30 days)", dopplerMaxTTL)
 		}
 	}
-	name, lifetime := "ascender", ttl+dopplerExpirySlack
+	// The slack is part of the 30 days, not on top of them.
+	name, lifetime := "ascender", min(ttl+dopplerExpirySlack, dopplerMaxTTL)
 	if env.JobID != 0 {
 		name = fmt.Sprintf("ascender-job-%d", env.JobID)
 	}

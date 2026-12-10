@@ -456,10 +456,10 @@ name is `ascender-job-<job id>`. It expires after the metadata's `ttl`
 (seconds), or the job's timeout when that is empty, or an hour when the job
 has none, plus five minutes for the job to start (pulling the execution
 environment's image, starting a container group's pod); Doppler deletes it
-then. Nothing revokes it when the job ends sooner. The lifetime is at most
-30 days: a longer job timeout is cut to that, and a `ttl` that is not a
-number from 1 to 2592000 fails with `ValueError`, as does an empty or null
-`token`, `project` or `config`.
+then. Nothing revokes it when the job ends sooner. The lifetime, the five
+minutes included, is at most 30 days: a longer one is cut to that, and a
+`ttl` that is not a number from 1 to 2592000 fails with `ValueError`, as
+does an empty or null `token`, `project` or `config`.
 
 A credential test (either test view) makes a token named
 `ascender-credential-test` that expires in a minute, and deletes it straight

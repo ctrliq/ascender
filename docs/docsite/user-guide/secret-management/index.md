@@ -78,7 +78,7 @@ Use the Ascender User Interface to configure and use each of the supported 3rd-p
    | | Secret Name (required) | The name of the secret, for example `DB_PASSWORD`. |
    | *Doppler Short-Lived Service Token Lookup* | Project (required) | The Doppler project of the config the new service token reads. |
    | | Config (required) | The config the new service token reads, for example `dev` or `prd`. |
-   | | Lifetime (seconds) | How long the token lasts. Leave it empty for the job's timeout, or one hour when the job has none. Five minutes are added for the job to start. At most 2592000 (30 days). |
+   | | Lifetime (seconds) | How long the token lasts. Leave it empty for the job's timeout, or one hour when the job has none. Five minutes are added for the job to start. The token lasts at most 30 days (2592000 seconds) in all. |
    | *GitHub App Installation Access Token Lookup* | Description (Optional) | Optional note describing the linked field. No metadata is required to retrieve the token. |
    | *HashiCorp Vault Secret Lookup* | Name of Secret Backend | The name of the KV secret backend. Leave it empty to use the first segment of **Path to Secret** instead. |
    | | Path to Secret (required) | The path to the secret in the secret backend, for example `/some/secret/`. |
@@ -245,7 +245,7 @@ When **Doppler Short-Lived Service Token Lookup** is selected for **Credential T
 - **Doppler API URL** (required): `https://api.doppler.com`, the default
 - **Token** (required): the token that creates the service tokens
 
-When linking the Doppler credential's **Token** field to it, give the **Project** and **Config** the job should read. Each job gets a read-only service token for that config, named `ascender-job-<job id>` in Doppler, that expires after the job's timeout and five minutes, or an hour and five minutes when the job has no timeout. The extra five minutes cover the time before the playbook starts, such as pulling the execution environment's image. Set **Lifetime (seconds)** to choose another lifetime, of up to 30 days. Doppler deletes the token when it expires; it is not revoked when the job finishes earlier, so keep the lifetime close to how long the job needs.
+When linking the Doppler credential's **Token** field to it, give the **Project** and **Config** the job should read. Each job gets a read-only service token for that config, named `ascender-job-<job id>` in Doppler, that expires after the job's timeout and five minutes, or an hour and five minutes when the job has no timeout. The extra five minutes cover the time before the playbook starts, such as pulling the execution environment's image. Set **Lifetime (seconds)** to choose another lifetime. A token lasts at most 30 days, the five minutes included. Doppler deletes the token when it expires; it is not revoked when the job finishes earlier, so keep the lifetime close to how long the job needs.
 
 Testing the credential makes a token named `ascender-credential-test` and deletes it straight away.
 

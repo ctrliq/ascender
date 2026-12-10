@@ -217,8 +217,12 @@ func TestDopplerServiceToken(t *testing.T) {
 		t.Errorf("ttl: expires in %d", expires())
 	}
 	_, _ = look(Env{JobID: 45, JobTimeout: 90 * 24 * 3600}, kw)
-	if expires() != dopplerMaxTTL+300 {
+	if expires() != dopplerMaxTTL {
 		t.Errorf("a timeout past the cap: expires in %d", expires())
+	}
+	_, _ = look(Env{JobID: 46}, kw.with("ttl", "2592000"))
+	if expires() != dopplerMaxTTL {
+		t.Errorf("ttl at the cap: expires in %d", expires())
 	}
 	// Outside a job and a test (credentials looked up for something
 	// else), the token is made as for a job without a timeout, and kept.
@@ -231,8 +235,8 @@ func TestDopplerServiceToken(t *testing.T) {
 	}
 	// A credential test makes a token that lasts a minute, and deletes it.
 	v, err = look(Env{Test: true, TestDiscard: true}, kw)
-	wantValue(t, "test", v, err, "dp.st.prd.newslug-6")
-	if last()["name"] != "ascender-credential-test" || expires() != 60 || len(srv.deleted) != 1 || srv.deleted[0] != "slug-6" {
+	wantValue(t, "test", v, err, "dp.st.prd.newslug-7")
+	if last()["name"] != "ascender-credential-test" || expires() != 60 || len(srv.deleted) != 1 || srv.deleted[0] != "slug-7" {
 		t.Errorf("test: sent %v (expires in %d), deleted %v", last(), expires(), srv.deleted)
 	}
 	// One made for a field of the tested credential lasts a minute too,
