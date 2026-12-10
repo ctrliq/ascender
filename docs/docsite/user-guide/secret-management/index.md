@@ -12,6 +12,8 @@ Users and admins upload machine and cloud credentials so that automation can acc
 - [Centrify Vault Credential Provider Lookup](#centrify-vault-credential-provider-lookup)
 - [CyberArk Central Credential Provider (CCP) Lookup](#cyberark-central-credential-provider-ccp-lookup)
 - [CyberArk Conjur Secrets Manager Lookup](#cyberark-conjur-secrets-manager-lookup)
+- [Doppler Secrets Lookup](#doppler-secrets-lookup)
+- [Doppler Short-Lived Service Token Lookup](#doppler-short-lived-service-token-lookup)
 - [GitHub App Installation Access Token Lookup](#github-app-installation-access-token-lookup)
 - [HashiCorp Vault Secret Lookup](#hashicorp-vault-secret-lookup) (KV)
 - [HashiCorp Vault Signed SSH](#hashicorp-vault-signed-ssh)
@@ -37,6 +39,8 @@ Use the Ascender User Interface to configure and use each of the supported 3rd-p
    - [Centrify Vault Credential Provider Lookup](#centrify-vault-credential-provider-lookup)
    - [CyberArk Central Credential Provider (CCP) Lookup](#cyberark-central-credential-provider-ccp-lookup)
    - [CyberArk Conjur Secrets Manager Lookup](#cyberark-conjur-secrets-manager-lookup)
+   - [Doppler Secrets Lookup](#doppler-secrets-lookup)
+   - [Doppler Short-Lived Service Token Lookup](#doppler-short-lived-service-token-lookup)
    - [GitHub App Installation Access Token Lookup](#github-app-installation-access-token-lookup)
    - [HashiCorp Vault Secret Lookup](#hashicorp-vault-secret-lookup)
    - [HashiCorp Vault Signed SSH](#hashicorp-vault-signed-ssh)
@@ -69,6 +73,12 @@ Use the Ascender User Interface to configure and use each of the supported 3rd-p
    | | Reason | If required by the object's policy, supply a reason for checking out the secret, as CyberArk logs those. |
    | *CyberArk Conjur Secrets Manager Lookup* | Secret Identifier | The identifier for the secret, for example `/some/identifier`. |
    | | Secret Version | Specify a version of the secret, if necessary; otherwise, leave it empty to use the latest version. |
+   | *Doppler Secrets Lookup* | Project | The Doppler project that holds the secret. Leave it and **Config** empty with a service token, which reads its own config. |
+   | | Config | The config of the project that holds the secret, for example `dev` or `prd`. |
+   | | Secret Name (required) | The name of the secret, for example `DB_PASSWORD`. |
+   | *Doppler Short-Lived Service Token Lookup* | Project (required) | The Doppler project of the config the new service token reads. |
+   | | Config (required) | The config the new service token reads, for example `dev` or `prd`. |
+   | | Lifetime (seconds) | How long the token lasts. Leave it empty for the job's timeout, or one hour when the job has none. Five minutes are added for the job to start. At most 2592000 (30 days). |
    | *GitHub App Installation Access Token Lookup* | Description (Optional) | Optional note describing the linked field. No metadata is required to retrieve the token. |
    | *HashiCorp Vault Secret Lookup* | Name of Secret Backend | The name of the KV secret backend. Leave it empty to use the first segment of **Path to Secret** instead. |
    | | Path to Secret (required) | The path to the secret in the secret backend, for example `/some/secret/`. |
@@ -203,6 +213,43 @@ When **CyberArk Conjur Secrets Manager Lookup** is selected for **Credential Typ
 Below shows an example of a configured CyberArk Conjur credential.
 
 ![Example new CyberArk Conjur Secret lookup dialog](/assets/images/credentials-create-cyberark-conjur-credential.webp)
+
+### Doppler Secrets Lookup
+
+This plugin reads secrets from [Doppler](https://www.doppler.com/) with a static Doppler token.
+
+Create a token that can read the secrets Ascender should look up:
+
+- A **service token** reads one config of one project. In Doppler, open the project's config, go to its **Access** tab, and generate a service token with read access. Copy the token, which starts with `dp.st.`, when it is shown.
+- A **service account token** (on Doppler's Team and Enterprise plans) reads the projects and configs its service account is given. Create the service account under **Team** > **Service Accounts**, add it on the **Members** page of each project to look up with the **Viewer** role (or a higher one) for the environments of those configs, and generate an API token for it. The token starts with `dp.sa.`.
+
+When **Doppler Secrets Lookup** is selected for **Credential Type**, provide the following attributes to properly configure your lookup:
+
+- **Doppler API URL** (required): `https://api.doppler.com`, the default
+- **Token** (required): the service token or service account token
+
+When linking a field to the credential, give the **Secret Name** as Doppler shows it, for example `DB_PASSWORD`. With a service token, leave **Project** and **Config** empty to read the token's own config. With any other token, give the **Project** and the **Config** (for example `dev` or `prd`) that hold the secret. The value returned has references to other secrets (`${OTHER_SECRET}`) already resolved.
+
+A lookup that fails reports why, with Doppler's own explanation when it gives one: `HTTP 401` when Doppler refuses the token, `HTTP 400` when the token may not read the project or config, `HTTP 404` when the project or config does not exist, `KeyError` when the config has no such secret, and `ValueError` when the project and config are missing for a token that is not a service token, or when the secret's visibility is restricted, since Doppler never reveals a restricted value through its API.
+
+### Doppler Short-Lived Service Token Lookup
+
+This plugin gives each job its own Doppler service token, made when the job starts and set to expire, instead of a long-lived token stored in Ascender. Link the **Token** field of a [Doppler](../credentials#doppler) credential to it: the job gets the new token in `DOPPLER_TOKEN`.
+
+The lookup itself needs a Doppler token that is allowed to create service tokens for the configs the jobs read. A service account token (`dp.sa.`, on Doppler's Team and Enterprise plans) is best. That token stays in Ascender and is never given to a job.
+
+A new service account can do nothing until it is given access. In each project the jobs read, open **Members**, add the service account, and give it the **Collaborator** or **Admin** role for the environments of those configs. Those roles include the **Manage Service Tokens** permission; **Viewer** does not. With custom roles, any role with **Manage Service Tokens** will do.
+
+When **Doppler Short-Lived Service Token Lookup** is selected for **Credential Type**, provide the following attributes to properly configure your lookup:
+
+- **Doppler API URL** (required): `https://api.doppler.com`, the default
+- **Token** (required): the token that creates the service tokens
+
+When linking the Doppler credential's **Token** field to it, give the **Project** and **Config** the job should read. Each job gets a read-only service token for that config, named `ascender-job-<job id>` in Doppler, that expires after the job's timeout and five minutes, or an hour and five minutes when the job has no timeout. The extra five minutes cover the time before the playbook starts, such as pulling the execution environment's image. Set **Lifetime (seconds)** to choose another lifetime, of up to 30 days. Doppler deletes the token when it expires; it is not revoked when the job finishes earlier, so keep the lifetime close to how long the job needs.
+
+Testing the credential makes a token named `ascender-credential-test` and deletes it straight away.
+
+A lookup that fails reports why, with Doppler's own explanation when it gives one: `HTTP 401` when Doppler refuses the token, `HTTP 400` when the token may not reach the project or config, `HTTP 403` when it may reach them but not create service tokens (see the roles above), `HTTP 404` when the project or config does not exist, and `ValueError` when the project or config is empty or the lifetime is not a number of seconds from 1 to 2592000.
 
 ### GitHub App Installation Access Token Lookup
 

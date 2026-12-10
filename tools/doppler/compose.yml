@@ -1,0 +1,40 @@
+# A Doppler API emulator for developing and testing the doppler and
+# doppler_service_token credential plugins, beside the development stack. Driven from tools/ (README.md in this
+# directory):
+#
+#   make doppler-start    # after make start at the top level
+#   make doppler-info     # the tokens and the secrets
+#   make doppler-stop
+#
+# It is a compose project of its own (ascender-doppler), so starting and
+# stopping it never touches the development stack, but its container joins
+# that stack's network (ascender; ASCENDER_NETWORK overrides it), which must
+# therefore exist first. It answers on http://doppler:8080 from the Ascender
+# containers, which is the Doppler API URL that goes in the credential, and
+# on localhost:${DOPPLER_PORT:-8088} from the host.
+#
+# Its tokens and secrets are made on the first start and kept in the
+# doppler-data volume; they are development values.
+name: ascender-doppler
+
+services:
+  doppler:
+    build:
+      context: ./emulator
+      dockerfile: Containerfile
+    image: localhost/ascender-doppler-emulator:dev
+    container_name: ascender_doppler
+    hostname: doppler
+    ports:
+      - "${DOPPLER_BIND:-127.0.0.1}:${DOPPLER_PORT:-8088}:8080"
+    volumes:
+      - doppler-data:/data
+    restart: unless-stopped
+
+volumes:
+  doppler-data:
+
+networks:
+  default:
+    name: ${ASCENDER_NETWORK:-ascender}
+    external: true

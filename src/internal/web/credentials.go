@@ -554,7 +554,7 @@ func (u *UI) credentialTypeEdit(w http.ResponseWriter, r *http.Request, uc *user
 // noJobTemplatesTab are the credential kinds Credential.tsx gave no Job
 // Templates tab (unacceptableCredentialTypes).
 var noJobTemplatesTab = map[string]bool{"centrify_vault_kv": true, "aim": true, "conjur": true, "hashivault_kv": true, "hashivault_ssh": true, "hashivault_kv_oidc": true,
-	"hashivault_ssh_oidc": true, "azure_kv": true, "bitwarden_sm": true, "onepassword_connect": true, "thycotic_dsv": true, "thycotic_tss": true, "galaxy_api_token": true, "registry": true, "scm": true}
+	"hashivault_ssh_oidc": true, "azure_kv": true, "bitwarden_sm": true, "onepassword_connect": true, "doppler": true, "doppler_service_token": true, "thycotic_dsv": true, "thycotic_tss": true, "galaxy_api_token": true, "registry": true, "scm": true}
 
 func credentialTabs(cred map[string]any) []map[string]string {
 	id := str(cred["id"])

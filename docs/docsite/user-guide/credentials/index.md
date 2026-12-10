@@ -77,7 +77,7 @@ A credential with a set of permissions associated with one organization will rem
 
 The following credential types are supported with Ascender.
 
-The credential types associated with 1Password Connect, AWS Secrets Manager, Bitwarden Secrets Manager, Centrify, CyberArk, GitHub App, HashiCorp Vault, Microsoft Azure Key Management System (KMS), and Thycotic are part of the credential plugins capability that allows an external system to look up your secrets information. See the [Secret Management System](../secret-management) section for further detail.
+The credential types associated with 1Password Connect, AWS Secrets Manager, Bitwarden Secrets Manager, Centrify, CyberArk, Doppler, GitHub App, HashiCorp Vault, Microsoft Azure Key Management System (KMS), and Thycotic are part of the credential plugins capability that allows an external system to look up your secrets information. See the [Secret Management System](../secret-management) section for further detail.
 
 ### 1Password Connect Server Lookup
 
@@ -181,6 +181,48 @@ This is considered part of the secret management capability. See [CyberArk Centr
 ### CyberArk Conjur Secrets Manager Lookup
 
 This is considered part of the secret management capability. See [CyberArk Conjur Secrets Manager Lookup](../secret-management#cyberark-conjur-secrets-manager-lookup) for more detail.
+
+### Doppler
+
+Selecting this credential type gives a job a [Doppler](https://www.doppler.com/) token, so a playbook can read secrets with the Doppler CLI (`doppler run`, `doppler secrets get`), an SDK, or the API. Doppler credentials have the following inputs:
+
+- **Doppler API URL** (required): `https://api.doppler.com`, the default.
+- **Token** (required): the token the job is given. Store a service token (`dp.st.`) here, or link the field to a [Doppler Short-Lived Service Token Lookup](../secret-management#doppler-short-lived-service-token-lookup) credential to give each job its own token that expires with it.
+- **Project** and **Config**: the Doppler project and config the job reads. Give both, or leave both empty with a service token, which reads its own config; a job whose credential has only one of them fails.
+
+When a job template uses the credential, Ascender passes it in the following environment variables, the ones the Doppler CLI reads:
+
+```text
+DOPPLER_TOKEN
+DOPPLER_PROJECT     (when Project is set)
+DOPPLER_CONFIG      (when Config is set)
+DOPPLER_API_HOST    (when the API URL is not https://api.doppler.com)
+```
+
+For example, to read a secret in a play:
+
+```yaml
+- name: Read the database password from Doppler
+  ansible.builtin.command: doppler secrets get DB_PASSWORD --plain
+  register: db_password
+  no_log: true
+```
+
+The Doppler CLI must be installed in the execution environment.
+
+<Hint type="note">
+
+The token is in the job's environment, which a play against `localhost` stores with its facts. A short-lived token from the lookup limits how long such a copy is of any use.
+
+</Hint>
+
+### Doppler Secrets Lookup
+
+This is considered part of the secret management capability. See [Doppler Secrets Lookup](../secret-management#doppler-secrets-lookup) for more detail.
+
+### Doppler Short-Lived Service Token Lookup
+
+This is considered part of the secret management capability. See [Doppler Short-Lived Service Token Lookup](../secret-management#doppler-short-lived-service-token-lookup) for more detail.
 
 ### GitHub App Installation Access Token Lookup
 

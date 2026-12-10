@@ -194,7 +194,7 @@ whose header gives the server image and the `ldapadd` command.
 `tools/` at the top level holds services to develop and test integrations
 against, each run beside the development stack as a compose project of its
 own and driven by `tools/Makefile` (run from `tools/`; `make help` there
-lists the targets). There are three so far:
+lists the targets). There are four so far:
 
 - **NetBox**, for the `netbox` inventory source: a NetBox with an estate to
   sync, and an execution environment that has the `netbox.netbox`
@@ -205,6 +205,10 @@ lists the targets). There are three so far:
 - **1Password**, for the `onepassword_connect` credential plugin: an
   emulator of a 1Password Connect server, with vaults and items to look up,
   or a real Connect server for a 1Password account.
+- **Doppler**, for the `doppler` and `doppler_service_token` credential
+  plugins: an emulator of the Doppler API's secret reads and service token
+  endpoints, with a service token, a personal token that may make service
+  tokens, and secrets to look up.
 
 See [the tools' README](../../tools/README.md), which links to each tool's
 own.

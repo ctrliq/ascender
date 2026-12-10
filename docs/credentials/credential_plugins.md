@@ -40,6 +40,8 @@ of that type holds what is needed to reach and log in to the secret store; the
 | Microsoft Azure Key Vault | `azure_kv` | `secret_field`, `secret_version` |
 | Bitwarden Secrets Manager Lookup | `bitwarden_sm` | `secret_id`, `secret_field` (`value`, `key` or `note`) |
 | 1Password Connect Server Lookup | `onepassword_connect` | `vault`, `item`, `field`, `section` |
+| Doppler Secrets Lookup | `doppler` | `project`, `config`, `secret` |
+| Doppler Short-Lived Service Token Lookup | `doppler_service_token` | `project`, `config`, `ttl` |
 | GitHub App Installation Access Token Lookup | `github_app_lookup` | `description` (see [github_app.md](github_app.md)) |
 
 `GET /api/v2/credential_types/<id>/` shows a type's input fields under
@@ -391,6 +393,105 @@ redirect is followed, since every request carries the token.
 `tools/onepassword` runs an emulator of the Connect API's read endpoints, or a
 real Connect server for a 1Password account (see
 `tools/onepassword/README.md`).
+
+### Doppler
+
+The old application had no Doppler plugin. This one reads a secret through
+[Doppler's API](https://docs.doppler.com/reference/api) with a static token,
+sent as a bearer token (`src/internal/credplugins/doppler.go`). The
+credential's `url` is `https://api.doppler.com` when empty.
+
+A lookup reads `GET <url>/v3/configs/config/secret?project=&config=&name=`
+and returns the secret's `computed` value, the one with references to other
+secrets resolved. A service token (`dp.st.`) reads one config, so a lookup
+with one may leave `project` and `config` empty, and they are then not sent:
+Doppler reads the token's own config (which its API reference does not say,
+but Doppler does). Every other token (a service account's `dp.sa.`, a
+personal `dp.pt.`, a CLI `dp.ct.`) needs both; without them the lookup fails
+with `ValueError` before asking Doppler. So do a `project` without a `config`
+(or the other way round), and an empty or null token or secret name (a null
+`project`, `config` or `url` counts as empty). Names are sent as given.
+
+Doppler answers a secret the config does not have with `200` and every field
+of the value `null`, its visibility included: that fails with `KeyError`. A
+secret whose visibility is restricted has a visibility but no value: that
+fails with `ValueError`.
+
+Doppler answers a wrong or revoked token with `401`, a project or config the
+token may not read with `400` (not `403`), and a project or config that does
+not exist with `404`. No redirect is followed, since every request carries
+the token.
+
+Doppler says why it turned a request down in its answer,
+`{"messages": [...]}`. Both Doppler lookups keep those messages, and only
+them (at most 500 characters): the error is `Doppler turned down the request
+to <read the secret | make a service token>: HTTP <status>, <messages>`, and
+a credential test shows it whole rather than only the status (the
+`reasoned` flag of `HTTPError`; the plugins the old application had keep
+its bare `HTTP <status>`). An answer without messages keeps the usual
+error.
+
+#### Short-lived service tokens for a job
+
+The **Doppler** credential type (`doppler_token`, kind `cloud`) gives a job a
+Doppler token, in the environment variables Doppler's CLI and SDKs read: the
+token in `DOPPLER_TOKEN`; `project` and `config`, when set, in
+`DOPPLER_PROJECT` and `DOPPLER_CONFIG`; and its `url`, when it is not
+`https://api.doppler.com`, in `DOPPLER_API_HOST` (a built-in injector in
+`src/internal/tasks/credentials.go`). A credential with a `project` but no
+`config`, or the other way round, fails the job (`The Project and the Config
+of a Doppler credential must be given together.`): the CLI takes neither or
+both. Its token can be stored, a service
+token, or linked to a **Doppler Short-Lived Service Token Lookup** credential
+(`doppler_service_token`), which makes a new service token each time the
+job's credentials are looked up.
+
+That lookup holds a token allowed to create service tokens (a service
+account's, typically), which never reaches the job. It makes the token as
+Doppler's CLI does for `doppler configs tokens create --max-age`:
+`POST <url>/v3/configs/config/tokens?project=&config=` with
+`{"name", "expire_at", "access": "read"}`, `expire_at` in Unix seconds, and
+returns the new token's `key`: a read-only token for that one config. Its
+name is `ascender-job-<job id>`. It expires after the metadata's `ttl`
+(seconds), or the job's timeout when that is empty, or an hour when the job
+has none, plus five minutes for the job to start (pulling the execution
+environment's image, starting a container group's pod); Doppler deletes it
+then. Nothing revokes it when the job ends sooner. The lifetime is at most
+30 days: a longer job timeout is cut to that, and a `ttl` that is not a
+number from 1 to 2592000 fails with `ValueError`, as does an empty or null
+`token`, `project` or `config`.
+
+A credential test (either test view) makes a token named
+`ascender-credential-test` that expires in a minute, and deletes it straight
+away (`DELETE <url>/v3/configs/config/tokens/token?project=&config=` with
+`{"slug"}`), so the test shows the token can make service tokens for that
+config. A failed delete is not reported; the token expires anyway. When the
+tested credential's own field is linked to this lookup (a Doppler Secrets
+Lookup whose token it makes), the token made for that field is also named
+`ascender-credential-test` and lasts a minute, but is not deleted: the tested
+lookup uses it.
+
+The lookup learns what it runs for from the context it is looked up in
+(`lookupRun` in `src/internal/api/credentials_external.go`):
+
+- `Env.JobID` and `Env.JobTimeout`, from the workload scope of the job,
+  project update or inventory update whose credentials are loaded. Where the
+  task runner loads credentials for a job without its timeout (a container
+  group's pod, its logs, a remote work unit), the timeout is 0, so the token
+  lasts the default hour; reading a container group's pod logs loads its
+  credentials again, and makes another token.
+- `Env.Test` and `Env.TestDiscard`, which the test views set: `TestDiscard`
+  for the tested lookup only.
+
+Lookups with neither (the sweep of container group pods, for one, and a
+Vault credential's `vault_id` from an input source, which the API looks up
+when it shows or compares credentials) get a token named `ascender`, made as
+for a job without a timeout, and kept.
+Linking those fields to this lookup serves no purpose, since a Doppler token
+is not what they need.
+
+`tools/doppler` runs an emulator of these endpoints (see
+`tools/doppler/README.md`).
 
 ### CyberArk
 

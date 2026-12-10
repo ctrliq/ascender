@@ -306,3 +306,47 @@ func TestInjectorReservedNames(t *testing.T) {
 		t.Errorf("env: %v", env)
 	}
 }
+
+// The Doppler type sets what Doppler's CLI reads: the project, the config
+// and the API host only when given, and the host only when it is not
+// Doppler's own.
+func TestInjectorDopplerToken(t *testing.T) {
+	m, ok := models.ManagedCredentialTypes["doppler_token"]
+	if !ok {
+		t.Fatal("no managed doppler_token type")
+	}
+	var in models.CredentialTypeInputs
+	if err := json.Unmarshal(m.Inputs, &in); err != nil {
+		t.Fatal(err)
+	}
+	g := newInjectRig(t)
+	for _, tc := range []struct {
+		inputs map[string]any
+		want   map[string]string
+	}{
+		{map[string]any{"url": "https://api.doppler.com", "token": "dp.st.dev.abc"},
+			map[string]string{"DOPPLER_TOKEN": "dp.st.dev.abc"}},
+		{map[string]any{"url": "https://doppler.example.com/", "token": "dp.st.x", "project": "web", "config": "prd"},
+			map[string]string{"DOPPLER_TOKEN": "dp.st.x", "DOPPLER_PROJECT": "web", "DOPPLER_CONFIG": "prd", "DOPPLER_API_HOST": "https://doppler.example.com"}},
+	} {
+		c := g.cred(in.Fields, string(m.Injectors), tc.inputs)
+		c.Managed, c.Namespace = true, "doppler_token"
+		env, safe, _, err := g.inject(c, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fmt.Sprint(env) != fmt.Sprint(tc.want) {
+			t.Errorf("env: got %v, want %v", env, tc.want)
+		}
+		if safe["DOPPLER_TOKEN"] != hiddenPassword {
+			t.Errorf("the stored environment shows the token: %q", safe["DOPPLER_TOKEN"])
+		}
+	}
+	for _, half := range []map[string]any{{"token": "t", "project": "web"}, {"token": "t", "config": "prd"}} {
+		c := g.cred(in.Fields, string(m.Injectors), half)
+		c.Managed, c.Namespace = true, "doppler_token"
+		if _, _, _, err := g.inject(c, nil); err == nil {
+			t.Errorf("%v: a project without a config, or the other way round, was injected", half)
+		}
+	}
+}
