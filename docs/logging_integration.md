@@ -83,7 +83,12 @@ other protocols ignore these settings.
 
 `LOG_AGGREGATOR_TLS` (default off) encrypts the `tcp` and `relp` protocols:
 each connection starts with a TLS handshake (TLS 1.2 or later), and the
-records then travel inside the session as they would without it. The
+records then travel inside the session as they would without it. A new
+TCP session waits up to half a second (or `LOG_AGGREGATOR_TCP_TIMEOUT`, if
+shorter) before its first record: with TLS 1.3 an aggregator refuses a
+client certificate only after the handshake, and nothing on a TCP stream
+acknowledges a record, so a record written before the refusal would be
+lost. RELP needs no wait, since the aggregator answers every command. The
 aggregator must accept TLS on `LOG_AGGREGATOR_PORT`, for example rsyslog's
 `imtcp` with a TLS stream driver, or `imrelp` with `tls="on"`. `https` takes
 TLS from its URL instead, and `udp` ignores the setting.

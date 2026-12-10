@@ -126,7 +126,7 @@ func ClientCertificate(certificate, key string) (tls.Certificate, error) {
 
 // handshake wraps conn in a TLS client session and completes the
 // handshake within timeout.
-func handshake(ctx context.Context, conn net.Conn, cfg *tls.Config, timeout time.Duration) (net.Conn, error) {
+func handshake(ctx context.Context, conn net.Conn, cfg *tls.Config, timeout time.Duration) (*tls.Conn, error) {
 	tc := tls.Client(conn, cfg)
 	hctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -135,6 +135,31 @@ func handshake(ctx context.Context, conn net.Conn, cfg *tls.Config, timeout time
 		return nil, err
 	}
 	return tc, nil
+}
+
+// refusalWait is how long a new session waits for the aggregator to turn
+// the client away after the handshake.
+const refusalWait = 500 * time.Millisecond
+
+// afterHandshake waits up to wait for the aggregator to turn the client
+// away once the handshake is done, and returns nil when nothing arrives in
+// time. With TLS 1.3 the client's handshake completes before the server
+// has checked the client certificate: a refusal arrives only as an alert
+// afterwards, and the client's first writes still succeed, so records
+// written meanwhile would count as sent and be lost.
+func afterHandshake(tc *tls.Conn, wait time.Duration) error {
+	_ = tc.SetReadDeadline(time.Now().Add(wait))
+	defer tc.SetReadDeadline(time.Time{})
+	var b [1]byte
+	_, err := tc.Read(b[:])
+	var ne net.Error
+	switch {
+	case err == nil, errors.As(err, &ne) && ne.Timeout():
+		return nil
+	case errors.Is(err, io.EOF):
+		return errors.New("the aggregator closed the connection right after the handshake")
+	}
+	return err
 }
 
 // ProbeTLS opens the session the output would, with the same CA, client
@@ -159,21 +184,11 @@ func (c Config) ProbeTLS(ctx context.Context, deadline time.Duration) error {
 	if err := tc.HandshakeContext(ctx); err != nil {
 		return probeError(ctx, deadline, err)
 	}
-	wait := 500 * time.Millisecond
+	wait := refusalWait
 	if dl, ok := ctx.Deadline(); ok && time.Until(dl) < wait {
 		wait = time.Until(dl)
 	}
-	_ = tc.SetReadDeadline(time.Now().Add(wait))
-	var b [1]byte
-	_, err = tc.Read(b[:])
-	var ne net.Error
-	switch {
-	case err == nil, errors.As(err, &ne) && ne.Timeout():
-		return nil
-	case errors.Is(err, io.EOF):
-		return errors.New("the aggregator closed the connection right after the handshake")
-	}
-	return err
+	return afterHandshake(tc, wait)
 }
 
 func probeError(ctx context.Context, deadline time.Duration, err error) error {

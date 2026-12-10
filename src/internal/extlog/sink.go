@@ -206,9 +206,17 @@ func (s *streamSink) dial(ctx context.Context) error {
 		return err
 	}
 	if s.tls != nil && s.t.Protocol == "tcp" {
-		if c, err = handshake(ctx, c, s.tls, s.t.timeout()); err != nil {
+		tc, err := handshake(ctx, c, s.tls, s.t.timeout())
+		if err != nil {
 			return err
 		}
+		// Nothing on a TCP stream acknowledges a record, so a refusal
+		// after the handshake has to be waited for before writing.
+		if err := afterHandshake(tc, min(refusalWait, s.t.timeout())); err != nil {
+			tc.Close()
+			return err
+		}
+		c = tc
 	}
 	s.conn = c
 	return nil
@@ -374,9 +382,13 @@ func (s *relpSink) send(ctx context.Context, msg []byte) error {
 			return err
 		}
 		if s.tls != nil {
-			if c, err = handshake(ctx, c, s.tls, s.t.timeout()); err != nil {
+			// The open command's answer shows a refusal after the
+			// handshake: RELP acknowledges everything.
+			tc, err := handshake(ctx, c, s.tls, s.t.timeout())
+			if err != nil {
 				return err
 			}
+			c = tc
 		}
 		s.conn, s.r, s.txnr = c, bufio.NewReader(c), 0
 		if err := s.command("open", []byte("relp_version=0\nrelp_software=ascender\ncommands=syslog")); err != nil {

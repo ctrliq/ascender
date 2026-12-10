@@ -215,6 +215,33 @@ func TestSendTLSClientCertificate(t *testing.T) {
 	}
 }
 
+// A TCP aggregator that refuses the client certificate after a TLS 1.3
+// handshake: the record is not counted as sent, and it goes once the
+// certificate is presented.
+func TestSendTLSTCPClientCertificateRefused(t *testing.T) {
+	ca := newTestCA(t, "zz ca")
+	leaf := ca.Issue(t, "aggregator", pkiOptions{IPs: []net.IP{net.ParseIP("127.0.0.1")}})
+	client := ca.Issue(t, "ascender", pkiOptions{Client: true})
+	pool := x509.NewCertPool()
+	pool.AddCert(ca.Cert)
+	scfg := serverTLS(t, leaf)
+	scfg.MinVersion = tls.VersionTLS13
+	scfg.ClientAuth, scfg.ClientCAs = tls.RequireAndVerifyClientCert, pool
+	got := make(chan string, 4)
+	host, port := tlsServer(t, scfg, lineServer(got))
+	cfg := tlsConfig(host, port, "tcp", ca.PEM)
+	if err := sendOnce(cfg, `{"e": 5}`); err == nil {
+		t.Fatal("a record the aggregator refused counted as sent")
+	}
+	cfg.TLSClientCertificate, cfg.TLSClientKey = client.CertPEM, client.KeyPEM
+	if err := sendOnce(cfg, `{"e": 6}`); err != nil {
+		t.Fatal(err)
+	}
+	if s := recv(t, got); s != `{"e": 6}` {
+		t.Errorf("received %q", s)
+	}
+}
+
 // TLS settings that cannot be used stop the output: it never falls back
 // to sending in the clear.
 func TestSendTLSUnusableSettings(t *testing.T) {
