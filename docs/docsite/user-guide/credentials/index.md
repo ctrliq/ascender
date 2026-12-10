@@ -293,6 +293,8 @@ For example, to call `gcloud`, or a Google API with an access token:
     url: "https://netapp.googleapis.com/v1/projects/infra-123/locations/us-east4/storagePools/pool-1"
     headers:
       Authorization: "Bearer {{ gcp_token.stdout }}"
+  register: pool
+  no_log: true
 ```
 
 Without Google's tools, the playbook makes the two calls `gcloud` would: it trades the job's token with Google's Security Token Service for a federated token, then, when the credential names a service account, has that service account issue an access token. The configuration in `GOOGLE_APPLICATION_CREDENTIALS` has everything they need: the path of the token, the STS audience and address, and the address that impersonates the service account. For example, to read the SVMs of the ONTAP-mode storage pools of a static inventory, one host per pool, named after the pool, with `gcp_project` and `gcp_location` as inventory variables:
@@ -340,9 +342,14 @@ Without Google's tools, the playbook makes the two calls `gcloud` would: it trad
         headers:
           Authorization: "Bearer {{ sa_token.json.accessToken }}"
       register: svms
+      no_log: true
+
+    - name: Show the SVMs
+      ansible.builtin.debug:
+        var: svms.json
 ```
 
-Without a service account, leave out the second call and use the federated token, `sts.json.access_token`, directly. Each call is made once for the play, and its result is registered rather than set as a fact, so no token ends up in the job's fact cache; `no_log` keeps the tokens out of its output. The access token lasts the `lifetime` asked for, at most an hour unless the organization policy allows more; the job's own token is only needed for the first call.
+Without a service account, leave out the second call and use the federated token, `sts.json.access_token`, directly. Each call is made once for the play, and its result is registered rather than set as a fact, so no token ends up in the job's fact cache. Every task that sends a token needs `no_log`, not only the ones that get one: a task's arguments, its `Authorization` header included, are saved with its result in the job's events. `no_log` hides the whole result, so show what the playbook needs from it in a separate task, as the last one does. The access token lasts the `lifetime` asked for, at most an hour unless the organization policy allows more; the job's own token is only needed for the first call.
 
 <Hint type="note">
 
