@@ -101,6 +101,24 @@ register(
 )
 
 register(
+    'AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY',
+    field_class=fields.BooleanField,
+    default=False,
+    label=_('Allow Azure Key Vault Lookups Without a Client Secret'),
+    help_text=_(
+        'When enabled, a Microsoft Azure Key Vault lookup saved without a client secret authenticates as an Azure '
+        'identity of the Ascender controller: its Workload Identity on AKS or its Managed Identity on other Azure hosts. '
+        'The lookup\'s Client ID can select any user-assigned identity available to the controller. Every user can create '
+        'such a lookup and use it in their own credentials and jobs, so enabling this gives all of them those identities\' '
+        'Key Vault permissions. The setting is a single switch: Ascender cannot limit it to some users or some secrets, '
+        'so scope those identities to only the secrets meant to be shared this way. When disabled, a lookup without a '
+        'client secret fails without contacting Azure. Lookups with a client secret are not affected.'
+    ),
+    category=_('System'),
+    category_slug='system',
+)
+
+register(
     'ASCENDER_URL_BASE',
     field_class=fields.URLField,
     schemes=('http', 'https'),
