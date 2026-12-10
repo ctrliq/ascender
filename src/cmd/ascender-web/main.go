@@ -206,10 +206,15 @@ func run() int {
 		case *activate:
 			mode = api.WIActivate
 		}
-		// The table of staged keys, which --stage writes to.
-		if _, err := database.Migrate(ctx, log, true); err != nil {
-			log.Error("migrate", "err", err)
-			return 1
+		// --stage writes to the table of staged keys. Rotating and
+		// activating work without it, so they don't wait on migrations: a
+		// rotation may be urgent, and an index another process is building
+		// can take a long time.
+		if mode == api.WIStage {
+			if _, err := database.Migrate(ctx, log, true); err != nil {
+				log.Error("migrate", "err", err)
+				return 1
+			}
 		}
 		newKid, dropped, err := apiServer.RotateWorkloadIdentityKey(ctx, mode, max(*keep, 0))
 		if err != nil {
