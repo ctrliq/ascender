@@ -199,11 +199,14 @@ DOPPLER_CONFIG      (when Config is set)
 DOPPLER_API_HOST    (when the API URL is not https://api.doppler.com)
 ```
 
-For example, to read a secret in a play:
+The variables are set where the playbook runs, in the execution environment, not on the hosts a play targets, so run the Doppler CLI on `localhost`. For example, to read a secret in a play:
 
 ```yaml
 - name: Read the database password from Doppler
   ansible.builtin.command: doppler secrets get DB_PASSWORD --plain
+  delegate_to: localhost
+  become: false
+  changed_when: false
   register: db_password
   no_log: true
 ```
