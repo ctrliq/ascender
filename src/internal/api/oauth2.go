@@ -862,24 +862,42 @@ func (s *Server) userSocialAuth(ctx context.Context, userID int64) ([]any, error
 	return out, rows.Err()
 }
 
-// accessTokenLifetime is OAUTH2_PROVIDER['ACCESS_TOKEN_EXPIRE_SECONDS'].
+// maxTokenLifetime is the hard upper bound for an access token's lifetime
+// in seconds: 1000 years. It keeps expiry arithmetic safely inside the
+// range time.Time and time.Duration can represent.
+const maxTokenLifetime = 31536000000
+
+// accessTokenLifetime is OAUTH2_PROVIDER['ACCESS_TOKEN_EXPIRE_SECONDS'],
+// capped at maxTokenLifetime so every code path agrees on the limit.
 func (s *Server) accessTokenLifetime(ctx context.Context) int64 {
 	v, _ := s.Settings.Get(ctx, "OAUTH2_PROVIDER")
 	if m, ok := v.(map[string]any); ok {
+		var secs int64
+		matched := true
 		switch n := m["ACCESS_TOKEN_EXPIRE_SECONDS"].(type) {
 		case float64:
-			return int64(n)
+			secs = int64(n)
 		case json.Number:
 			if i, err := n.Int64(); err == nil {
-				return i
+				secs = i
+			} else {
+				matched = false
 			}
 		case int64:
-			return n
+			secs = n
 		case int:
-			return int64(n)
+			secs = int64(n)
+		default:
+			matched = false
+		}
+		if matched {
+			if secs > maxTokenLifetime {
+				return maxTokenLifetime
+			}
+			return secs
 		}
 	}
-	return 31536000000
+	return maxTokenLifetime
 }
 
 func (s *Server) tokenCreateFor(mode tokenMode) HandlerFunc {
@@ -949,6 +967,13 @@ func (s *Server) tokenCreate(w http.ResponseWriter, r *http.Request, mode tokenM
 	f := NewForm(body, false)
 	t := &models.OAuth2AccessToken{Scope: "write", UserID: &owner}
 	tokenFields(f, t)
+	// `expires_in` is an optional lifetime override in whole seconds, the
+	// same unit as OAUTH2_PROVIDER.ACCESS_TOKEN_EXPIRE_SECONDS. Zero or
+	// omitted means "use the global default" (enforced below, once the
+	// other field errors are known). Only creation takes it; the update
+	// path never reads it.
+	zeroSecs := int64(0)
+	expiresInOverride := f.Int("expires_in", 0, &zeroSecs, nil)
 	appGiven := false
 	switch mode {
 	case tokenForApp:
@@ -1008,8 +1033,28 @@ func (s *Server) tokenCreate(w http.ResponseWriter, r *http.Request, mode tokenM
 	}
 	now := time.Now()
 	t.Token = models.GenerateToken(30)
-	// The default lifetime is a thousand years, past what time.Duration holds.
-	t.Expires = time.Unix(now.Unix()+s.accessTokenLifetime(ctx), int64(now.Nanosecond())).UTC()
+	// Resolve the token lifetime. An `expires_in` override (whole seconds,
+	// parsed above) replaces the global OAUTH2_PROVIDER default: regular
+	// users may only shorten it, superusers may extend it up to
+	// maxTokenLifetime. Both rules are value errors, reported as field
+	// errors like every other bad input. The default lifetime can be a
+	// thousand years, past what time.Duration holds, so the expiry is
+	// built from Unix seconds.
+	globalDefault := s.accessTokenLifetime(ctx)
+	lifetimeSecs := globalDefault
+	if expiresInOverride > 0 {
+		if !u.IsSuperuser && expiresInOverride > globalDefault {
+			f.Errs.Add("expires_in", fmt.Sprintf("Cannot exceed the global ACCESS_TOKEN_EXPIRE_SECONDS setting (%d seconds).", globalDefault))
+		}
+		if expiresInOverride > maxTokenLifetime {
+			f.Errs.Add("expires_in", fmt.Sprintf("Ensure this value is less than or equal to %d.", maxTokenLifetime))
+		}
+		if err := f.Err(); err != nil {
+			return err
+		}
+		lifetimeSecs = expiresInOverride
+	}
+	t.Expires = time.Unix(now.Unix()+lifetimeSecs, int64(now.Nanosecond())).UTC()
 	err = s.DB.Tx(ctx, func(tx pgx.Tx) error {
 		if err := models.InsertOAuth2AccessToken(ctx, tx, t); err != nil {
 			return err
