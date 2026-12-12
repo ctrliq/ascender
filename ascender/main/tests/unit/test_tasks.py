@@ -37,6 +37,7 @@ from ascender.main.models.credential import HIDDEN_PASSWORD, ManagedCredentialTy
 from ascender.main.tasks import jobs, system, receptor
 from ascender.main.utils import encrypt_field, encrypt_value, workload_identity
 from ascender.main.utils.safe_yaml import SafeLoader
+from ascender.main.tests.unit.utils.test_safe_yaml import ReResolvingLoader
 from ascender.main.utils.execution_environments import CONTAINER_ROOT
 
 from ascender.main.constants import JOB_VARIABLE_PREFIXES
@@ -411,6 +412,8 @@ class TestExtraVarSanitation(TestJobExecution):
     def test_vars_unsafe_by_default(self, job, private_data_dir, mock_me):
         job.created_by = User(pk=123, username='angry-spud')
         job.inventory = Inventory(pk=123, name='example-inv')
+        # an empty revision would be written untagged (see safe_dump), so use a real one
+        job.project.scm_revision = 'abc123'
 
         task = jobs.RunJob()
         task.build_extra_vars_file(job, private_data_dir)
@@ -1245,6 +1248,27 @@ class TestJobCredentials(TestJobExecution):
 
         assert extra_vars["api_token"] == "ABC123"
         assert hasattr(extra_vars["api_token"], '__UNSAFE__')
+
+    @pytest.mark.parametrize('token', ['0123', '12:34', 'true', '1.5', '2026-13-45', '='])
+    def test_custom_environment_injectors_with_type_like_extra_vars(self, private_data_dir, job, mock_me, token):
+        # ansible-core 2.19+ re-resolves !unsafe scalars, so a secret like '0123' used to reach the playbook as 83
+        task = jobs.RunJob()
+        some_cloud = CredentialType(
+            kind='cloud',
+            name='SomeCloud',
+            managed=False,
+            inputs={'fields': [{'id': 'api_token', 'label': 'API Token', 'type': 'string'}]},
+            injectors={'extra_vars': {'api_token': '{{api_token}}'}},
+        )
+        credential = Credential(pk=1, credential_type=some_cloud, inputs={'api_token': token})
+        job.credentials.add(credential)
+
+        args = task.build_args(job, private_data_dir, {})
+        credential.credential_type.inject_credential(credential, {}, {}, args, private_data_dir)
+        for chunk in args:
+            if chunk.startswith(f'@{CONTAINER_ROOT}'):
+                with open(chunk[len('@') :].replace(CONTAINER_ROOT, private_data_dir)) as f:
+                    assert yaml.load(f, Loader=ReResolvingLoader) == {'api_token': token}
 
     def test_custom_environment_injectors_with_boolean_extra_vars(self, job, private_data_dir, mock_me):
         task = jobs.RunJob()
