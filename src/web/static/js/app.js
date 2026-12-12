@@ -469,18 +469,35 @@
       var c = $('[data-select-row]', body); if (c) c.dispatchEvent(new Event('change', { bubbles: true }));
     }
     document.addEventListener('visibilitychange', function () { if (!document.hidden && hiddenDue) { hiddenDue = false; schedule(); } });
-    var ws;
-    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/websocket/'); } catch (e) { return; }
-    ws.onmessage = function (e) {
+    // A dropped socket (the web server restarting) is opened again, a
+    // second later and backing off to 30 s while it keeps failing. What
+    // changed while it was down never arrives, so once the new socket is
+    // subscribed the page is fetched again. A server that refused the user
+    // ({"close": true}: signed out, or too many sockets) is not retried.
+    var backoff = 1000, connected = false, refused = false;
+    function connect() {
+      var ws;
+      try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/websocket/'); } catch (e) { return; }
+      ws.onmessage = function (e) { onMessage(ws, e); };
+      ws.onclose = function () {
+        if (refused) return;
+        setTimeout(connect, backoff);
+        backoff = Math.min(backoff * 2, 30000);
+      };
+    }
+    function onMessage(ws, e) {
       var d; try { d = JSON.parse(e.data); } catch (err) { return; }
+      if (d.close) { refused = true; return; }
       if (d.accept) { ws.send(JSON.stringify({ xrftoken: window.ASCENDER.csrf, groups: { jobs: ['status_changed'], inventories: ['status_changed'] } })); return; }
+      if (d.groups_current) { backoff = 1000; if (connected) schedule(); connected = true; return; }
       if (d.group_name !== 'jobs' && d.group_name !== 'inventories') return;
       // job-finished: a playbook run's end, when its host summaries (a
       // host's recent jobs) are in place; the message names no hosts.
       var finished = d.group_name === 'jobs' && d.type === 'job' && /^(successful|failed|error|canceled)$/.test(d.status);
       if (watched['job:' + d.unified_job_id] || watched['ujt:' + d.unified_job_template_id] || watched['inventory:' + d.inventory_id] || (finished && watched['job-finished'])) schedule();
       else if (liveRows && d.group_name === 'jobs' && firstPage()) schedule();
-    };
+    }
+    connect();
   })();
 
   // Event timestamps in job output are HH:MM:SS in the browser's zone.

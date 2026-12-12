@@ -668,7 +668,7 @@
     live.classList.toggle('is-live', on);
     liveText.textContent = on ? t('Live') : t('Reconnecting...');
   }
-  var backoff = 1000;
+  var backoff = 1000, wasLive = false;
   function connect() {
     var ws;
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/websocket/'); } catch (e) { return; }
@@ -678,6 +678,9 @@
         ws.send(JSON.stringify({ xrftoken: (window.ASCENDER || {}).csrf, groups: { jobs: ['status_changed'] } }));
         setLive(true); backoff = 1000; return;
       }
+      // Back after a drop: what changed while the socket was down never
+      // arrives, so the picture is read again now it is subscribed.
+      if (d.groups_current) { if (wasLive) soon(); wasLive = true; return; }
       if (d.group_name === 'jobs' && d.type !== 'workflow_job' && d.type !== 'workflow_approval') soon();
     };
     ws.onclose = function () { setLive(false); setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 30000); };
