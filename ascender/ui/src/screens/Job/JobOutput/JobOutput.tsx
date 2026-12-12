@@ -14,6 +14,7 @@ import ContentLoading from 'components/ContentLoading';
 import ErrorDetail from 'components/ErrorDetail';
 import StatusLabel from 'components/StatusLabel';
 import { JobsAPI } from 'api';
+import { UNATTENDED_REQUEST } from 'api/Base';
 
 import { getJobModel, isJobRunning } from 'util/jobs';
 import useRequest, { useDismissableError } from 'hooks/useRequest';
@@ -460,7 +461,12 @@ function JobOutput({
       try {
         ({
           data: { status },
-        } = await getJobModel(job.type).readDetail(job.id));
+        } = await getJobModel(job.type).readDetail(
+          job.id,
+          // This can go on for as long as the socket stays quiet, so it must
+          // not keep an abandoned tab signed in.
+          UNATTENDED_REQUEST
+        ));
       } catch {
         // The API can still be on its way back up; try again below.
       } finally {

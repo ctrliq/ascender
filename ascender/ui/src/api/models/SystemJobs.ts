@@ -3,7 +3,7 @@ import type { Credential, Paginated, SystemJob } from '../../types/api';
 import Base from '../Base';
 
 import RunnableMixin from '../mixins/Runnable.mixin';
-import type { Http } from '../Base';
+import type { Http, RequestConfig } from '../Base';
 
 class SystemJobs extends RunnableMixin(Base) {
   constructor(http?: Http) {
@@ -17,8 +17,8 @@ class SystemJobs extends RunnableMixin(Base) {
     return super.read<T>(params);
   }
 
-  readDetail<T = SystemJob>(id: number | string) {
-    return super.readDetail<T>(id);
+  readDetail<T = SystemJob>(id: number | string, config?: RequestConfig) {
+    return super.readDetail<T>(id, config);
   }
 
   create<T = SystemJob>(data?: unknown) {

@@ -265,6 +265,11 @@ describe('<JobOutput />', () => {
       );
 
       expect(JobsAPI.readDetail).toHaveBeenCalledTimes(1);
+      // Polling for as long as the socket is quiet must not count as
+      // activity, or an abandoned tab is never logged out.
+      expect(JobsAPI.readDetail).toHaveBeenCalledWith(mockJob.id, {
+        headers: { 'X-WS-Session-Quiet': '1' },
+      });
       await act(async () => {
         answer({ data: { status: 'running' } });
       });
