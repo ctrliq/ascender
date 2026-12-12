@@ -439,7 +439,9 @@ function JobOutput({
           ...params,
           counter__lte: upTo,
           order_by: 'counter',
-          page_size: SAVED_PAGE_SIZE,
+          // A plain slice: no count of the rest, and no cap from the
+          // server's largest page size to end the read early.
+          limit: SAVED_PAGE_SIZE,
         })
         .then(({ data }) => {
           if (!isActive) {
@@ -515,7 +517,7 @@ function JobOutput({
         // was away. Whatever is saved after the newest event read here is
         // published to the socket, which is back.
         getJobModel(job.type)
-          .readEvents(job.id, { order_by: '-counter', page_size: 1 })
+          .readEvents(job.id, { order_by: '-counter', limit: 1 })
           .then(({ data }) => {
             const newest = (data.results?.[0] as OutputEvent | undefined)
               ?.counter;

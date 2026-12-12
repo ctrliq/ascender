@@ -462,6 +462,13 @@ describe('<JobOutput />', () => {
       ]);
       pages.forEach(([, params]) => {
         expect(params?.counter__lte).toBe(450);
+        // Read as slices, which skip the count and any page-size cap.
+        expect(params?.limit).toBe(200);
+        expect(params?.page_size).toBeUndefined();
+      });
+      expect(JobsAPI.readEvents).toHaveBeenCalledWith(mockJob.id, {
+        order_by: '-counter',
+        limit: 1,
       });
     });
 
