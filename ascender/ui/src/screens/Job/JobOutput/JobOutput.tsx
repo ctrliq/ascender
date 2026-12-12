@@ -444,14 +444,19 @@ function JobOutput({
       generation: number
     ) => {
       getJobModel(job.type)
-        .readEvents(job.id, {
-          ...params,
-          counter__lte: upTo,
-          order_by: 'counter',
-          // A plain slice: no count of the rest, and no cap from the
-          // server's largest page size to end the read early.
-          limit: SAVED_PAGE_SIZE,
-        })
+        .readEvents(
+          job.id,
+          {
+            ...params,
+            counter__lte: upTo,
+            order_by: 'counter',
+            // A plain slice: no count of the rest, and no cap from the
+            // server's largest page size to end the read early.
+            limit: SAVED_PAGE_SIZE,
+          },
+          // Like the status check, these run with nobody at the page.
+          UNATTENDED_REQUEST
+        )
         .then(({ data }) => {
           if (!isActive || generation !== recoveryGeneration) {
             return;
@@ -495,10 +500,11 @@ function JobOutput({
         });
     };
     const readNewestCounter = async () => {
-      const { data } = await getJobModel(job.type).readEvents(job.id, {
-        order_by: '-counter',
-        limit: 1,
-      });
+      const { data } = await getJobModel(job.type).readEvents(
+        job.id,
+        { order_by: '-counter', limit: 1 },
+        UNATTENDED_REQUEST
+      );
       return (data.results?.[0] as OutputEvent | undefined)?.counter;
     };
     // A job that wrote output while the socket was away and has gone quiet

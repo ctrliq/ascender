@@ -1,4 +1,5 @@
 import type { ApiResponse } from 'api/Base';
+import { UNATTENDED_REQUEST } from 'api/Base';
 import type { AnyJob, Paginated } from 'types/api';
 import React from 'react';
 import {
@@ -333,7 +334,8 @@ describe('<JobOutput />', () => {
 
       expect(JobsAPI.readEvents).toHaveBeenCalledWith(
         mockJob.id,
-        expect.objectContaining({ counter__gte: 101 })
+        expect.objectContaining({ counter__gte: 101 }),
+        UNATTENDED_REQUEST
       );
       // Look at the end of the output, where the socket's rows are.
       const scroller = document.querySelector(
@@ -498,7 +500,8 @@ describe('<JobOutput />', () => {
 
       expect(JobsAPI.readEvents).toHaveBeenCalledWith(
         mockJob.id,
-        expect.objectContaining({ counter__gt: 300 })
+        expect.objectContaining({ counter__gt: 300 }),
+        UNATTENDED_REQUEST
       );
       const scroller = document.querySelector(
         '.ascender-output-scroll'
@@ -573,9 +576,15 @@ describe('<JobOutput />', () => {
         expect(params?.limit).toBe(200);
         expect(params?.page_size).toBeUndefined();
       });
-      expect(JobsAPI.readEvents).toHaveBeenCalledWith(mockJob.id, {
-        order_by: '-counter',
-        limit: 1,
+      expect(JobsAPI.readEvents).toHaveBeenCalledWith(
+        mockJob.id,
+        { order_by: '-counter', limit: 1 },
+        UNATTENDED_REQUEST
+      );
+      // Recovery runs with nobody at the page: none of it may keep the
+      // session from timing out.
+      pages.forEach(([, , config]) => {
+        expect(config).toBe(UNATTENDED_REQUEST);
       });
     });
 
