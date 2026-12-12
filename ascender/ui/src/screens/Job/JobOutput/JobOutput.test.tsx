@@ -269,6 +269,29 @@ describe('<JobOutput />', () => {
         answer({ data: { status: 'running' } });
       });
     });
+
+    test('the header shows the end of the job the check found', async () => {
+      // Event processing still under way, so the output reload (and the
+      // refetch of the job above it) has not happened yet.
+      JobsAPI.readDetail = vi.fn().mockResolvedValue({
+        data: { status: 'successful', event_processing_finished: false },
+      });
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      const header = document.querySelector(
+        '.ascender-job-output__header-title'
+      ) as HTMLElement;
+      expect(within(header).getByText('Running')).toBeInTheDocument();
+
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { relay_reconnected: true }
+      );
+
+      await waitFor(() =>
+        expect(within(header).getByText('Successful')).toBeInTheDocument()
+      );
+    });
   });
 
   describe('follow mode', () => {

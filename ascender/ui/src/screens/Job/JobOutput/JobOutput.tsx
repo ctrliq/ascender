@@ -1098,7 +1098,17 @@ function JobOutput({
         <div className="ascender-job-output__header">
           <div className="ascender-job-output__header-title">
             <h1>{job.name}</h1>
-            <StatusLabel status={job.status} />
+            <StatusLabel
+              status={
+                // The screen above learns of the end of the job from its own
+                // socket, which also misses it while a relay is away. Until
+                // its refetch after the output reload, show what this
+                // screen's own check found.
+                isJobRunning(job.status) && !isJobRunning(jobStatus)
+                  ? jobStatus
+                  : job.status
+              }
+            />
           </div>
           <OutputToolbar
             job={job}
