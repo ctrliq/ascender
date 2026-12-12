@@ -429,6 +429,12 @@ function JobOutput({
     // so that a read begun before the latest one leaves its rows alone.
     let highestShown = 0;
     let recoveryGeneration = 0;
+    // Where the socket's rows stood when the outage began. A read during the
+    // outage moves highestShown past any event a slower worker has yet to
+    // save, so each notice that a socket or relay is back reads again from
+    // here; rows already shown are merged by id.
+    let outageFrom = 0;
+    let rescanFromOutage = false;
     // Reads every event saved from a counter up to the newest one saved when
     // recovery began, a page at a time in counter order, and merges each page
     // into the socket's rows by id. A fast job saves far more than a page in
@@ -512,7 +518,8 @@ function JobOutput({
     // read what has been saved past the socket's rows. The recovery still
     // runs on the first event, for any the workers sent out of order.
     const backfillWhileQuiet = () => {
-      const from = highestShown;
+      const from = rescanFromOutage ? outageFrom : highestShown;
+      rescanFromOutage = false;
       const generation = recoveryGeneration;
       if (!from) {
         return;
@@ -671,6 +678,10 @@ function JobOutput({
       }
     };
     const handleReconnect = () => {
+      if (!missedSocketEvents.current) {
+        outageFrom = highestShown;
+      }
+      rescanFromOutage = true;
       missedSocketEvents.current = true;
       isStreamLive = false;
       if (isCheckingStatus) {

@@ -456,6 +456,66 @@ describe('<JobOutput />', () => {
       });
     });
 
+    test('a relay coming back rereads from before the outage', async () => {
+      JobsAPI.readDetail = vi
+        .fn()
+        .mockResolvedValue({ data: { status: 'running' } });
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { ...event(100, 'before the outage'), group_name: 'job_events' }
+      );
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 700);
+        });
+      });
+      // One worker has saved 102; another has yet to save 101.
+      const saved = [event(102, 'saved first')];
+      const readEarlier = JobsAPI.readEvents;
+      JobsAPI.readEvents = vi.fn((jobId, params) => {
+        if (params?.order_by === '-counter') {
+          return Promise.resolve({ data: { results: [saved[0]] } });
+        }
+        if (typeof params?.counter__gt === 'number') {
+          const from = params.counter__gt;
+          return Promise.resolve({
+            data: {
+              results: saved
+                .filter((e) => e.counter > from)
+                .sort((a, b) => a.counter - b.counter),
+            },
+          });
+        }
+        return readEarlier(jobId, params);
+      }) as typeof JobsAPI.readEvents;
+
+      // The socket is back; its check reads what is saved so far.
+      await receive({ relay_reconnected: true });
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 100);
+        });
+      });
+      // 101 is saved and published before the last relay is back, so the
+      // socket never sees it.
+      saved.push(event(101, 'saved late by a slower worker'));
+      await receive({ relay_reconnected: true });
+
+      const scroller = document.querySelector(
+        '.ascender-output-scroll'
+      ) as HTMLElement;
+      scroller.scrollTop = 1_000_000;
+      fireEvent.scroll(scroller);
+      await waitFor(() => {
+        expect(document.body.textContent).toContain('saved first');
+        expect(document.body.textContent).toContain(
+          'saved late by a slower worker'
+        );
+      });
+    });
+
     test('more saved events than a page are all read back', async () => {
       // A fast job saves far more than one page in the second this covers.
       JobsAPI.readDetail = vi
