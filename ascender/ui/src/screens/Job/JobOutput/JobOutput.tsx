@@ -1,7 +1,13 @@
 import type { AnyJob, DetailedError, Job, Paginated } from 'types/api';
 import type { ApiResponse } from 'api/Base';
 import type { SearchableKey } from 'components/PaginatedTable';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useLingui } from '@lingui/react/macro';
 import { useVirtualizer, defaultRangeExtractor } from '@tanstack/react-virtual';
@@ -14,11 +20,13 @@ import ContentLoading from 'components/ContentLoading';
 import ErrorDetail from 'components/ErrorDetail';
 import StatusLabel from 'components/StatusLabel';
 import { JobsAPI } from 'api';
+import { UNATTENDED_REQUEST } from 'api/Base';
 
 import { getJobModel, isJobRunning } from 'util/jobs';
 import useRequest, { useDismissableError } from 'hooks/useRequest';
 import useInterval from 'hooks/useInterval';
 import { parseQueryString, getQSConfig } from 'util/qs';
+import type { QSParams } from 'util/qs';
 import useIsMounted from 'hooks/useIsMounted';
 import JobEvent from './JobEvent';
 import JobEventSkeleton from './JobEventSkeleton';
@@ -28,7 +36,7 @@ import JobOutputSearch from './JobOutputSearch';
 import EmptyOutput from './EmptyOutput';
 import { HostStatusBar, OutputToolbar } from './shared';
 import getLineTextHtml from './getLineTextHtml';
-import connectJobSocket, { closeWebSocket } from './connectJobSocket';
+import connectJobSocket from './connectJobSocket';
 import type { JobSocketMessage } from './connectJobSocket';
 import getEventRequestParams from './getEventRequestParams';
 import isHostEvent from './isHostEvent';
@@ -54,6 +62,11 @@ const ansiRules = (cssMap: Record<string, string>) =>
     .join('\n');
 
 export const MAX_SELECTION_OVERSCAN = 500;
+
+// How the events saved while the socket was away are read back: a page at a
+// time, and no more than this many pages (10,000 events) in all.
+const SAVED_PAGE_SIZE = 200;
+const MAX_SAVED_PAGES = 50;
 
 /** The window of rows the virtualizer asks about, before any overscan. */
 export interface OverscanRange {
@@ -140,6 +153,9 @@ function JobOutput({
     Record<string, Promise<ApiResponse<Paginated<OutputEvent>>> | null>
   >({});
   const eventsProcessedDelay = useRef(250);
+  // Set when the socket had to be replaced: what the job sent in between never
+  // arrived, and only the API has it.
+  const missedSocketEvents = useRef(false);
   const outputRef = useRef<HTMLDivElement>(null);
   const totalRowsRef = useRef(0);
   const scrollToEndTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -158,6 +174,23 @@ function JobOutput({
   const fetchChildrenSummary = () => JobsAPI.readChildrenSummary(job.id);
 
   const [jobStatus, setJobStatus] = useState(job.status ?? 'waiting');
+  // The screen above learns of the end of the job from its own socket, which
+  // also misses it while a relay is away. Until it refetches the job after
+  // the output reload, everything shown here goes by the end this screen's
+  // own status check found.
+  // When the check found the end, it also brought when the job finished and
+  // how long it ran, which the toolbar's clock stops on.
+  const [recoveredEnd, setRecoveredEnd] = useState<Pick<
+    AnyJob,
+    'finished' | 'elapsed'
+  > | null>(null);
+  const shownJob = useMemo(
+    () =>
+      isJobRunning(job.status) && !isJobRunning(jobStatus)
+        ? { ...job, ...recoveredEnd, status: jobStatus }
+        : job,
+    [job, jobStatus, recoveredEnd]
+  );
   const [forceFlatMode, setForceFlatMode] = useState(false);
   const isFlatMode =
     isJobRunning(jobStatus) || location.search.length > 1 || job.type !== 'job';
@@ -199,7 +232,6 @@ function JobOutput({
     isJobRunning(job.status)
   );
   const [isMonitoringWebsocket, setIsMonitoringWebsocket] = useState(false);
-  const [lastScrollPosition, setLastScrollPosition] = useState(0);
   const [showEventsRefresh, setShowEventsRefresh] = useState(false);
   const [selectedRowRange, setSelectedRowRange] =
     useState<SelectedRowRange | null>(null);
@@ -271,7 +303,6 @@ function JobOutput({
   const remeasure = useCallback(() => {}, []);
 
   const scrollToRow = (rowIndex: number) => {
-    setLastScrollPosition(rowIndex);
     // Read the row count from the ref so this works correctly even when invoked
     // from a memoized callback (scrollToEnd) that captured an earlier render.
     const currentRowCount = totalRowsRef.current;
@@ -372,17 +403,66 @@ function JobOutput({
     setTimeout(pollForEventsProcessed, eventsProcessedDelay.current);
     eventsProcessedDelay.current *= 2;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [job.id, job.type, lastScrollPosition]);
+  }, [job.id, job.type]);
 
   useEffect(() => {
     if (!isJobRunning(jobStatus)) {
-      if (wsEvents.length) {
+      if (wsEvents.length || missedSocketEvents.current) {
+        missedSocketEvents.current = false;
         pollForEventsProcessed();
       }
       return;
     }
+    let isActive = true;
     let batchTimeout: ReturnType<typeof setTimeout>;
+    let statusTimeout: ReturnType<typeof setTimeout> | undefined;
     let batchedEvents: OutputEvent[] = [];
+    // False from a reconnect until a message shows the job's messages reach
+    // the new socket. They can take a while: the other nodes relay a group
+    // only once they have heard that this one wants it.
+    let isStreamLive = true;
+    // Reads every event saved from a counter on, a page at a time in counter
+    // order, and merges each page into the socket's rows by id. A fast job
+    // saves far more than a page in the second or so this covers. Each page
+    // starts after the last counter read, so an event a slower worker saves
+    // late cannot shift a page boundary and be skipped: it is published on
+    // the socket once saved.
+    const mergeSavedEvents = (params: QSParams, pagesLeft: number) => {
+      getJobModel(job.type)
+        .readEvents(job.id, {
+          ...params,
+          order_by: 'counter',
+          page_size: SAVED_PAGE_SIZE,
+        })
+        .then(({ data }) => {
+          if (!isActive) {
+            return;
+          }
+          const saved = (data.results ?? []) as OutputEvent[];
+          let savedCssMap: Record<string, string> = {};
+          saved.forEach((event) => {
+            savedCssMap = {
+              ...savedCssMap,
+              ...getLineTextHtml(event).lineCssMap,
+            };
+          });
+          setCssMap((prevCssMap) => ({ ...prevCssMap, ...savedCssMap }));
+          setWsEvents((oldWsEvents) => {
+            const seen = new Set(oldWsEvents.map((event) => event.id));
+            return oldWsEvents
+              .concat(saved.filter((event) => !seen.has(event.id)))
+              .sort((x, y) => x.counter - y.counter);
+          });
+          const last = saved[saved.length - 1];
+          if (last && saved.length === SAVED_PAGE_SIZE && pagesLeft > 1) {
+            mergeSavedEvents({ counter__gt: last.counter }, pagesLeft - 1);
+          }
+        })
+        .catch(() => {
+          // The socket's rows stay as they are; the reload at the end of the
+          // job puts in anything still missing.
+        });
+    };
     const addBatchedEvents = () => {
       let min = 0;
       let max = 0;
@@ -400,6 +480,26 @@ function JobOutput({
           ...lineCssMap,
         };
       });
+      if (missedSocketEvents.current) {
+        // The first events since the socket came back. Everything before them
+        // is read again from the API, which has the ones the socket missed,
+        // and they start the socket's share of the rows afresh.
+        missedSocketEvents.current = false;
+        const batch = [...batchedEvents].sort((a, b) => a.counter - b.counter);
+        setWsEvents(batch);
+        jobSocketCounter.current = max;
+        loadJobEvents(min);
+        setCssMap((prevCssMap) => ({
+          ...prevCssMap,
+          ...newCssMap,
+        }));
+        batchedEvents = [];
+        // Each callback worker publishes what it has saved on its own flush,
+        // so events numbered after these can have gone out while the socket
+        // was away. Whatever is saved from here on joins the socket's rows.
+        mergeSavedEvents({ counter__gte: min }, MAX_SAVED_PAGES);
+        return;
+      }
       setWsEvents((oldWsEvents) => {
         const newEvents: OutputEvent[] = [];
         batchedEvents.forEach((event) => {
@@ -424,34 +524,86 @@ function JobOutput({
       batchedEvents = [];
     };
 
-    // The socket has to be held on to: closeWebSocket takes the instance,
-    // and the cleanup below used to call it with nothing, so the connection
-    // outlived the screen.
-    const jobSocket = connectJobSocket(job, (data: JobSocketMessage) => {
-      if (data.group_name === `${job.type}_events`) {
-        batchedEvents.push(data);
-        clearTimeout(batchTimeout as ReturnType<typeof setTimeout>);
-        if (batchedEvents.length >= 10) {
-          addBatchedEvents();
-        } else {
-          batchTimeout = setTimeout(addBatchedEvents, 500);
-        }
+    // While the socket is being replaced the job may finish, and the status
+    // message saying so is lost with the rest: ask the API until the socket
+    // is seen to be getting messages again.
+    // One check at a time: several nodes' relays come back within moments
+    // of each other, and each notice used to start a polling loop of its own.
+    let isCheckingStatus = false;
+    const checkStatus = async () => {
+      isCheckingStatus = true;
+      let detail: AnyJob | undefined;
+      try {
+        ({ data: detail } = await getJobModel(job.type).readDetail(
+          job.id,
+          // This can go on for as long as the socket stays quiet, so it must
+          // not keep an abandoned tab signed in.
+          UNATTENDED_REQUEST
+        ));
+      } catch {
+        // The API can still be on its way back up; try again below.
+      } finally {
+        isCheckingStatus = false;
       }
-      if (data.group_name === 'jobs' && data.unified_job_id === job.id) {
-        if (data.final_counter) {
-          jobSocketCounter.current = data.final_counter;
-        }
-        if (data.status) {
-          setJobStatus(data.status as typeof jobStatus);
-        }
+      if (!isActive) {
+        return;
       }
-    });
+      if (detail?.status && !isJobRunning(detail.status)) {
+        setRecoveredEnd({ finished: detail.finished, elapsed: detail.elapsed });
+        setJobStatus(detail.status as typeof jobStatus);
+        return;
+      }
+      if (!isStreamLive) {
+        statusTimeout = setTimeout(checkStatus, 5000);
+      }
+    };
+    const handleReconnect = () => {
+      missedSocketEvents.current = true;
+      isStreamLive = false;
+      if (isCheckingStatus) {
+        // The check under way carries on polling once it has its answer.
+        return;
+      }
+      clearTimeout(statusTimeout);
+      checkStatus();
+    };
+
+    // The socket has to be held on to, so that the cleanup below can close
+    // it: left open, the connection outlived the screen.
+    const jobSocket = connectJobSocket(
+      job,
+      (data: JobSocketMessage) => {
+        if (data.group_name) {
+          isStreamLive = true;
+        }
+        if (data.group_name === `${job.type}_events`) {
+          batchedEvents.push(data);
+          clearTimeout(batchTimeout as ReturnType<typeof setTimeout>);
+          if (batchedEvents.length >= 10) {
+            addBatchedEvents();
+          } else {
+            batchTimeout = setTimeout(addBatchedEvents, 500);
+          }
+        }
+        if (data.group_name === 'jobs' && data.unified_job_id === job.id) {
+          if (data.final_counter) {
+            jobSocketCounter.current = data.final_counter;
+          }
+          if (data.status) {
+            setJobStatus(data.status as typeof jobStatus);
+          }
+        }
+      },
+      handleReconnect
+    );
     setIsMonitoringWebsocket(true);
 
     // eslint-disable-next-line consistent-return
     return function cleanup() {
+      isActive = false;
       clearTimeout(batchTimeout as ReturnType<typeof setTimeout>);
-      closeWebSocket(jobSocket);
+      clearTimeout(statusTimeout);
+      jobSocket.close();
       setIsMonitoringWebsocket(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1026,10 +1178,10 @@ function JobOutput({
         <div className="ascender-job-output__header">
           <div className="ascender-job-output__header-title">
             <h1>{job.name}</h1>
-            <StatusLabel status={job.status} />
+            <StatusLabel status={shownJob.status} />
           </div>
           <OutputToolbar
-            job={job}
+            job={shownJob}
             jobStatus={jobStatus}
             onCancel={() => setShowCancelModal(true)}
             onDelete={deleteJob}
@@ -1041,7 +1193,7 @@ function JobOutput({
         />
         <JobOutputSearch
           qsConfig={QS_CONFIG}
-          job={job}
+          job={shownJob}
           eventRelatedSearchableKeys={eventRelatedSearchableKeys}
           eventSearchableKeys={eventSearchableKeys}
           scrollToEnd={scrollToEnd}
@@ -1163,7 +1315,7 @@ function JobOutput({
           )}
         </div>
       </CardBody>
-      {showCancelModal && isJobRunning(job.status) && (
+      {showCancelModal && isJobRunning(shownJob.status) && (
         <AlertModal
           isOpen={showCancelModal}
           variant="danger"

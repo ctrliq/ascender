@@ -10,12 +10,17 @@ from ascender.settings.typed import settings
 from django.utils.encoding import force_bytes
 from django.contrib.auth.models import User
 
+from channels.exceptions import ChannelFull
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from channels.layers import get_channel_layer
 from channels.db import database_sync_to_async
 
 logger = logging.getLogger('ascender.main.consumers')
 XRF_KEY = '_auth_user_xrf'
+
+# Every browser's consumer on this node joins this group, so that a relay that
+# connects late can ask them all which groups they are subscribed to.
+SUBSCRIBERS_GROUP_NAME = 'broadcast-subscribers'
 
 
 class WebsocketSecretAuthHelper:
@@ -93,6 +98,11 @@ class RelayConsumer(AsyncJsonWebsocketConsumer):
         await self.accept()
         await self.channel_layer.group_add(settings.BROADCAST_WEBSOCKET_GROUP_NAME, self.channel_name)
         logger.info(f"client '{self.channel_name}' joined the broadcast group.")
+        # A node's relay only forwards the groups it has been told a browser here
+        # wants, and a browser announces them once, when it subscribes. One that
+        # subscribed before this relay connected (this web node, or the relaying
+        # node, just restarted) would never be heard of and would get nothing.
+        await self.channel_layer.group_send(SUBSCRIBERS_GROUP_NAME, {"type": "consumer.resubscribe", "relay_channel": self.channel_name})
 
     async def disconnect(self, code):
         logger.info(f"client '{self.channel_name}' disconnected from the broadcast group.")
@@ -122,6 +132,7 @@ class EventConsumer(AsyncJsonWebsocketConsumer):
         user = self.scope['user']
         if user and not user.is_anonymous:
             await self.accept()
+            await self.channel_layer.group_add(SUBSCRIBERS_GROUP_NAME, self.channel_name)
             await self.send_json({"accept": True, "user": user.id})
             # store the valid CSRF token from the cookie so we can compare it later
             # on ws_receive
@@ -137,6 +148,7 @@ class EventConsumer(AsyncJsonWebsocketConsumer):
             await self.close()
 
     async def disconnect(self, code):
+        await self.channel_layer.group_discard(SUBSCRIBERS_GROUP_NAME, self.channel_name)
         current_groups = set(self.scope['session'].pop('groups') if 'groups' in self.scope['session'] else [])
         for group_name in current_groups:
             await self.channel_layer.group_discard(
@@ -227,6 +239,23 @@ class EventConsumer(AsyncJsonWebsocketConsumer):
 
     async def internal_message(self, event):
         await self.send(event['text'])
+
+    async def consumer_resubscribe(self, event):
+        """Tell a relay that has just connected which groups this browser wants."""
+        groups = self.scope['session'].get('groups')
+        if not groups:
+            return
+        try:
+            await self.channel_layer.send(
+                event['relay_channel'],
+                {"type": "consumer.subscribe", "groups": list(groups), "origin_channel": self.channel_name},
+            )
+        except ChannelFull:
+            logger.warning("could not resubscribe %s to a new relay connection, its channel is full", self.channel_name)
+            return
+        # Whatever that node sent while its relay was away never reached this
+        # browser, and nothing else tells it so: its own socket stayed up.
+        await self.send_json({"relay_reconnected": True})
 
 
 def run_sync(func):

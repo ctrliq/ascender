@@ -2,6 +2,7 @@ import type { ApiResponse } from 'api/Base';
 import type { AnyJob, Paginated } from 'types/api';
 import React from 'react';
 import {
+  act,
   fireEvent,
   screen,
   waitFor,
@@ -172,6 +173,264 @@ describe('<JobOutput />', () => {
     await waitFor(() =>
       expect(document.querySelector('.pf-v6-c-empty-state')).toBeInTheDocument()
     );
+  });
+
+  test('scrolling with the page controls keeps the live socket', async () => {
+    // A new socket drops whatever the job sends until it is subscribed, and
+    // nothing backfills it: the page controls used to close and reopen the
+    // socket on every click.
+    const sockets: string[] = [];
+    function CountingSocket(url: string) {
+      sockets.push(url);
+      return { send: () => {}, close: () => {} };
+    }
+    vi.stubGlobal('WebSocket', CountingSocket);
+    try {
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      const opened = sockets.length;
+      expect(opened).toBeGreaterThan(0);
+
+      ['Scroll first', 'Scroll next', 'Scroll previous'].forEach((name) => {
+        fireEvent.click(screen.getByRole('button', { name }));
+      });
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        });
+      });
+
+      expect(sockets).toHaveLength(opened);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  describe('after a reconnect', () => {
+    type Handler = ((e: unknown) => void) | null;
+    interface DrivenSocket {
+      onopen: Handler;
+      onmessage: Handler;
+      onclose: Handler;
+      onerror: Handler;
+    }
+    let sockets: DrivenSocket[];
+
+    beforeEach(() => {
+      sockets = [];
+      function DrivenWebSocket() {
+        const socket: DrivenSocket & { send: () => void; close: () => void } = {
+          onopen: null,
+          onmessage: null,
+          onclose: null,
+          onerror: null,
+          send: () => {},
+          close: () => {},
+        };
+        sockets.push(socket);
+        return socket;
+      }
+      vi.stubGlobal('WebSocket', DrivenWebSocket);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    // A job event as the socket and the API both give it.
+    const event = (counter: number, stdout: string) => ({
+      ...mockJobEventsData.results[0],
+      id: 90000 + counter,
+      counter,
+      stdout,
+      start_line: counter,
+      end_line: counter + 1,
+      uuid: `uuid-${counter}`,
+    });
+
+    // What the server sends: the subscription's acknowledgement, then a
+    // notice per relay that came back.
+    async function receive(...messages: object[]) {
+      const socket = sockets[sockets.length - 1];
+      await act(async () => {
+        messages.forEach((message) =>
+          socket?.onmessage?.({ data: JSON.stringify(message) })
+        );
+      });
+    }
+
+    test('relays returning together share one status check', async () => {
+      let answer: (value: unknown) => void = () => {};
+      JobsAPI.readDetail = vi.fn().mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      );
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { relay_reconnected: true },
+        { relay_reconnected: true }
+      );
+
+      expect(JobsAPI.readDetail).toHaveBeenCalledTimes(1);
+      // Polling for as long as the socket is quiet must not count as
+      // activity, or an abandoned tab is never logged out.
+      expect(JobsAPI.readDetail).toHaveBeenCalledWith(mockJob.id, {
+        headers: { 'X-WS-Session-Quiet': '1' },
+      });
+      await act(async () => {
+        answer({ data: { status: 'running' } });
+      });
+    });
+
+    test('events sent out of order during the outage are filled in', async () => {
+      // The callback workers each publish on their own flush, so 102 can go
+      // out while the socket is away and 101 only after it is back.
+      JobsAPI.readDetail = vi
+        .fn()
+        .mockResolvedValue({ data: { status: 'running' } });
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      const readEarlier = JobsAPI.readEvents;
+      JobsAPI.readEvents = vi.fn((jobId, params) =>
+        params?.counter__gte === 101
+          ? Promise.resolve({
+              data: {
+                count: 2,
+                results: [
+                  event(101, 'arrived after reconnect'),
+                  event(102, 'sent during the outage'),
+                ],
+              },
+            })
+          : readEarlier(jobId, params)
+      ) as typeof JobsAPI.readEvents;
+
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { relay_reconnected: true },
+        {
+          ...event(101, 'arrived after reconnect'),
+          group_name: 'job_events',
+        }
+      );
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 700);
+        });
+      });
+
+      expect(JobsAPI.readEvents).toHaveBeenCalledWith(
+        mockJob.id,
+        expect.objectContaining({ counter__gte: 101 })
+      );
+      // Look at the end of the output, where the socket's rows are.
+      const scroller = document.querySelector(
+        '.ascender-output-scroll'
+      ) as HTMLElement;
+      scroller.scrollTop = 1_000_000;
+      fireEvent.scroll(scroller);
+      await waitFor(() => {
+        expect(document.body.textContent).toContain('arrived after reconnect');
+        expect(document.body.textContent).toContain('sent during the outage');
+      });
+    });
+
+    test('more saved events than a page are all read back', async () => {
+      // A fast job saves far more than one page in the second this covers.
+      JobsAPI.readDetail = vi
+        .fn()
+        .mockResolvedValue({ data: { status: 'running' } });
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      const readEarlier = JobsAPI.readEvents;
+      const firstPage = Array.from({ length: 200 }, (_, i) =>
+        event(101 + i, `line ${101 + i}`)
+      );
+      JobsAPI.readEvents = vi.fn((jobId, params) => {
+        if (params?.counter__gte === 101) {
+          return Promise.resolve({ data: { count: 201, results: firstPage } });
+        }
+        if (params?.counter__gt === 300) {
+          return Promise.resolve({
+            data: { count: 1, results: [event(301, 'beyond the first page')] },
+          });
+        }
+        return readEarlier(jobId, params);
+      }) as typeof JobsAPI.readEvents;
+
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { relay_reconnected: true },
+        { ...event(101, 'line 101'), group_name: 'job_events' }
+      );
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 700);
+        });
+      });
+
+      expect(JobsAPI.readEvents).toHaveBeenCalledWith(
+        mockJob.id,
+        expect.objectContaining({ counter__gt: 300 })
+      );
+      const scroller = document.querySelector(
+        '.ascender-output-scroll'
+      ) as HTMLElement;
+      scroller.scrollTop = 1_000_000;
+      fireEvent.scroll(scroller);
+      await waitFor(() =>
+        expect(document.body.textContent).toContain('beyond the first page')
+      );
+    });
+
+    test('the screen shows the end of the job the check found', async () => {
+      const finished = {
+        status: 'successful',
+        finished: '2026-12-12T06:00:42Z',
+        elapsed: 42,
+      };
+      JobsAPI.readDetail = vi
+        .fn()
+        // The reconnect check: event processing is still under way, so the
+        // output reload (and the parent's refetch) has not happened yet.
+        .mockResolvedValueOnce({
+          data: { ...finished, event_processing_finished: false },
+        })
+        // The poll for event processing that follows has to end within this
+        // test: a retry left running outlives it and finds the mock reset.
+        .mockResolvedValue({
+          data: { ...finished, event_processing_finished: true },
+        });
+      renderWithContexts(
+        <JobOutput
+          job={{ ...mockJob, status: 'running', finished: null, elapsed: '0' }}
+        />
+      );
+      await waitForLoaded();
+      const header = document.querySelector(
+        '.ascender-job-output__header-title'
+      ) as HTMLElement;
+      expect(within(header).getByText('Running')).toBeInTheDocument();
+
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { relay_reconnected: true }
+      );
+
+      await waitFor(() =>
+        expect(within(header).getByText('Successful')).toBeInTheDocument()
+      );
+      // The rest of the screen goes by the same status as the label, and the
+      // clock stops at how long the job ran.
+      expect(screen.getByLabelText('Search text input')).toBeEnabled();
+      expect(screen.getByText('00:00:42')).toBeInTheDocument();
+      // The check, then the poll's one call that finds processing done.
+      await waitFor(() => expect(JobsAPI.readDetail).toHaveBeenCalledTimes(2));
+    });
   });
 
   describe('follow mode', () => {

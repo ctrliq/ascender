@@ -26,6 +26,15 @@ export interface RequestConfig extends Partial<Omit<RequestInit, 'headers'>> {
   headers?: Record<string, string>;
 }
 
+/**
+ * Options for a request the page makes on its own, with nobody at it: the
+ * server then leaves the idle-logout timer alone, and its answer carries no
+ * Session-Timeout for this client to reset its own timer by.
+ */
+export const UNATTENDED_REQUEST: RequestConfig = {
+  headers: { 'X-WS-Session-Quiet': '1' },
+};
+
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS';
 
 /**
@@ -257,8 +266,9 @@ class Base<TModel = unknown> {
     });
   }
 
-  readDetail<T = TModel>(id: number | string) {
-    return this.http.get<T>(`${this.baseUrl}${id}/`);
+  readDetail<T = TModel>(id: number | string, config?: RequestConfig) {
+    const url = `${this.baseUrl}${id}/`;
+    return config ? this.http.get<T>(url, config) : this.http.get<T>(url);
   }
 
   readOptions<T = OptionsResponse>() {
