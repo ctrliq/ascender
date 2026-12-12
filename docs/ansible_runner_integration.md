@@ -58,7 +58,7 @@ contains:
 |---|---|
 | `project/` | a copy of the project checkout, with the cached `requirements_roles/` and `requirements_collections/` |
 | `inventory/hosts` | an executable script printing the inventory's JSON |
-| `env/extravars` | the extra variables as YAML, tagged `!unsafe` unless `ALLOW_JINJA_IN_EXTRA_VARS` allows templating them |
+| `env/extravars` | the extra variables as YAML, tagged `!unsafe` unless `ALLOW_JINJA_IN_EXTRA_VARS` allows templating them; a string whose text YAML reads as another type (empty, `null`, `no`, `123`, `1:30`, `=`) is quoted and left untagged instead, since ansible-core 2.19 and later ignore the quotes under `!unsafe`, and such text cannot hold Jinja |
 | `env/cmdline` | the `ansible-playbook` arguments |
 | `env/settings` | runner settings: `job_timeout`, `idle_timeout` when `DEFAULT_JOB_IDLE_TIMEOUT` is set |
 | `env/` (other files) | private key and other credential files written by credential types and injectors |

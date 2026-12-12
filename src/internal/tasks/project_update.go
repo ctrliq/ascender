@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"gopkg.in/yaml.v3"
 
 	"github.com/ctrliq/ascender/internal/models"
 )
@@ -573,15 +572,9 @@ func (r *puRun) writeExtraVars(cred *credentialData) error {
 	}
 	var content string
 	if d.Settings.String(ctx, "ALLOW_JINJA_IN_EXTRA_VARS") == "always" {
-		m := map[string]any{}
-		for _, e := range vars {
-			m[e.Key] = e.Value
-		}
-		b, err := yaml.Marshal(m)
-		if err != nil {
+		if content, err = trustedDump(vars); err != nil {
 			return err
 		}
-		content = string(b)
 	} else {
 		if content, err = safeDump(vars, map[string]any{}); err != nil {
 			return err

@@ -734,7 +734,7 @@ For more information, refer to [Launching Jobs with Curl](/admin-guide/tips-and-
 
 When you pass survey variables, they are passed as extra variables (`extra_vars`) within Ascender. This can be tricky, as passing extra variables to a job template (as you would do with a survey) can override other variables being passed from the inventory and project.
 
-By default, `extra_vars` are marked as `!unsafe` unless you specify them on the job template's Extra Variables section. These are trusted, because they can only be added by users with enough privileges to add or edit a Job Template. For example, nested variables do not expand when entered as a prompt, as the Jinja brackets are treated as a string. For more information about unsafe variables, see [unsafe or raw strings](https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_advanced_syntax.html#unsafe-or-raw-strings).
+By default, `extra_vars` are marked as `!unsafe` unless you specify them on the job template's Extra Variables section. These are trusted, because they can only be added by users with enough privileges to add or edit a Job Template. For example, nested variables do not expand when entered as a prompt, as the Jinja brackets are treated as a string. A value that only looks like another type, such as an empty answer, `no`, `0123` or `1:30`, still reaches the playbook as a string. For more information about unsafe variables, see [unsafe or raw strings](https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_advanced_syntax.html#unsafe-or-raw-strings).
 
 For example, say that you have a defined variable for an inventory for `debug = true`. It is entirely possible that this variable, `debug = true`, can be overridden in a job template survey.
 

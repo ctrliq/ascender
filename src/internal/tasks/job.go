@@ -17,7 +17,6 @@ import (
 	"github.com/ctrliq/ascender/internal/models"
 	"github.com/ctrliq/ascender/internal/pyyaml"
 	"github.com/jackc/pgx/v5"
-	"gopkg.in/yaml.v3"
 )
 
 // This file is the port of RunJob (main/tasks/jobs.py): it prepares the
@@ -1094,21 +1093,14 @@ func (r *jobRun) writeExtraVars() error {
 		safeDict, _ = parseVars(r.template.ExtraVars)
 	}
 	var content string
+	var err error
 	if r.d.Settings.String(r.ctx, "ALLOW_JINJA_IN_EXTRA_VARS") == "always" {
-		m := map[string]any{}
-		for _, e := range vars {
-			m[e.Key] = e.Value
-		}
-		b, err := yaml.Marshal(m)
-		if err != nil {
-			return err
-		}
-		content = string(b)
+		content, err = trustedDump(vars)
 	} else {
-		var err error
-		if content, err = safeDump(vars, safeDict); err != nil {
-			return err
-		}
+		content, err = safeDump(vars, safeDict)
+	}
+	if err != nil {
+		return err
 	}
 	return os.WriteFile(filepath.Join(r.pdd, "env", "extravars"), []byte(content), 0o600)
 }
