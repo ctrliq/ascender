@@ -206,6 +206,71 @@ describe('<JobOutput />', () => {
     }
   });
 
+  describe('after a reconnect', () => {
+    type Handler = ((e: unknown) => void) | null;
+    interface DrivenSocket {
+      onopen: Handler;
+      onmessage: Handler;
+      onclose: Handler;
+      onerror: Handler;
+    }
+    let sockets: DrivenSocket[];
+
+    beforeEach(() => {
+      sockets = [];
+      function DrivenWebSocket() {
+        const socket: DrivenSocket & { send: () => void; close: () => void } = {
+          onopen: null,
+          onmessage: null,
+          onclose: null,
+          onerror: null,
+          send: () => {},
+          close: () => {},
+        };
+        sockets.push(socket);
+        return socket;
+      }
+      vi.stubGlobal('WebSocket', DrivenWebSocket);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    // What the server sends: the subscription's acknowledgement, then a
+    // notice per relay that came back.
+    async function receive(...messages: object[]) {
+      const socket = sockets[sockets.length - 1];
+      await act(async () => {
+        messages.forEach((message) =>
+          socket?.onmessage?.({ data: JSON.stringify(message) })
+        );
+      });
+    }
+
+    test('relays returning together share one status check', async () => {
+      let answer: (value: unknown) => void = () => {};
+      JobsAPI.readDetail = vi.fn().mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      );
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { relay_reconnected: true },
+        { relay_reconnected: true }
+      );
+
+      expect(JobsAPI.readDetail).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        answer({ data: { status: 'running' } });
+      });
+    });
+  });
+
   describe('follow mode', () => {
     // Renders a running job (follow mode starts enabled → "Unfollow" button)
     // and returns the scroll container with a scrollable geometry mocked in,

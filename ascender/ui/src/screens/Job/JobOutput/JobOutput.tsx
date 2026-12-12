@@ -451,26 +451,39 @@ function JobOutput({
     // While the socket is being replaced the job may finish, and the status
     // message saying so is lost with the rest: ask the API until the socket
     // is seen to be getting messages again.
+    // One check at a time: several nodes' relays come back within moments
+    // of each other, and each notice used to start a polling loop of its own.
+    let isCheckingStatus = false;
     const checkStatus = async () => {
+      isCheckingStatus = true;
+      let status: string | undefined;
       try {
-        const { data } = await getJobModel(job.type).readDetail(job.id);
-        if (!isActive) {
-          return;
-        }
-        if (!isJobRunning(data.status)) {
-          setJobStatus(data.status as typeof jobStatus);
-          return;
-        }
+        ({
+          data: { status },
+        } = await getJobModel(job.type).readDetail(job.id));
       } catch {
         // The API can still be on its way back up; try again below.
+      } finally {
+        isCheckingStatus = false;
       }
-      if (isActive && !isStreamLive) {
+      if (!isActive) {
+        return;
+      }
+      if (status && !isJobRunning(status)) {
+        setJobStatus(status as typeof jobStatus);
+        return;
+      }
+      if (!isStreamLive) {
         statusTimeout = setTimeout(checkStatus, 5000);
       }
     };
     const handleReconnect = () => {
       missedSocketEvents.current = true;
       isStreamLive = false;
+      if (isCheckingStatus) {
+        // The check under way carries on polling once it has its answer.
+        return;
+      }
       clearTimeout(statusTimeout);
       checkStatus();
     };
