@@ -160,6 +160,9 @@ class TestRelayLearnsExistingSubscriptions:
         assert message['type'] == 'consumer.subscribe'
         assert set(message['groups']) == {'jobs-status_changed', 'control-limit_reached_1'}
         assert await relay.receive_nothing()
+        # The browser's socket never dropped, so only this tells it that what
+        # the relay's node sent in the meantime is missing.
+        assert await browser.receive_json_from(timeout=5) == {'relay_reconnected': True}
         await relay.disconnect()
         await browser.disconnect()
 
@@ -168,9 +171,11 @@ class TestRelayLearnsExistingSubscriptions:
         browser.scope.update({'user': admin, 'cookies': {}, 'session': {}})
         connected, _ = await browser.connect()
         assert connected
+        assert (await browser.receive_json_from())['accept'] is True
         relay = await self.relay()
 
         assert await relay.receive_nothing(timeout=0.5)
+        assert await browser.receive_nothing(timeout=0.5)
         await relay.disconnect()
         await browser.disconnect()
 

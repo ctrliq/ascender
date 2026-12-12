@@ -107,6 +107,21 @@ describe('connectJobSocket', () => {
     expect(onReconnect).toHaveBeenCalledTimes(1);
   });
 
+  test('a relay coming back on a socket that stayed up counts as a reconnect', () => {
+    const onMessage = vi.fn();
+    const onReconnect = vi.fn();
+    connectJobSocket({ type: 'job', id: 7 }, onMessage, onReconnect);
+    const socket = socketAt(0);
+    socket.serve();
+    onMessage.mockClear();
+
+    socket.onmessage?.({ data: JSON.stringify({ relay_reconnected: true }) });
+
+    expect(onReconnect).toHaveBeenCalledTimes(1);
+    expect(onMessage).not.toHaveBeenCalled();
+    expect(FakeSocket.instances).toHaveLength(1);
+  });
+
   test('close() stops the socket it is on now, and any reconnect', () => {
     const handle = connectJobSocket({ type: 'job', id: 7 }, vi.fn());
     socketAt(0).serve();

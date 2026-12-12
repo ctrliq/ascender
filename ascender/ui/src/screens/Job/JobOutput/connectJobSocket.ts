@@ -11,6 +11,7 @@ export type JobSocketMessage = JobEvent & {
   final_counter?: number;
   status?: string;
   groups_current?: string[];
+  relay_reconnected?: boolean;
 };
 
 /** The job the socket subscribes for: its type names the events group. */
@@ -33,7 +34,9 @@ const RECONNECT_DELAY_MS = 1000;
  * A dropped socket (the web server restarting, say) is replaced a second
  * later, as often as it takes. Whatever the job sent while no socket was up is
  * gone, so `onReconnect` is called once each replacement is subscribed: the
- * caller has to fetch what it missed.
+ * caller has to fetch what it missed. It is also called when the server says
+ * another node's relay has just come back (that node restarting, say): the
+ * socket stayed up, but what that node sent in the meantime never arrived.
  */
 export default function connectJobSocket(
   { type, id }: JobSocketTarget,
@@ -77,6 +80,12 @@ export default function connectJobSocket(
           onReconnect?.();
         }
         hasSubscribed = true;
+        return;
+      }
+      if (message.relay_reconnected) {
+        if (hasSubscribed) {
+          onReconnect?.();
+        }
         return;
       }
       onMessage(message);

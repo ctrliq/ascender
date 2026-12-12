@@ -252,6 +252,10 @@ class EventConsumer(AsyncJsonWebsocketConsumer):
             )
         except ChannelFull:
             logger.warning("could not resubscribe %s to a new relay connection, its channel is full", self.channel_name)
+            return
+        # Whatever that node sent while its relay was away never reached this
+        # browser, and nothing else tells it so: its own socket stayed up.
+        await self.send_json({"relay_reconnected": True})
 
 
 def run_sync(func):
