@@ -12,7 +12,7 @@ from channels.testing.websocket import WebsocketCommunicator
 from django.test import AsyncRequestFactory
 
 import ascender
-from ascender.main.consumers import WebsocketSecretAuthHelper
+from ascender.main.consumers import EventConsumer, RelayConsumer, WebsocketSecretAuthHelper
 from ascender.main.middleware import URLModificationMiddleware
 
 
@@ -114,6 +114,73 @@ class TestWebsocketEventConsumer:
         """
         connected, _ = await server.connect()
         assert connected is True, "User should be allowed in via cookies auth via a session key in the cookies"
+
+
+@pytest.mark.asyncio
+@pytest.mark.django_db
+class TestRelayLearnsExistingSubscriptions:
+    """A relay that connects after a browser subscribed must still hear of it.
+
+    A browser announces its groups once, when it subscribes. After a web node
+    restarts, browsers reconnect and subscribe within a second or two, before
+    the other nodes' relays have reconnected to it, and those relays used to
+    forward nothing to them until the page was reloaded.
+    """
+
+    @pytest.fixture(autouse=True)
+    def in_memory_layer(self, settings):
+        settings.CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+        settings.BROADCAST_WEBSOCKET_SECRET = 'foobar'
+
+    async def browser(self, user, groups):
+        browser = WebsocketCommunicator(EventConsumer.as_asgi(), '/websocket/')
+        browser.scope['user'] = user
+        browser.scope['cookies'] = {'csrftoken': 'tok'}
+        browser.scope['session'] = {}
+        connected, _ = await browser.connect()
+        assert connected
+        assert (await browser.receive_json_from())['accept'] is True
+        await browser.send_json_to({'xrftoken': 'tok', 'groups': groups})
+        assert 'groups_current' in await browser.receive_json_from()
+        return browser
+
+    async def relay(self):
+        relay = WebsocketCommunicator(RelayConsumer.as_asgi(), '/websocket/relay/')
+        relay.scope['headers'] = [(b'secret', WebsocketSecretAuthHelper.construct_secret().encode())]
+        connected, _ = await relay.connect()
+        assert connected
+        return relay
+
+    async def test_a_late_relay_is_told_what_browsers_already_subscribed_to(self, admin):
+        browser = await self.browser(admin, {'jobs': ['status_changed'], 'control': ['limit_reached_1']})
+        relay = await self.relay()
+
+        message = await relay.receive_json_from(timeout=5)
+
+        assert message['type'] == 'consumer.subscribe'
+        assert set(message['groups']) == {'jobs-status_changed', 'control-limit_reached_1'}
+        assert await relay.receive_nothing()
+        await relay.disconnect()
+        await browser.disconnect()
+
+    async def test_a_browser_with_no_subscription_says_nothing(self, admin):
+        browser = WebsocketCommunicator(EventConsumer.as_asgi(), '/websocket/')
+        browser.scope.update({'user': admin, 'cookies': {}, 'session': {}})
+        connected, _ = await browser.connect()
+        assert connected
+        relay = await self.relay()
+
+        assert await relay.receive_nothing(timeout=0.5)
+        await relay.disconnect()
+        await browser.disconnect()
+
+    async def test_a_closed_browser_is_not_announced(self, admin):
+        browser = await self.browser(admin, {'jobs': ['status_changed']})
+        await browser.disconnect()
+        relay = await self.relay()
+
+        assert await relay.receive_nothing(timeout=0.5)
+        await relay.disconnect()
 
 
 @pytest.mark.django_db

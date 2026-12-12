@@ -28,7 +28,7 @@ import JobOutputSearch from './JobOutputSearch';
 import EmptyOutput from './EmptyOutput';
 import { HostStatusBar, OutputToolbar } from './shared';
 import getLineTextHtml from './getLineTextHtml';
-import connectJobSocket, { closeWebSocket } from './connectJobSocket';
+import connectJobSocket from './connectJobSocket';
 import type { JobSocketMessage } from './connectJobSocket';
 import getEventRequestParams from './getEventRequestParams';
 import isHostEvent from './isHostEvent';
@@ -140,6 +140,9 @@ function JobOutput({
     Record<string, Promise<ApiResponse<Paginated<OutputEvent>>> | null>
   >({});
   const eventsProcessedDelay = useRef(250);
+  // Set when the socket had to be replaced: what the job sent in between never
+  // arrived, and only the API has it.
+  const missedSocketEvents = useRef(false);
   const outputRef = useRef<HTMLDivElement>(null);
   const totalRowsRef = useRef(0);
   const scrollToEndTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -376,13 +379,20 @@ function JobOutput({
 
   useEffect(() => {
     if (!isJobRunning(jobStatus)) {
-      if (wsEvents.length) {
+      if (wsEvents.length || missedSocketEvents.current) {
+        missedSocketEvents.current = false;
         pollForEventsProcessed();
       }
       return;
     }
+    let isActive = true;
     let batchTimeout: ReturnType<typeof setTimeout>;
+    let statusTimeout: ReturnType<typeof setTimeout> | undefined;
     let batchedEvents: OutputEvent[] = [];
+    // False from a reconnect until a message shows the job's messages reach
+    // the new socket. They can take a while: the other nodes relay a group
+    // only once they have heard that this one wants it.
+    let isStreamLive = true;
     const addBatchedEvents = () => {
       let min = 0;
       let max = 0;
@@ -400,6 +410,22 @@ function JobOutput({
           ...lineCssMap,
         };
       });
+      if (missedSocketEvents.current) {
+        // The first events since the socket came back. Everything before them
+        // is read again from the API, which has the ones the socket missed,
+        // and they start the socket's share of the rows afresh.
+        missedSocketEvents.current = false;
+        const batch = [...batchedEvents].sort((a, b) => a.counter - b.counter);
+        setWsEvents(batch);
+        jobSocketCounter.current = max;
+        loadJobEvents(min);
+        setCssMap((prevCssMap) => ({
+          ...prevCssMap,
+          ...newCssMap,
+        }));
+        batchedEvents = [];
+        return;
+      }
       setWsEvents((oldWsEvents) => {
         const newEvents: OutputEvent[] = [];
         batchedEvents.forEach((event) => {
@@ -424,34 +450,69 @@ function JobOutput({
       batchedEvents = [];
     };
 
-    // The socket has to be held on to: closeWebSocket takes the instance,
-    // and the cleanup below used to call it with nothing, so the connection
-    // outlived the screen.
-    const jobSocket = connectJobSocket(job, (data: JobSocketMessage) => {
-      if (data.group_name === `${job.type}_events`) {
-        batchedEvents.push(data);
-        clearTimeout(batchTimeout as ReturnType<typeof setTimeout>);
-        if (batchedEvents.length >= 10) {
-          addBatchedEvents();
-        } else {
-          batchTimeout = setTimeout(addBatchedEvents, 500);
+    // While the socket is being replaced the job may finish, and the status
+    // message saying so is lost with the rest: ask the API until the socket
+    // is seen to be getting messages again.
+    const checkStatus = async () => {
+      try {
+        const { data } = await getJobModel(job.type).readDetail(job.id);
+        if (!isActive) {
+          return;
         }
-      }
-      if (data.group_name === 'jobs' && data.unified_job_id === job.id) {
-        if (data.final_counter) {
-          jobSocketCounter.current = data.final_counter;
-        }
-        if (data.status) {
+        if (!isJobRunning(data.status)) {
           setJobStatus(data.status as typeof jobStatus);
+          return;
         }
+      } catch {
+        // The API can still be on its way back up; try again below.
       }
-    });
+      if (isActive && !isStreamLive) {
+        statusTimeout = setTimeout(checkStatus, 5000);
+      }
+    };
+    const handleReconnect = () => {
+      missedSocketEvents.current = true;
+      isStreamLive = false;
+      clearTimeout(statusTimeout);
+      checkStatus();
+    };
+
+    // The socket has to be held on to, so that the cleanup below can close
+    // it: left open, the connection outlived the screen.
+    const jobSocket = connectJobSocket(
+      job,
+      (data: JobSocketMessage) => {
+        if (data.group_name) {
+          isStreamLive = true;
+        }
+        if (data.group_name === `${job.type}_events`) {
+          batchedEvents.push(data);
+          clearTimeout(batchTimeout as ReturnType<typeof setTimeout>);
+          if (batchedEvents.length >= 10) {
+            addBatchedEvents();
+          } else {
+            batchTimeout = setTimeout(addBatchedEvents, 500);
+          }
+        }
+        if (data.group_name === 'jobs' && data.unified_job_id === job.id) {
+          if (data.final_counter) {
+            jobSocketCounter.current = data.final_counter;
+          }
+          if (data.status) {
+            setJobStatus(data.status as typeof jobStatus);
+          }
+        }
+      },
+      handleReconnect
+    );
     setIsMonitoringWebsocket(true);
 
     // eslint-disable-next-line consistent-return
     return function cleanup() {
+      isActive = false;
       clearTimeout(batchTimeout as ReturnType<typeof setTimeout>);
-      closeWebSocket(jobSocket);
+      clearTimeout(statusTimeout);
+      jobSocket.close();
       setIsMonitoringWebsocket(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
