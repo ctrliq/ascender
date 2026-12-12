@@ -172,12 +172,18 @@ function JobOutput({
   // also misses it while a relay is away. Until it refetches the job after
   // the output reload, everything shown here goes by the end this screen's
   // own status check found.
+  // When the check found the end, it also brought when the job finished and
+  // how long it ran, which the toolbar's clock stops on.
+  const [recoveredEnd, setRecoveredEnd] = useState<Pick<
+    AnyJob,
+    'finished' | 'elapsed'
+  > | null>(null);
   const shownJob = useMemo(
     () =>
       isJobRunning(job.status) && !isJobRunning(jobStatus)
-        ? { ...job, status: jobStatus }
+        ? { ...job, ...recoveredEnd, status: jobStatus }
         : job,
-    [job, jobStatus]
+    [job, jobStatus, recoveredEnd]
   );
   const [forceFlatMode, setForceFlatMode] = useState(false);
   const isFlatMode =
@@ -474,11 +480,9 @@ function JobOutput({
     let isCheckingStatus = false;
     const checkStatus = async () => {
       isCheckingStatus = true;
-      let status: string | undefined;
+      let detail: AnyJob | undefined;
       try {
-        ({
-          data: { status },
-        } = await getJobModel(job.type).readDetail(
+        ({ data: detail } = await getJobModel(job.type).readDetail(
           job.id,
           // This can go on for as long as the socket stays quiet, so it must
           // not keep an abandoned tab signed in.
@@ -492,8 +496,9 @@ function JobOutput({
       if (!isActive) {
         return;
       }
-      if (status && !isJobRunning(status)) {
-        setJobStatus(status as typeof jobStatus);
+      if (detail?.status && !isJobRunning(detail.status)) {
+        setRecoveredEnd({ finished: detail.finished, elapsed: detail.elapsed });
+        setJobStatus(detail.status as typeof jobStatus);
         return;
       }
       if (!isStreamLive) {

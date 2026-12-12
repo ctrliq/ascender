@@ -279,9 +279,18 @@ describe('<JobOutput />', () => {
       // Event processing still under way, so the output reload (and the
       // refetch of the job above it) has not happened yet.
       JobsAPI.readDetail = vi.fn().mockResolvedValue({
-        data: { status: 'successful', event_processing_finished: false },
+        data: {
+          status: 'successful',
+          finished: '2026-12-12T06:00:42Z',
+          elapsed: 42,
+          event_processing_finished: false,
+        },
       });
-      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      renderWithContexts(
+        <JobOutput
+          job={{ ...mockJob, status: 'running', finished: null, elapsed: '0' }}
+        />
+      );
       await waitForLoaded();
       const header = document.querySelector(
         '.ascender-job-output__header-title'
@@ -296,8 +305,10 @@ describe('<JobOutput />', () => {
       await waitFor(() =>
         expect(within(header).getByText('Successful')).toBeInTheDocument()
       );
-      // The rest of the screen goes by the same status as the label.
+      // The rest of the screen goes by the same status as the label, and the
+      // clock stops at how long the job ran.
       expect(screen.getByLabelText('Search text input')).toBeEnabled();
+      expect(screen.getByText('00:00:42')).toBeInTheDocument();
     });
   });
 
