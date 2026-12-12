@@ -26,6 +26,7 @@ import { getJobModel, isJobRunning } from 'util/jobs';
 import useRequest, { useDismissableError } from 'hooks/useRequest';
 import useInterval from 'hooks/useInterval';
 import { parseQueryString, getQSConfig } from 'util/qs';
+import type { QSParams } from 'util/qs';
 import useIsMounted from 'hooks/useIsMounted';
 import JobEvent from './JobEvent';
 import JobEventSkeleton from './JobEventSkeleton';
@@ -61,6 +62,11 @@ const ansiRules = (cssMap: Record<string, string>) =>
     .join('\n');
 
 export const MAX_SELECTION_OVERSCAN = 500;
+
+// How the events saved while the socket was away are read back: a page at a
+// time, and no more than this many pages (10,000 events) in all.
+const SAVED_PAGE_SIZE = 200;
+const MAX_SAVED_PAGES = 50;
 
 /** The window of rows the virtualizer asks about, before any overscan. */
 export interface OverscanRange {
@@ -415,6 +421,48 @@ function JobOutput({
     // the new socket. They can take a while: the other nodes relay a group
     // only once they have heard that this one wants it.
     let isStreamLive = true;
+    // Reads every event saved from a counter on, a page at a time in counter
+    // order, and merges each page into the socket's rows by id. A fast job
+    // saves far more than a page in the second or so this covers. Each page
+    // starts after the last counter read, so an event a slower worker saves
+    // late cannot shift a page boundary and be skipped: it is published on
+    // the socket once saved.
+    const mergeSavedEvents = (params: QSParams, pagesLeft: number) => {
+      getJobModel(job.type)
+        .readEvents(job.id, {
+          ...params,
+          order_by: 'counter',
+          page_size: SAVED_PAGE_SIZE,
+        })
+        .then(({ data }) => {
+          if (!isActive) {
+            return;
+          }
+          const saved = (data.results ?? []) as OutputEvent[];
+          let savedCssMap: Record<string, string> = {};
+          saved.forEach((event) => {
+            savedCssMap = {
+              ...savedCssMap,
+              ...getLineTextHtml(event).lineCssMap,
+            };
+          });
+          setCssMap((prevCssMap) => ({ ...prevCssMap, ...savedCssMap }));
+          setWsEvents((oldWsEvents) => {
+            const seen = new Set(oldWsEvents.map((event) => event.id));
+            return oldWsEvents
+              .concat(saved.filter((event) => !seen.has(event.id)))
+              .sort((x, y) => x.counter - y.counter);
+          });
+          const last = saved[saved.length - 1];
+          if (last && saved.length === SAVED_PAGE_SIZE && pagesLeft > 1) {
+            mergeSavedEvents({ counter__gt: last.counter }, pagesLeft - 1);
+          }
+        })
+        .catch(() => {
+          // The socket's rows stay as they are; the reload at the end of the
+          // job puts in anything still missing.
+        });
+    };
     const addBatchedEvents = () => {
       let min = 0;
       let max = 0;
@@ -449,36 +497,7 @@ function JobOutput({
         // Each callback worker publishes what it has saved on its own flush,
         // so events numbered after these can have gone out while the socket
         // was away. Whatever is saved from here on joins the socket's rows.
-        getJobModel(job.type)
-          .readEvents(job.id, {
-            counter__gte: min,
-            order_by: 'counter',
-            page_size: 200,
-          })
-          .then(({ data }) => {
-            if (!isActive) {
-              return;
-            }
-            const saved = (data.results ?? []) as OutputEvent[];
-            let savedCssMap: Record<string, string> = {};
-            saved.forEach((event) => {
-              savedCssMap = {
-                ...savedCssMap,
-                ...getLineTextHtml(event).lineCssMap,
-              };
-            });
-            setCssMap((prevCssMap) => ({ ...prevCssMap, ...savedCssMap }));
-            setWsEvents((oldWsEvents) => {
-              const seen = new Set(oldWsEvents.map((event) => event.id));
-              return oldWsEvents
-                .concat(saved.filter((event) => !seen.has(event.id)))
-                .sort((x, y) => x.counter - y.counter);
-            });
-          })
-          .catch(() => {
-            // The socket's rows stay as they are; the reload at the end of
-            // the job puts in anything still missing.
-          });
+        mergeSavedEvents({ counter__gte: min }, MAX_SAVED_PAGES);
         return;
       }
       setWsEvents((oldWsEvents) => {

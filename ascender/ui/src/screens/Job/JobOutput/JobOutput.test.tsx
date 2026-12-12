@@ -237,6 +237,17 @@ describe('<JobOutput />', () => {
       vi.unstubAllGlobals();
     });
 
+    // A job event as the socket and the API both give it.
+    const event = (counter: number, stdout: string) => ({
+      ...mockJobEventsData.results[0],
+      id: 90000 + counter,
+      counter,
+      stdout,
+      start_line: counter,
+      end_line: counter + 1,
+      uuid: `uuid-${counter}`,
+    });
+
     // What the server sends: the subscription's acknowledgement, then a
     // notice per relay that came back.
     async function receive(...messages: object[]) {
@@ -278,15 +289,6 @@ describe('<JobOutput />', () => {
     test('events sent out of order during the outage are filled in', async () => {
       // The callback workers each publish on their own flush, so 102 can go
       // out while the socket is away and 101 only after it is back.
-      const event = (counter: number, stdout: string) => ({
-        ...mockJobEventsData.results[0],
-        id: 90000 + counter,
-        counter,
-        stdout,
-        start_line: counter,
-        end_line: counter + 1,
-        uuid: `uuid-${counter}`,
-      });
       JobsAPI.readDetail = vi
         .fn()
         .mockResolvedValue({ data: { status: 'running' } });
@@ -335,6 +337,54 @@ describe('<JobOutput />', () => {
         expect(document.body.textContent).toContain('arrived after reconnect');
         expect(document.body.textContent).toContain('sent during the outage');
       });
+    });
+
+    test('more saved events than a page are all read back', async () => {
+      // A fast job saves far more than one page in the second this covers.
+      JobsAPI.readDetail = vi
+        .fn()
+        .mockResolvedValue({ data: { status: 'running' } });
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      const readEarlier = JobsAPI.readEvents;
+      const firstPage = Array.from({ length: 200 }, (_, i) =>
+        event(101 + i, `line ${101 + i}`)
+      );
+      JobsAPI.readEvents = vi.fn((jobId, params) => {
+        if (params?.counter__gte === 101) {
+          return Promise.resolve({ data: { count: 201, results: firstPage } });
+        }
+        if (params?.counter__gt === 300) {
+          return Promise.resolve({
+            data: { count: 1, results: [event(301, 'beyond the first page')] },
+          });
+        }
+        return readEarlier(jobId, params);
+      }) as typeof JobsAPI.readEvents;
+
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { relay_reconnected: true },
+        { ...event(101, 'line 101'), group_name: 'job_events' }
+      );
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 700);
+        });
+      });
+
+      expect(JobsAPI.readEvents).toHaveBeenCalledWith(
+        mockJob.id,
+        expect.objectContaining({ counter__gt: 300 })
+      );
+      const scroller = document.querySelector(
+        '.ascender-output-scroll'
+      ) as HTMLElement;
+      scroller.scrollTop = 1_000_000;
+      fireEvent.scroll(scroller);
+      await waitFor(() =>
+        expect(document.body.textContent).toContain('beyond the first page')
+      );
     });
 
     test('the screen shows the end of the job the check found', async () => {
