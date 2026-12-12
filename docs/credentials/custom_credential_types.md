@@ -217,7 +217,10 @@ When a job runs, the files are written to the job's private data directory
 (`/runner/env/` in the execution environment), readable only by the job. The
 extra variables are written to a file passed to Ansible with `-e @<file>`,
 with every string tagged `!unsafe`, so Ansible never treats a
-value a credential holds as a template. Environment variables are set for the
+value a credential holds as a template. A string whose text YAML reads as
+another type (empty, `123`, `no`, `1:30`) is quoted and left untagged
+instead, so it stays a string on ansible-core 2.19 and later, which ignore
+the quotes under `!unsafe`; such text cannot hold a template. Environment variables are set for the
 job, and the copy stored with the job (its `job_env`) shows the secret inputs
 as `**********`.
 

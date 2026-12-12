@@ -103,7 +103,7 @@ func TestInjectorsRenderJinja(t *testing.T) {
 	ev := g.readContainerFile(strings.TrimPrefix(args[1], "@"))
 	// (PyYAML wrote the list items without the indent; the YAML reads the
 	// same.)
-	wantEV := "!unsafe 'alice_var': !unsafe '6'\n!unsafe 'nested':\n  !unsafe 'list':\n    - !unsafe 'alice'\n    - !unsafe 'on'\n"
+	wantEV := "!unsafe 'alice_var': '6'\n!unsafe 'nested':\n  !unsafe 'list':\n    - !unsafe 'alice'\n    - 'on'\n"
 	if ev != wantEV {
 		t.Errorf("extra vars:\n%s\nwant:\n%s", ev, wantEV)
 	}
@@ -289,7 +289,7 @@ func TestInjectorExtraVarsOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := g.readContainerFile(strings.TrimPrefix(args[1], "@"))
-	want := "!unsafe 'zeta': !unsafe '1'\n!unsafe 'alpha':\n  !unsafe 'b': !unsafe '2'\n  !unsafe 'y': !unsafe 'mid'\n!unsafe 'mid': !unsafe 'x'\n"
+	want := "!unsafe 'zeta': '1'\n!unsafe 'alpha':\n  !unsafe 'b': '2'\n  !unsafe 'y': !unsafe 'mid'\n!unsafe 'mid': !unsafe 'x'\n"
 	if got != want {
 		t.Errorf("extra vars:\n%s\nwant:\n%s", got, want)
 	}

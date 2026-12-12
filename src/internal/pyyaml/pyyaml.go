@@ -137,6 +137,7 @@ const (
 	tagTimestamp = "!!timestamp"
 	tagMerge     = "!!merge"
 	tagValue     = "!!value"
+	tagYAML      = "!!yaml"
 	tagBinary    = "!!binary"
 	tagMap       = "!!map"
 	tagSeq       = "!!seq"
@@ -154,6 +155,7 @@ var (
 	nullRE  = regexp.MustCompile(`^(?:~|null|Null|NULL|)$`)
 	timeRE  = regexp.MustCompile(`^(?:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|[0-9][0-9][0-9][0-9]-[0-9][0-9]?-[0-9][0-9]?(?:[Tt]|[ \t]+)[0-9][0-9]?:[0-9][0-9]:[0-9][0-9](?:\.[0-9]*)?(?:[ \t]*(?:Z|[-+][0-9][0-9]?(?::[0-9][0-9])?))?)$`)
 	valueRE = regexp.MustCompile(`^(?:=)$`)
+	yamlRE  = regexp.MustCompile(`^(?:!|&|\*)$`)
 )
 
 type resolver struct {
@@ -171,6 +173,7 @@ var resolvers = []resolver{
 	{"~nN", true, nullRE, tagNull},
 	{"0123456789", false, timeRE, tagTimestamp},
 	{"=", false, valueRE, tagValue},
+	{"!&*", false, yamlRE, tagYAML},
 }
 
 // tagOf is the tag PyYAML gave the node: its explicit tag, or for a plain
@@ -188,7 +191,16 @@ func tagOf(n *yaml.Node) string {
 	if n.Tag == "!" || n.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle|yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
 		return tagStr
 	}
-	v := n.Value
+	return ImplicitTag(n.Value)
+}
+
+// ImplicitTag is the tag PyYAML's resolver gives s read as a plain scalar
+// (resolve(ScalarNode, s, (True, False))): the first implicit resolver
+// registered for its first character that matches, "!!str" otherwise. Like
+// Python's re, a resolver's closing $ also matches before a final newline,
+// so "true\n" is a bool here; a plain scalar never ends in one, but a
+// dumper asking how a string would read back can meet it.
+func ImplicitTag(v string) string {
 	for _, r := range resolvers {
 		if v == "" {
 			if !r.empty {
@@ -197,7 +209,7 @@ func tagOf(n *yaml.Node) string {
 		} else if !strings.ContainsRune(r.first, rune(v[0])) {
 			continue
 		}
-		if r.re.MatchString(v) {
+		if r.re.MatchString(v) || strings.HasSuffix(v, "\n") && r.re.MatchString(v[:len(v)-1]) {
 			return r.tag
 		}
 	}
