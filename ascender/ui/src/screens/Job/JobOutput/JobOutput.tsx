@@ -202,7 +202,6 @@ function JobOutput({
     isJobRunning(job.status)
   );
   const [isMonitoringWebsocket, setIsMonitoringWebsocket] = useState(false);
-  const [lastScrollPosition, setLastScrollPosition] = useState(0);
   const [showEventsRefresh, setShowEventsRefresh] = useState(false);
   const [selectedRowRange, setSelectedRowRange] =
     useState<SelectedRowRange | null>(null);
@@ -274,7 +273,6 @@ function JobOutput({
   const remeasure = useCallback(() => {}, []);
 
   const scrollToRow = (rowIndex: number) => {
-    setLastScrollPosition(rowIndex);
     // Read the row count from the ref so this works correctly even when invoked
     // from a memoized callback (scrollToEnd) that captured an earlier render.
     const currentRowCount = totalRowsRef.current;
@@ -375,7 +373,7 @@ function JobOutput({
     setTimeout(pollForEventsProcessed, eventsProcessedDelay.current);
     eventsProcessedDelay.current *= 2;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [job.id, job.type, lastScrollPosition]);
+  }, [job.id, job.type]);
 
   useEffect(() => {
     if (!isJobRunning(jobStatus)) {

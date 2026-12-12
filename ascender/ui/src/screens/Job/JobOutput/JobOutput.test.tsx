@@ -2,6 +2,7 @@ import type { ApiResponse } from 'api/Base';
 import type { AnyJob, Paginated } from 'types/api';
 import React from 'react';
 import {
+  act,
   fireEvent,
   screen,
   waitFor,
@@ -172,6 +173,37 @@ describe('<JobOutput />', () => {
     await waitFor(() =>
       expect(document.querySelector('.pf-v6-c-empty-state')).toBeInTheDocument()
     );
+  });
+
+  test('scrolling with the page controls keeps the live socket', async () => {
+    // A new socket drops whatever the job sends until it is subscribed, and
+    // nothing backfills it: the page controls used to close and reopen the
+    // socket on every click.
+    const sockets: string[] = [];
+    function CountingSocket(url: string) {
+      sockets.push(url);
+      return { send: () => {}, close: () => {} };
+    }
+    vi.stubGlobal('WebSocket', CountingSocket);
+    try {
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      const opened = sockets.length;
+      expect(opened).toBeGreaterThan(0);
+
+      ['Scroll first', 'Scroll next', 'Scroll previous'].forEach((name) => {
+        fireEvent.click(screen.getByRole('button', { name }));
+      });
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        });
+      });
+
+      expect(sockets).toHaveLength(opened);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   describe('follow mode', () => {
