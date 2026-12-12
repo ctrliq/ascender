@@ -403,6 +403,57 @@ describe('<JobOutput />', () => {
       );
     });
 
+    test('output written during the outage shows while the job is quiet', async () => {
+      JobsAPI.readDetail = vi
+        .fn()
+        .mockResolvedValue({ data: { status: 'running' } });
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { ...event(100, 'before the outage'), group_name: 'job_events' }
+      );
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 700);
+        });
+      });
+      const readEarlier = JobsAPI.readEvents;
+      JobsAPI.readEvents = vi.fn((jobId, params) => {
+        if (params?.order_by === '-counter') {
+          return Promise.resolve({
+            data: { results: [event(102, 'then a long quiet task')] },
+          });
+        }
+        if (params?.counter__gt === 100 && params?.counter__lte === 102) {
+          return Promise.resolve({
+            data: {
+              results: [
+                event(101, 'written during the outage'),
+                event(102, 'then a long quiet task'),
+              ],
+            },
+          });
+        }
+        return readEarlier(jobId, params);
+      }) as typeof JobsAPI.readEvents;
+
+      // The relay comes back, and the job sends nothing more for a while.
+      await receive({ relay_reconnected: true });
+
+      const scroller = document.querySelector(
+        '.ascender-output-scroll'
+      ) as HTMLElement;
+      scroller.scrollTop = 1_000_000;
+      fireEvent.scroll(scroller);
+      await waitFor(() => {
+        expect(document.body.textContent).toContain(
+          'written during the outage'
+        );
+        expect(document.body.textContent).toContain('then a long quiet task');
+      });
+    });
+
     test('more saved events than a page are all read back', async () => {
       // A fast job saves far more than one page in the second this covers.
       JobsAPI.readDetail = vi

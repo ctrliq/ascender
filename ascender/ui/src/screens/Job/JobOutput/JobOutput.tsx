@@ -425,6 +425,10 @@ function JobOutput({
     // the API's, which read them when it rebuilt its rows (the reload at the
     // end of the job has any it read too early).
     let recoveryCutoff = 0;
+    // The highest counter among the socket's rows, and a count of recoveries
+    // so that a read begun before the latest one leaves its rows alone.
+    let highestShown = 0;
+    let recoveryGeneration = 0;
     // Reads every event saved from a counter up to the newest one saved when
     // recovery began, a page at a time in counter order, and merges each page
     // into the socket's rows by id. A fast job saves far more than a page in
@@ -436,7 +440,8 @@ function JobOutput({
     const mergeSavedEvents = (
       params: QSParams,
       upTo: number,
-      pagesLeft: number
+      pagesLeft: number,
+      generation: number
     ) => {
       getJobModel(job.type)
         .readEvents(job.id, {
@@ -448,7 +453,7 @@ function JobOutput({
           limit: SAVED_PAGE_SIZE,
         })
         .then(({ data }) => {
-          if (!isActive) {
+          if (!isActive || generation !== recoveryGeneration) {
             return;
           }
           const saved = (data.results ?? []) as OutputEvent[];
@@ -467,6 +472,9 @@ function JobOutput({
               .sort((x, y) => x.counter - y.counter);
           });
           const last = saved[saved.length - 1];
+          if (last && last.counter > highestShown) {
+            highestShown = last.counter;
+          }
           if (
             last &&
             last.counter < upTo &&
@@ -476,13 +484,52 @@ function JobOutput({
             mergeSavedEvents(
               { counter__gt: last.counter },
               upTo,
-              pagesLeft - 1
+              pagesLeft - 1,
+              generation
             );
           }
         })
         .catch(() => {
           // The socket's rows stay as they are; the reload at the end of the
           // job puts in anything still missing.
+        });
+    };
+    const readNewestCounter = async () => {
+      const { data } = await getJobModel(job.type).readEvents(job.id, {
+        order_by: '-counter',
+        limit: 1,
+      });
+      return (data.results?.[0] as OutputEvent | undefined)?.counter;
+    };
+    // A job that wrote output while the socket was away and has gone quiet
+    // since sends nothing to start the recovery below. Until something does,
+    // read what has been saved past the socket's rows. The recovery still
+    // runs on the first event, for any the workers sent out of order.
+    const backfillWhileQuiet = () => {
+      const from = highestShown;
+      const generation = recoveryGeneration;
+      if (!from) {
+        return;
+      }
+      readNewestCounter()
+        .then((newest) => {
+          if (
+            isActive &&
+            generation === recoveryGeneration &&
+            missedSocketEvents.current &&
+            newest !== undefined &&
+            newest > from
+          ) {
+            mergeSavedEvents(
+              { counter__gt: from },
+              newest,
+              MAX_SAVED_PAGES,
+              generation
+            );
+          }
+        })
+        .catch(() => {
+          // The status check runs again, and the recovery after it.
         });
     };
     const addBatchedEvents = () => {
@@ -519,6 +566,9 @@ function JobOutput({
         const batch = [...batchedEvents].sort((a, b) => a.counter - b.counter);
         setWsEvents(batch);
         recoveryCutoff = min;
+        highestShown = max;
+        recoveryGeneration += 1;
+        const generation = recoveryGeneration;
         jobSocketCounter.current = max;
         loadJobEvents(min);
         setCssMap((prevCssMap) => ({
@@ -530,13 +580,20 @@ function JobOutput({
         // so events numbered after these can have gone out while the socket
         // was away. Whatever is saved after the newest event read here is
         // published to the socket, which is back.
-        getJobModel(job.type)
-          .readEvents(job.id, { order_by: '-counter', limit: 1 })
-          .then(({ data }) => {
-            const newest = (data.results?.[0] as OutputEvent | undefined)
-              ?.counter;
-            if (isActive && newest !== undefined && newest >= min) {
-              mergeSavedEvents({ counter__gte: min }, newest, MAX_SAVED_PAGES);
+        readNewestCounter()
+          .then((newest) => {
+            if (
+              isActive &&
+              generation === recoveryGeneration &&
+              newest !== undefined &&
+              newest >= min
+            ) {
+              mergeSavedEvents(
+                { counter__gte: min },
+                newest,
+                MAX_SAVED_PAGES,
+                generation
+              );
             }
           })
           .catch(() => {
@@ -564,6 +621,9 @@ function JobOutput({
       }));
       if (max > jobSocketCounter.current) {
         jobSocketCounter.current = max;
+      }
+      if (max > highestShown) {
+        highestShown = max;
       }
       batchedEvents = [];
     };
@@ -596,6 +656,9 @@ function JobOutput({
         setRecoveredEnd({ finished: detail.finished, elapsed: detail.elapsed });
         setJobStatus(detail.status as typeof jobStatus);
         return;
+      }
+      if (missedSocketEvents.current) {
+        backfillWhileQuiet();
       }
       if (!isStreamLive) {
         statusTimeout = setTimeout(checkStatus, 5000);
