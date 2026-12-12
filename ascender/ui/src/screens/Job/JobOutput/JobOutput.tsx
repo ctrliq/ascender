@@ -1,7 +1,13 @@
 import type { AnyJob, DetailedError, Job, Paginated } from 'types/api';
 import type { ApiResponse } from 'api/Base';
 import type { SearchableKey } from 'components/PaginatedTable';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useLingui } from '@lingui/react/macro';
 import { useVirtualizer, defaultRangeExtractor } from '@tanstack/react-virtual';
@@ -162,6 +168,17 @@ function JobOutput({
   const fetchChildrenSummary = () => JobsAPI.readChildrenSummary(job.id);
 
   const [jobStatus, setJobStatus] = useState(job.status ?? 'waiting');
+  // The screen above learns of the end of the job from its own socket, which
+  // also misses it while a relay is away. Until it refetches the job after
+  // the output reload, everything shown here goes by the end this screen's
+  // own status check found.
+  const shownJob = useMemo(
+    () =>
+      isJobRunning(job.status) && !isJobRunning(jobStatus)
+        ? { ...job, status: jobStatus }
+        : job,
+    [job, jobStatus]
+  );
   const [forceFlatMode, setForceFlatMode] = useState(false);
   const isFlatMode =
     isJobRunning(jobStatus) || location.search.length > 1 || job.type !== 'job';
@@ -1104,20 +1121,10 @@ function JobOutput({
         <div className="ascender-job-output__header">
           <div className="ascender-job-output__header-title">
             <h1>{job.name}</h1>
-            <StatusLabel
-              status={
-                // The screen above learns of the end of the job from its own
-                // socket, which also misses it while a relay is away. Until
-                // its refetch after the output reload, show what this
-                // screen's own check found.
-                isJobRunning(job.status) && !isJobRunning(jobStatus)
-                  ? jobStatus
-                  : job.status
-              }
-            />
+            <StatusLabel status={shownJob.status} />
           </div>
           <OutputToolbar
-            job={job}
+            job={shownJob}
             jobStatus={jobStatus}
             onCancel={() => setShowCancelModal(true)}
             onDelete={deleteJob}
@@ -1129,7 +1136,7 @@ function JobOutput({
         />
         <JobOutputSearch
           qsConfig={QS_CONFIG}
-          job={job}
+          job={shownJob}
           eventRelatedSearchableKeys={eventRelatedSearchableKeys}
           eventSearchableKeys={eventSearchableKeys}
           scrollToEnd={scrollToEnd}
@@ -1251,7 +1258,7 @@ function JobOutput({
           )}
         </div>
       </CardBody>
-      {showCancelModal && isJobRunning(job.status) && (
+      {showCancelModal && isJobRunning(shownJob.status) && (
         <AlertModal
           isOpen={showCancelModal}
           variant="danger"

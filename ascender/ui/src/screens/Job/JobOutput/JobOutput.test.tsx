@@ -275,7 +275,7 @@ describe('<JobOutput />', () => {
       });
     });
 
-    test('the header shows the end of the job the check found', async () => {
+    test('the screen shows the end of the job the check found', async () => {
       // Event processing still under way, so the output reload (and the
       // refetch of the job above it) has not happened yet.
       JobsAPI.readDetail = vi.fn().mockResolvedValue({
@@ -296,6 +296,8 @@ describe('<JobOutput />', () => {
       await waitFor(() =>
         expect(within(header).getByText('Successful')).toBeInTheDocument()
       );
+      // The rest of the screen goes by the same status as the label.
+      expect(screen.getByLabelText('Search text input')).toBeEnabled();
     });
   });
 
