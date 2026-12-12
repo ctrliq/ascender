@@ -275,6 +275,68 @@ describe('<JobOutput />', () => {
       });
     });
 
+    test('events sent out of order during the outage are filled in', async () => {
+      // The callback workers each publish on their own flush, so 102 can go
+      // out while the socket is away and 101 only after it is back.
+      const event = (counter: number, stdout: string) => ({
+        ...mockJobEventsData.results[0],
+        id: 90000 + counter,
+        counter,
+        stdout,
+        start_line: counter,
+        end_line: counter + 1,
+        uuid: `uuid-${counter}`,
+      });
+      JobsAPI.readDetail = vi
+        .fn()
+        .mockResolvedValue({ data: { status: 'running' } });
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      const readEarlier = JobsAPI.readEvents;
+      JobsAPI.readEvents = vi.fn((jobId, params) =>
+        params?.counter__gte === 101
+          ? Promise.resolve({
+              data: {
+                count: 2,
+                results: [
+                  event(101, 'arrived after reconnect'),
+                  event(102, 'sent during the outage'),
+                ],
+              },
+            })
+          : readEarlier(jobId, params)
+      ) as typeof JobsAPI.readEvents;
+
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { relay_reconnected: true },
+        {
+          ...event(101, 'arrived after reconnect'),
+          group_name: 'job_events',
+        }
+      );
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 700);
+        });
+      });
+
+      expect(JobsAPI.readEvents).toHaveBeenCalledWith(
+        mockJob.id,
+        expect.objectContaining({ counter__gte: 101 })
+      );
+      // Look at the end of the output, where the socket's rows are.
+      const scroller = document.querySelector(
+        '.ascender-output-scroll'
+      ) as HTMLElement;
+      scroller.scrollTop = 1_000_000;
+      fireEvent.scroll(scroller);
+      await waitFor(() => {
+        expect(document.body.textContent).toContain('arrived after reconnect');
+        expect(document.body.textContent).toContain('sent during the outage');
+      });
+    });
+
     test('the screen shows the end of the job the check found', async () => {
       // Event processing still under way, so the output reload (and the
       // refetch of the job above it) has not happened yet.

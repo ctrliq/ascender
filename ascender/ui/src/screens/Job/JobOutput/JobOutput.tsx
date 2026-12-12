@@ -446,6 +446,39 @@ function JobOutput({
           ...newCssMap,
         }));
         batchedEvents = [];
+        // Each callback worker publishes what it has saved on its own flush,
+        // so events numbered after these can have gone out while the socket
+        // was away. Whatever is saved from here on joins the socket's rows.
+        getJobModel(job.type)
+          .readEvents(job.id, {
+            counter__gte: min,
+            order_by: 'counter',
+            page_size: 200,
+          })
+          .then(({ data }) => {
+            if (!isActive) {
+              return;
+            }
+            const saved = (data.results ?? []) as OutputEvent[];
+            let savedCssMap: Record<string, string> = {};
+            saved.forEach((event) => {
+              savedCssMap = {
+                ...savedCssMap,
+                ...getLineTextHtml(event).lineCssMap,
+              };
+            });
+            setCssMap((prevCssMap) => ({ ...prevCssMap, ...savedCssMap }));
+            setWsEvents((oldWsEvents) => {
+              const seen = new Set(oldWsEvents.map((event) => event.id));
+              return oldWsEvents
+                .concat(saved.filter((event) => !seen.has(event.id)))
+                .sort((x, y) => x.counter - y.counter);
+            });
+          })
+          .catch(() => {
+            // The socket's rows stay as they are; the reload at the end of
+            // the job puts in anything still missing.
+          });
         return;
       }
       setWsEvents((oldWsEvents) => {
