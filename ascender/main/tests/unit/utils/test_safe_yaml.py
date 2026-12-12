@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 
-from copy import deepcopy
+from copy import copy, deepcopy
 import pytest
 import yaml
-from ascender.main.utils.safe_yaml import safe_dump
+from ascender.main.utils.safe_yaml import safe_dump, SafeLoader
 
 
 @pytest.mark.parametrize('value', [None, 1, 1.5, []])
@@ -29,7 +29,7 @@ def test_kv_null_safe():
 
 
 def test_kv_null_unsafe():
-    assert safe_dump({'a': ''}, {'a': None}) == "!unsafe 'a': !unsafe ''\n"
+    assert safe_dump({'a': ''}, {'a': None}) == "!unsafe 'a': ''\n"
 
 
 def test_kv_int():
@@ -87,3 +87,74 @@ def test_deep_diff_unsafe_marking():
     deep['a'][1][0]['b']['z'] = 'not safe'
     yaml = safe_dump(deep, jt_vars)
     assert "!unsafe 'z'" in yaml
+
+
+class ReResolvingLoader(yaml.SafeLoader):
+    """Reads !unsafe values as ansible-core 2.19+ does: the tag is re-resolved from the text, ignoring the quoting"""
+
+    def construct_yaml_unsafe(self, node):
+        copied = copy(node)
+        copied.tag = self.resolve(type(node), node.value, (True, False))
+        return self.construct_object(copied, deep=True)
+
+
+ReResolvingLoader.add_constructor('!unsafe', ReResolvingLoader.construct_yaml_unsafe)
+
+
+@pytest.mark.parametrize(
+    'value',
+    [
+        '',
+        '~',
+        'null',
+        'true',
+        'No',
+        'on',
+        '123',
+        '0123',
+        '0x1F',
+        '1_000',
+        '1:30',
+        '1.5',
+        '.inf',
+        '2026-01-01',
+        '2026-13-45',
+        '<<',
+        '=',
+        '!',
+        '&',
+        '*',
+        'true\n',
+    ],
+)
+def test_strings_that_look_like_other_types_stay_strings(value):
+    dumped = safe_dump({'a': value, value: [value]})
+    assert yaml.load(dumped, Loader=ReResolvingLoader) == {'a': value, value: [value]}
+
+
+@pytest.mark.parametrize(
+    'value',
+    [
+        '{{ 7 * 7 }}',
+        '{% raw %}',
+        '{# comment #}',
+        '123{{ x }}',
+        'true\n{{ x }}',
+        '2026-01-01 {{ x }}',
+        '#jinja2: variable_start_string:"[["',
+        'hello',
+        ' 123',
+        '0o17',
+    ],
+)
+def test_other_strings_stay_unsafe(value):
+    dumped = safe_dump({'a': value})
+    assert dumped.startswith("!unsafe 'a': !unsafe ")
+    assert yaml.load(dumped, Loader=ReResolvingLoader) == {'a': value}
+
+
+def test_strings_that_look_like_other_types_are_not_unsafe_on_older_cores():
+    # Without the tag they load as plain (trusted) strings; this is only safe because none can hold Jinja
+    loaded = yaml.load(safe_dump({'a': '123'}), Loader=SafeLoader)
+    assert loaded == {'a': '123'}
+    assert not hasattr(loaded['a'], '__UNSAFE__')
