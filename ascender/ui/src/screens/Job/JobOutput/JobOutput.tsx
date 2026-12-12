@@ -421,16 +421,23 @@ function JobOutput({
     // the new socket. They can take a while: the other nodes relay a group
     // only once they have heard that this one wants it.
     let isStreamLive = true;
-    // Reads every event saved from a counter on, a page at a time in counter
-    // order, and merges each page into the socket's rows by id. A fast job
-    // saves far more than a page in the second or so this covers. Each page
-    // starts after the last counter read, so an event a slower worker saves
-    // late cannot shift a page boundary and be skipped: it is published on
-    // the socket once saved.
-    const mergeSavedEvents = (params: QSParams, pagesLeft: number) => {
+    // Reads every event saved from a counter up to the newest one saved when
+    // recovery began, a page at a time in counter order, and merges each page
+    // into the socket's rows by id. A fast job saves far more than a page in
+    // the second or so this covers. Each page starts after the last counter
+    // read, so an event a slower worker saves late cannot shift a page
+    // boundary and be skipped: it is published on the socket once saved. The
+    // upper bound keeps a busy job's new events, which the socket brings
+    // anyway, from keeping every page full.
+    const mergeSavedEvents = (
+      params: QSParams,
+      upTo: number,
+      pagesLeft: number
+    ) => {
       getJobModel(job.type)
         .readEvents(job.id, {
           ...params,
+          counter__lte: upTo,
           order_by: 'counter',
           page_size: SAVED_PAGE_SIZE,
         })
@@ -454,8 +461,17 @@ function JobOutput({
               .sort((x, y) => x.counter - y.counter);
           });
           const last = saved[saved.length - 1];
-          if (last && saved.length === SAVED_PAGE_SIZE && pagesLeft > 1) {
-            mergeSavedEvents({ counter__gt: last.counter }, pagesLeft - 1);
+          if (
+            last &&
+            last.counter < upTo &&
+            saved.length === SAVED_PAGE_SIZE &&
+            pagesLeft > 1
+          ) {
+            mergeSavedEvents(
+              { counter__gt: last.counter },
+              upTo,
+              pagesLeft - 1
+            );
           }
         })
         .catch(() => {
@@ -496,8 +512,20 @@ function JobOutput({
         batchedEvents = [];
         // Each callback worker publishes what it has saved on its own flush,
         // so events numbered after these can have gone out while the socket
-        // was away. Whatever is saved from here on joins the socket's rows.
-        mergeSavedEvents({ counter__gte: min }, MAX_SAVED_PAGES);
+        // was away. Whatever is saved after the newest event read here is
+        // published to the socket, which is back.
+        getJobModel(job.type)
+          .readEvents(job.id, { order_by: '-counter', page_size: 1 })
+          .then(({ data }) => {
+            const newest = (data.results?.[0] as OutputEvent | undefined)
+              ?.counter;
+            if (isActive && newest !== undefined && newest >= min) {
+              mergeSavedEvents({ counter__gte: min }, newest, MAX_SAVED_PAGES);
+            }
+          })
+          .catch(() => {
+            // As above: the reload at the end of the job fills any gap.
+          });
         return;
       }
       setWsEvents((oldWsEvents) => {

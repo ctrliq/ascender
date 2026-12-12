@@ -295,8 +295,16 @@ describe('<JobOutput />', () => {
       renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
       await waitForLoaded();
       const readEarlier = JobsAPI.readEvents;
-      JobsAPI.readEvents = vi.fn((jobId, params) =>
-        params?.counter__gte === 101
+      JobsAPI.readEvents = vi.fn((jobId, params) => {
+        if (params?.order_by === '-counter') {
+          return Promise.resolve({
+            data: {
+              count: 102,
+              results: [event(102, 'sent during the outage')],
+            },
+          });
+        }
+        return params?.counter__gte === 101 && params?.counter__lte === 102
           ? Promise.resolve({
               data: {
                 count: 2,
@@ -306,8 +314,8 @@ describe('<JobOutput />', () => {
                 ],
               },
             })
-          : readEarlier(jobId, params)
-      ) as typeof JobsAPI.readEvents;
+          : readEarlier(jobId, params);
+      }) as typeof JobsAPI.readEvents;
 
       await receive(
         { groups_current: ['job_events-2'] },
@@ -351,6 +359,14 @@ describe('<JobOutput />', () => {
         event(101 + i, `line ${101 + i}`)
       );
       JobsAPI.readEvents = vi.fn((jobId, params) => {
+        if (params?.order_by === '-counter') {
+          return Promise.resolve({
+            data: {
+              count: 301,
+              results: [event(301, 'beyond the first page')],
+            },
+          });
+        }
         if (params?.counter__gte === 101) {
           return Promise.resolve({ data: { count: 201, results: firstPage } });
         }
@@ -385,6 +401,68 @@ describe('<JobOutput />', () => {
       await waitFor(() =>
         expect(document.body.textContent).toContain('beyond the first page')
       );
+    });
+
+    test('saved events are read only up to the newest one at recovery', async () => {
+      // A busy job keeps saving: every page past the cutoff comes back full.
+      JobsAPI.readDetail = vi
+        .fn()
+        .mockResolvedValue({ data: { status: 'running' } });
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      const readEarlier = JobsAPI.readEvents;
+      const fullPage = (from: number) =>
+        Array.from({ length: 200 }, (_, i) =>
+          event(from + i, `line ${from + i}`)
+        );
+      JobsAPI.readEvents = vi.fn((jobId, params) => {
+        if (params?.order_by === '-counter') {
+          return Promise.resolve({
+            data: { count: 450, results: [event(450, 'line 450')] },
+          });
+        }
+        if (params?.counter__gte === 101) {
+          return Promise.resolve({
+            data: { count: 900, results: fullPage(101) },
+          });
+        }
+        if (typeof params?.counter__gt === 'number') {
+          const from = params.counter__gt + 1;
+          const results = fullPage(from).filter(
+            (e) =>
+              params.counter__lte === undefined ||
+              e.counter <= Number(params.counter__lte)
+          );
+          return Promise.resolve({ data: { count: 900, results } });
+        }
+        return readEarlier(jobId, params);
+      }) as typeof JobsAPI.readEvents;
+
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { relay_reconnected: true },
+        { ...event(101, 'line 101'), group_name: 'job_events' }
+      );
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 700);
+        });
+      });
+
+      const pages = vi
+        .mocked(JobsAPI.readEvents)
+        .mock.calls.filter(
+          ([, params]) =>
+            params?.order_by === 'counter' && params.counter__lt === undefined
+        );
+      // 101-300, then 301-450: nothing past the newest event at recovery.
+      expect(pages.map(([, params]) => params?.counter__gt)).toEqual([
+        undefined,
+        300,
+      ]);
+      pages.forEach(([, params]) => {
+        expect(params?.counter__lte).toBe(450);
+      });
     });
 
     test('the screen shows the end of the job the check found', async () => {
