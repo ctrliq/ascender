@@ -7,6 +7,13 @@ __all__ = ['safe_dump', 'SafeLoader']
 class SafeStringDumper(yaml.SafeDumper):
     def represent_data(self, value):
         if isinstance(value, str):
+            # ansible-core 2.19+ ignores quoting under !unsafe and re-resolves the tag from the text, so
+            # '' became None, '0123' the int 83 and '1:30' the int 90, and '=' or '2026-13-45' failed to load.
+            # Text that YAML would resolve as another type (null, bool, int, float, timestamp, merge, value,
+            # or a lone !, & or *) is matched by anchored patterns with no room for '{', '%' or '#', so it
+            # cannot carry Jinja; leave it untagged and the emitter quotes it, which every core loads as a str.
+            if self.resolve(yaml.ScalarNode, value, (True, False)) != self.DEFAULT_SCALAR_TAG:
+                return self.represent_scalar(self.DEFAULT_SCALAR_TAG, value)
             return self.represent_scalar('!unsafe', value)
         return super(SafeStringDumper, self).represent_data(value)
 
