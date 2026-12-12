@@ -472,11 +472,15 @@
     // A dropped socket (the web server restarting) is opened again, a
     // second later and backing off to 30 s while it keeps failing. What
     // changed while it was down never arrives, so once the new socket is
-    // subscribed the page is fetched again. A server that refused the user
-    // ({"close": true}: signed out, or too many sockets) is not retried.
-    var backoff = 1000, connected = false, refused = false;
+    // subscribed the page is fetched again: whenever the subscribing socket
+    // is not the page's first, even when none before it got as far as
+    // subscribing (the server went away just after rendering the page). A
+    // server that refused the user ({"close": true}: signed out, or too many
+    // sockets) is not retried.
+    var backoff = 1000, opened = 0, refused = false;
     function connect() {
       var ws;
+      opened++;
       try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/websocket/'); } catch (e) { return; }
       ws.onmessage = function (e) { onMessage(ws, e); };
       ws.onclose = function () {
@@ -489,7 +493,7 @@
       var d; try { d = JSON.parse(e.data); } catch (err) { return; }
       if (d.close) { refused = true; return; }
       if (d.accept) { ws.send(JSON.stringify({ xrftoken: window.ASCENDER.csrf, groups: { jobs: ['status_changed'], inventories: ['status_changed'] } })); return; }
-      if (d.groups_current) { backoff = 1000; if (connected) schedule(); connected = true; return; }
+      if (d.groups_current) { backoff = 1000; if (opened > 1) schedule(); return; }
       if (d.group_name !== 'jobs' && d.group_name !== 'inventories') return;
       // job-finished: a playbook run's end, when its host summaries (a
       // host's recent jobs) are in place; the message names no hosts.
