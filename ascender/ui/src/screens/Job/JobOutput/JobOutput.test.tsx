@@ -347,6 +347,62 @@ describe('<JobOutput />', () => {
       });
     });
 
+    test('a late event from below the recovery cutoff stays with the API rows', async () => {
+      JobsAPI.readDetail = vi
+        .fn()
+        .mockResolvedValue({ data: { status: 'running' } });
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      const readEarlier = JobsAPI.readEvents;
+      JobsAPI.readEvents = vi.fn((jobId, params) => {
+        if (params?.order_by === '-counter') {
+          return Promise.resolve({
+            data: { results: [event(101, 'arrived after reconnect')] },
+          });
+        }
+        if (params?.counter__gte === 101) {
+          return Promise.resolve({
+            data: { results: [event(101, 'arrived after reconnect')] },
+          });
+        }
+        return readEarlier(jobId, params);
+      }) as typeof JobsAPI.readEvents;
+
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { relay_reconnected: true },
+        { ...event(101, 'arrived after reconnect'), group_name: 'job_events' }
+      );
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 700);
+        });
+      });
+      // A slower callback worker publishes 100 after the recovery began. The
+      // API rows, read below 101, are where it belongs.
+      await receive({
+        ...event(100, 'late from below the cutoff'),
+        group_name: 'job_events',
+      });
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 700);
+        });
+      });
+
+      const scroller = document.querySelector(
+        '.ascender-output-scroll'
+      ) as HTMLElement;
+      scroller.scrollTop = 1_000_000;
+      fireEvent.scroll(scroller);
+      await waitFor(() =>
+        expect(document.body.textContent).toContain('arrived after reconnect')
+      );
+      expect(document.body.textContent).not.toContain(
+        'late from below the cutoff'
+      );
+    });
+
     test('more saved events than a page are all read back', async () => {
       // A fast job saves far more than one page in the second this covers.
       JobsAPI.readDetail = vi

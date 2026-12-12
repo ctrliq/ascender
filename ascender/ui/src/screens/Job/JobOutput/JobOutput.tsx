@@ -421,6 +421,10 @@ function JobOutput({
     // the new socket. They can take a while: the other nodes relay a group
     // only once they have heard that this one wants it.
     let isStreamLive = true;
+    // Where the socket's rows began at the last recovery: events below it are
+    // the API's, which read them when it rebuilt its rows (the reload at the
+    // end of the job has any it read too early).
+    let recoveryCutoff = 0;
     // Reads every event saved from a counter up to the newest one saved when
     // recovery began, a page at a time in counter order, and merges each page
     // into the socket's rows by id. A fast job saves far more than a page in
@@ -482,6 +486,15 @@ function JobOutput({
         });
     };
     const addBatchedEvents = () => {
+      // The callback workers publish up to a second out of order, so one
+      // from below the cutoff can still turn up after a recovery: added
+      // here, it would repeat an API row or sit after later ones.
+      batchedEvents = batchedEvents.filter(
+        (event) => event.counter >= recoveryCutoff
+      );
+      if (!batchedEvents.length) {
+        return;
+      }
       let min = 0;
       let max = 0;
       let newCssMap: Record<string, string> = {};
@@ -505,6 +518,7 @@ function JobOutput({
         missedSocketEvents.current = false;
         const batch = [...batchedEvents].sort((a, b) => a.counter - b.counter);
         setWsEvents(batch);
+        recoveryCutoff = min;
         jobSocketCounter.current = max;
         loadJobEvents(min);
         setCssMap((prevCssMap) => ({
