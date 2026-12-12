@@ -338,16 +338,23 @@ describe('<JobOutput />', () => {
     });
 
     test('the screen shows the end of the job the check found', async () => {
-      // Event processing still under way, so the output reload (and the
-      // refetch of the job above it) has not happened yet.
-      JobsAPI.readDetail = vi.fn().mockResolvedValue({
-        data: {
-          status: 'successful',
-          finished: '2026-12-12T06:00:42Z',
-          elapsed: 42,
-          event_processing_finished: false,
-        },
-      });
+      const finished = {
+        status: 'successful',
+        finished: '2026-12-12T06:00:42Z',
+        elapsed: 42,
+      };
+      JobsAPI.readDetail = vi
+        .fn()
+        // The reconnect check: event processing is still under way, so the
+        // output reload (and the parent's refetch) has not happened yet.
+        .mockResolvedValueOnce({
+          data: { ...finished, event_processing_finished: false },
+        })
+        // The poll for event processing that follows has to end within this
+        // test: a retry left running outlives it and finds the mock reset.
+        .mockResolvedValue({
+          data: { ...finished, event_processing_finished: true },
+        });
       renderWithContexts(
         <JobOutput
           job={{ ...mockJob, status: 'running', finished: null, elapsed: '0' }}
@@ -371,6 +378,8 @@ describe('<JobOutput />', () => {
       // clock stops at how long the job ran.
       expect(screen.getByLabelText('Search text input')).toBeEnabled();
       expect(screen.getByText('00:00:42')).toBeInTheDocument();
+      // The check, then the poll's one call that finds processing done.
+      await waitFor(() => expect(JobsAPI.readDetail).toHaveBeenCalledTimes(2));
     });
   });
 
