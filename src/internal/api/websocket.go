@@ -356,6 +356,24 @@ func (h *wsHub) removeAll(c *wsConn) {
 	}
 }
 
+// closeSubscribed closes every socket subscribed to a group, with code,
+// and returns how many it closed. A socket that has not subscribed is left
+// open: it is owed nothing.
+func (h *wsHub) closeSubscribed(code uint16) int {
+	h.mu.Lock()
+	conns := map[*wsConn]struct{}{}
+	for _, m := range h.groups {
+		for c := range m {
+			conns[c] = struct{}{}
+		}
+	}
+	h.mu.Unlock()
+	for c := range conns {
+		c.closeWith(code)
+	}
+	return len(conns)
+}
+
 func (h *wsHub) members(group string) []*wsConn {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -583,6 +601,16 @@ func (s *Server) ListenWebsocket(ctx context.Context) {
 			conn.Release()
 			time.Sleep(5 * time.Second)
 			continue
+		}
+		// What was published while this process was not listening (the
+		// listening connection was lost, or a socket subscribed before the
+		// first LISTEN) never reaches its subscribers, and their sockets
+		// stayed up, so nothing tells them. They are closed with 1012
+		// (service restart): the UI opens a new socket and fetches what it
+		// shows again. Closed only now that LISTEN is in place, so what is
+		// published after their reconnect is heard.
+		if n := hub().closeSubscribed(1012); n > 0 {
+			s.Log.WarnContext(ctx, fmt.Sprintf("websocket listener reconnected: closed %d subscribed sockets so their clients catch up", n), extlog.LoggerAttr, extlog.BroadcastWebsocketLogger)
 		}
 		for ctx.Err() == nil {
 			n, err := conn.Conn().WaitForNotification(ctx)

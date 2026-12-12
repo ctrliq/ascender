@@ -1285,18 +1285,35 @@
       var ws = null, wsLive = false;
       var wsMatch = liveURL.match(/\/jobs\/(\w+)\/(\d+)\/output\/live/);
       var wsGroup = wsMatch && { playbook: 'job_events', command: 'ad_hoc_command_events', project: 'project_update_events', inventory: 'inventory_update_events', management: 'system_job_events' }[wsMatch[1]];
+      // A dropped socket (the web server restarting) is opened again while
+      // the job runs, a second later and backing off to 30 s; until then the
+      // polls come every 1.5 s. Nothing is lost in between: each poll reads
+      // from the last counter shown, and one is made as soon as the new
+      // socket is subscribed. A server that refused the user is not retried.
+      var wsBackoff = 1000, wsRefused = false;
+      function wsConnect() {
+        var sock;
+        try { sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/websocket/'); } catch (e) { return; }
+        ws = sock;
+        sock.onmessage = function (e) {
+          var d; try { d = JSON.parse(e.data); } catch (err) { return; }
+          if (d.close) { wsRefused = true; return; }
+          if (d.accept) { var groups = { jobs: ['status_changed', 'summary'] }; groups[wsGroup] = [wsJob]; sock.send(JSON.stringify({ xrftoken: window.ASCENDER.csrf, groups: groups })); return; }
+          if (d.groups_current) { wsLive = d.groups_current.indexOf(wsGroup + '-' + wsJob) >= 0; wsBackoff = 1000; schedule(150); return; }
+          if ((d.group_name === wsGroup) || (d.group_name === 'jobs' && d.unified_job_id === wsJob)) schedule(150);
+        };
+        sock.onclose = function () {
+          wsLive = false;
+          // Closed by the page once the job is done (ws is then null).
+          if (ws !== sock || wsRefused || !running) return;
+          ws = null;
+          setTimeout(function () { if (running && !ws) wsConnect(); }, wsBackoff);
+          wsBackoff = Math.min(wsBackoff * 2, 30000);
+        };
+      }
       if (wsGroup && window.WebSocket && running) {
         var wsJob = parseInt(wsMatch[2], 10);
-        try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/websocket/'); } catch (e) { ws = null; }
-        if (ws) {
-          ws.onmessage = function (e) {
-            var d; try { d = JSON.parse(e.data); } catch (err) { return; }
-            if (d.accept) { var groups = { jobs: ['status_changed', 'summary'] }; groups[wsGroup] = [wsJob]; ws.send(JSON.stringify({ xrftoken: window.ASCENDER.csrf, groups: groups })); return; }
-            if (d.groups_current) { wsLive = d.groups_current.indexOf(wsGroup + '-' + wsJob) >= 0; return; }
-            if ((d.group_name === wsGroup) || (d.group_name === 'jobs' && d.unified_job_id === wsJob)) schedule(150);
-          };
-          ws.onclose = function () { wsLive = false; };
-        }
+        wsConnect();
       }
       if (follow) scrollEnd();
       schedule(1000);

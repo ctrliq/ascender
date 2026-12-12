@@ -668,19 +668,27 @@
     live.classList.toggle('is-live', on);
     liveText.textContent = on ? t('Live') : t('Reconnecting...');
   }
-  var backoff = 1000;
+  // A server that refused the user ({"close": true}: signed out, or too many
+  // sockets) is not retried.
+  var backoff = 1000, opened = 0, refused = false;
   function connect() {
     var ws;
+    opened++;
     try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/websocket/'); } catch (e) { return; }
     ws.onmessage = function (e) {
       var d; try { d = JSON.parse(e.data); } catch (err) { return; }
+      if (d.close) { refused = true; return; }
       if (d.accept) {
         ws.send(JSON.stringify({ xrftoken: (window.ASCENDER || {}).csrf, groups: { jobs: ['status_changed'] } }));
         setLive(true); backoff = 1000; return;
       }
+      // Not the first socket: what changed while none was subscribed never
+      // arrives (the first may have failed before subscribing), so the
+      // picture is read again now this one is.
+      if (d.groups_current) { if (opened > 1) soon(); return; }
       if (d.group_name === 'jobs' && d.type !== 'workflow_job' && d.type !== 'workflow_approval') soon();
     };
-    ws.onclose = function () { setLive(false); setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 30000); };
+    ws.onclose = function () { setLive(false); if (refused) return; setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 30000); };
   }
 
   try { var w = localStorage.getItem('jobRadar.window'); if (w !== null && windowSel.querySelector('option[value="' + w + '"]')) windowSel.value = w; } catch (e) { /* no storage */ }

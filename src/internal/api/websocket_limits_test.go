@@ -101,3 +101,33 @@ func TestWebsocketPerUserLimit(t *testing.T) {
 		t.Error("refused after a socket closed")
 	}
 }
+
+// A listener that comes back closes the subscribed sockets, which missed
+// what was published while it was away, and leaves the others open.
+func TestWebsocketListenerReconnectClosesSubscribers(t *testing.T) {
+	h := &wsHub{groups: map[string]map[*wsConn]struct{}{}}
+	a, _ := pipeConn(t)
+	b, _ := pipeConn(t)
+	idle, _ := pipeConn(t)
+	h.add(a, "jobs-status_changed")
+	h.add(a, "job_events-1")
+	h.add(b, "job_events-1")
+	if n := h.closeSubscribed(1012); n != 2 {
+		t.Fatalf("closed %d sockets, want 2", n)
+	}
+	for name, c := range map[string]*wsConn{"a": a, "b": b} {
+		select {
+		case <-c.done:
+		default:
+			t.Errorf("%s left open", name)
+		}
+		if got := <-c.send; string(got) != string(wsFrame(0x8, []byte{0x03, 0xf4})) {
+			t.Errorf("%s: close frame %x", name, got)
+		}
+	}
+	select {
+	case <-idle.done:
+		t.Error("an unsubscribed socket was closed")
+	default:
+	}
+}

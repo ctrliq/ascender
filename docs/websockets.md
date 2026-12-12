@@ -124,7 +124,12 @@ Delivery is best effort, as it was in the old implementation:
   never do.
 - If a web process loses its listening connection it acquires a new one
   (retrying every five seconds while the database is unreachable).
-  Notifications sent in the meantime are not replayed to its clients.
+  Notifications sent in the meantime are not replayed. Instead, once it is
+  listening again, it closes every socket that is subscribed to a group,
+  with code 1012 (service restart), and logs a warning saying how many. The
+  Ascender UI opens a new socket and fetches what its page shows again (see
+  the end of this document); another client should do the same. Sockets
+  that have not subscribed are left open.
 - A job event whose row cannot be read back is skipped.
 
 Failures to publish are logged under the `broadcast_websocket` logger
@@ -248,6 +253,7 @@ anything.
 | 1009 | A client message larger than 1 MiB. |
 | 1002 | A protocol error: an unknown opcode, or a control frame that is fragmented or longer than 125 bytes. |
 | 1011 | A text message that is not a JSON object, a `groups` value that is not an object, or an event id that is not an integer. |
+| 1012 | The web process lost its listening database connection and has it again: the socket may have missed messages (see [Delivery guarantees](#delivery-guarantees)). |
 
 A `groups` entry whose value is not a list is answered with
 `{"error": "access denied to channel"}` and the whole message is ignored.
@@ -335,3 +341,17 @@ client or operator may notice the following:
   inserted and rows pushed off the page are removed. A selected row is
   never removed; the rows wait for a render that still lists it. The item
   count in the pagination is not updated.
+- The Ascender UI opens a dropped socket again (on a web process
+  restarting, say), a second later and backing off to 30 seconds while
+  attempts fail, unless the server refused the user with `{"close": true}`.
+  The old UI did this only on the job output page, where every reconnect
+  left another socket open. Messages sent while the socket was down are not
+  replayed, so once the new socket is subscribed the page catches up: the
+  lists and Details tabs above are fetched again, and the output page
+  fetches the lines after the last one it shows (it does that every 1.5
+  seconds while the socket is down too, so a job that ends in the meantime
+  is still seen to end). The job radar reconnects the same way and reads
+  its picture again. Because every web process hears every notification,
+  the new socket receives messages as soon as it is subscribed; the old
+  application's wait for the other nodes' relays to reconnect does not
+  arise.
