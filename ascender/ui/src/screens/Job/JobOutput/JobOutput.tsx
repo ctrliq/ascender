@@ -692,6 +692,25 @@ function JobOutput({
       checkStatus();
     };
 
+    // The rows the API gave as the page opened end at the newest event saved
+    // then. Until the socket brings one, that is where a backfill after an
+    // outage starts: without it, a job quiet since the page opened would
+    // show nothing it wrote during the outage.
+    readNewestCounter()
+      .then((newest) => {
+        if (
+          isActive &&
+          !highestShown &&
+          !missedSocketEvents.current &&
+          newest !== undefined
+        ) {
+          highestShown = newest;
+        }
+      })
+      .catch(() => {
+        // Then only a socket event sets the starting point, as before.
+      });
+
     // The socket has to be held on to, so that the cleanup below can close
     // it: left open, the connection outlived the screen.
     const jobSocket = connectJobSocket(

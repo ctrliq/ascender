@@ -516,6 +516,54 @@ describe('<JobOutput />', () => {
       });
     });
 
+    test('output written during the outage shows when the socket had sent nothing', async () => {
+      // The page opened on a quiet job: its rows all came from the API (the
+      // fixture's events, all below 101).
+      JobsAPI.readDetail = vi
+        .fn()
+        .mockResolvedValue({ data: { status: 'running' } });
+      renderWithContexts(<JobOutput job={{ ...mockJob, status: 'running' }} />);
+      await waitForLoaded();
+      await receive({ groups_current: ['job_events-2'] });
+      const readEarlier = JobsAPI.readEvents;
+      JobsAPI.readEvents = vi.fn((jobId, params) => {
+        if (params?.order_by === '-counter') {
+          return Promise.resolve({
+            data: { results: [event(102, 'then a long quiet task')] },
+          });
+        }
+        if (
+          typeof params?.counter__gt === 'number' &&
+          params.counter__gt < 101 &&
+          params.counter__lte === 102
+        ) {
+          return Promise.resolve({
+            data: {
+              results: [
+                event(101, 'written during the outage'),
+                event(102, 'then a long quiet task'),
+              ],
+            },
+          });
+        }
+        return readEarlier(jobId, params);
+      }) as typeof JobsAPI.readEvents;
+
+      await receive({ relay_reconnected: true });
+
+      const scroller = document.querySelector(
+        '.ascender-output-scroll'
+      ) as HTMLElement;
+      scroller.scrollTop = 1_000_000;
+      fireEvent.scroll(scroller);
+      await waitFor(() => {
+        expect(document.body.textContent).toContain(
+          'written during the outage'
+        );
+        expect(document.body.textContent).toContain('then a long quiet task');
+      });
+    });
+
     test('more saved events than a page are all read back', async () => {
       // A fast job saves far more than one page in the second this covers.
       JobsAPI.readDetail = vi
@@ -625,8 +673,13 @@ describe('<JobOutput />', () => {
           ([, params]) =>
             params?.order_by === 'counter' && params.counter__lt === undefined
         );
-      // 101-300, then 301-450: nothing past the newest event at recovery.
-      expect(pages.map(([, params]) => params?.counter__gt)).toEqual([
+      // The reconnect check's backfill reads from where the page's rows
+      // ended; the recovery on the first event then reads 101-300 and
+      // 301-450: nothing past the newest event at recovery.
+      const recoveryPages = pages.slice(
+        pages.findIndex(([, params]) => params?.counter__gte === 101)
+      );
+      expect(recoveryPages.map(([, params]) => params?.counter__gt)).toEqual([
         undefined,
         300,
       ]);
