@@ -46,6 +46,8 @@ export interface ConfigValue {
   /** Where manual projects live on disk, and the paths already taken. */
   project_base_dir?: string;
   project_local_paths?: string[];
+  /** Whether running jobs' output streams to the browser as it happens. */
+  ui_live_updates_enabled?: boolean;
   /** The system settings, whose shape is whatever the API returns. */
   systemConfig?: Record<string, unknown>;
   [key: string]: unknown;

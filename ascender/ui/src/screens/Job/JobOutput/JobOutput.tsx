@@ -21,6 +21,7 @@ import ErrorDetail from 'components/ErrorDetail';
 import StatusLabel from 'components/StatusLabel';
 import { JobsAPI } from 'api';
 import { UNATTENDED_REQUEST } from 'api/Base';
+import { useConfig } from 'contexts/Config';
 
 import { getJobModel, isJobRunning } from 'util/jobs';
 import useRequest, { useDismissableError } from 'hooks/useRequest';
@@ -156,6 +157,11 @@ function JobOutput({
   // Set when the socket had to be replaced: what the job sent in between never
   // arrived, and only the API has it.
   const missedSocketEvents = useRef(false);
+  // With live updates turned off the server sends a running job's output to
+  // nobody, to spare a large cluster the load: recovering it from the API
+  // after a reconnect would undo that. Older servers leave it out: on.
+  const { ui_live_updates_enabled: liveUpdatesSetting } = useConfig();
+  const liveUpdates = liveUpdatesSetting !== false;
   const outputRef = useRef<HTMLDivElement>(null);
   const totalRowsRef = useRef(0);
   const scrollToEndTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -571,7 +577,7 @@ function JobOutput({
           ...lineCssMap,
         };
       });
-      if (missedSocketEvents.current) {
+      if (missedSocketEvents.current && liveUpdates) {
         // The first events since the socket came back. Everything before them
         // is read again from the API, which has the ones the socket missed,
         // and they start the socket's share of the rows afresh.
@@ -670,7 +676,7 @@ function JobOutput({
         setJobStatus(detail.status as typeof jobStatus);
         return;
       }
-      if (missedSocketEvents.current) {
+      if (missedSocketEvents.current && liveUpdates) {
         backfillWhileQuiet();
       }
       if (!isStreamLive) {
@@ -696,20 +702,22 @@ function JobOutput({
     // then. Until the socket brings one, that is where a backfill after an
     // outage starts: without it, a job quiet since the page opened would
     // show nothing it wrote during the outage.
-    readNewestCounter()
-      .then((newest) => {
-        if (
-          isActive &&
-          !highestShown &&
-          !missedSocketEvents.current &&
-          newest !== undefined
-        ) {
-          highestShown = newest;
-        }
-      })
-      .catch(() => {
-        // Then only a socket event sets the starting point, as before.
-      });
+    if (liveUpdates) {
+      readNewestCounter()
+        .then((newest) => {
+          if (
+            isActive &&
+            !highestShown &&
+            !missedSocketEvents.current &&
+            newest !== undefined
+          ) {
+            highestShown = newest;
+          }
+        })
+        .catch(() => {
+          // Then only a socket event sets the starting point, as before.
+        });
+    }
 
     // The socket has to be held on to, so that the cleanup below can close
     // it: left open, the connection outlived the screen.
@@ -750,7 +758,7 @@ function JobOutput({
       setIsMonitoringWebsocket(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isJobRunning(jobStatus), pollForEventsProcessed]);
+  }, [isJobRunning(jobStatus), pollForEventsProcessed, liveUpdates]);
 
   useEffect(() => {
     if (isFollowModeEnabled) {

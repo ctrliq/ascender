@@ -564,6 +564,47 @@ describe('<JobOutput />', () => {
       });
     });
 
+    test('with live updates off, a reconnect reads no output back', async () => {
+      // The server sends a running job's output to nobody: reading it from
+      // the API instead would undo the setting. Only the status check runs.
+      JobsAPI.readDetail = vi
+        .fn()
+        .mockResolvedValue({ data: { status: 'running' } });
+      renderWithContexts(
+        <JobOutput job={{ ...mockJob, status: 'running' }} />,
+        {
+          context: { config: { ui_live_updates_enabled: false } },
+        }
+      );
+      await waitForLoaded();
+      await receive(
+        { groups_current: ['job_events-2'] },
+        { ...event(100, 'a task header'), group_name: 'job_events' }
+      );
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 700);
+        });
+      });
+      vi.mocked(JobsAPI.readEvents).mockClear();
+
+      await receive(
+        { relay_reconnected: true },
+        { ...event(101, 'the next task header'), group_name: 'job_events' }
+      );
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 700);
+        });
+      });
+
+      expect(JobsAPI.readDetail).toHaveBeenCalledWith(
+        mockJob.id,
+        UNATTENDED_REQUEST
+      );
+      expect(JobsAPI.readEvents).not.toHaveBeenCalled();
+    });
+
     test('more saved events than a page are all read back', async () => {
       // A fast job saves far more than one page in the second this covers.
       JobsAPI.readDetail = vi
