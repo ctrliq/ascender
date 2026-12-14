@@ -2,7 +2,7 @@ import type { QSParams } from 'util/qs';
 import type { Credential, Paginated, ProjectUpdate } from '../../types/api';
 import Base from '../Base';
 import RunnableMixin from '../mixins/Runnable.mixin';
-import type { Http } from '../Base';
+import type { Http, RequestConfig } from '../Base';
 
 class ProjectUpdates extends RunnableMixin(Base) {
   constructor(http?: Http) {
@@ -16,8 +16,8 @@ class ProjectUpdates extends RunnableMixin(Base) {
     return super.read<T>(params);
   }
 
-  readDetail<T = ProjectUpdate>(id: number | string) {
-    return super.readDetail<T>(id);
+  readDetail<T = ProjectUpdate>(id: number | string, config?: RequestConfig) {
+    return super.readDetail<T>(id, config);
   }
 
   create<T = ProjectUpdate>(data?: unknown) {

@@ -1,6 +1,6 @@
 import type { Mock } from 'vitest';
 import type { ApiError, Http } from './Base';
-import Base from './Base';
+import Base, { UNATTENDED_REQUEST } from './Base';
 
 /** Only the members mockFetchResponse is ever handed, all of them optional. */
 interface FetchResponseOverrides {
@@ -86,6 +86,14 @@ describe('Base', () => {
     expect(mockHttp.get.mock.calls[2]?.[0]).toEqual(`${mockBaseURL}`);
     expect(mockHttp.get.mock.calls[2]?.[1]).toEqual({
       params: { foo: ['bar', 'baz'] },
+    });
+  });
+
+  test('readDetail passes request options on', async () => {
+    await BaseAPI.readDetail(1, UNATTENDED_REQUEST);
+
+    expect(mockHttp.get).toHaveBeenCalledWith(`${mockBaseURL}1/`, {
+      headers: { 'X-WS-Session-Quiet': '1' },
     });
   });
 

@@ -191,6 +191,9 @@ class ApiV2ConfigView(APIView):
             time_zone=settings.TIME_ZONE,
             version=get_ascender_version(),
             become_methods=PRIVILEGE_ESCALATION_METHODS,
+            # The UI settings are for administrators to read, but every job
+            # viewer has to know whether output streams live.
+            ui_live_updates_enabled=settings.UI_LIVE_UPDATES_ENABLED,
         )
 
         # If LDAP is enabled, user_ldap_fields will return a list of field

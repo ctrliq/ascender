@@ -6,7 +6,7 @@ import type {
   RelaunchConfig,
   UnifiedJob,
 } from '../../types/api';
-import type { BaseConstructor } from '../Base';
+import type { BaseConstructor, RequestConfig } from '../Base';
 
 const Runnable = <T extends BaseConstructor>(parent: T) =>
   class extends parent {
@@ -30,10 +30,17 @@ const Runnable = <T extends BaseConstructor>(parent: T) =>
       return this.http.get<RelaunchConfig>(endpoint);
     }
 
-    readEvents(id: number | string, params: QSParams = {}) {
+    readEvents(
+      id: number | string,
+      params: QSParams = {},
+      config?: RequestConfig
+    ) {
       const endpoint = `${this.baseUrl}${id}${this.jobEventSlug}`;
 
-      return this.http.get<Paginated<JobEventRecord>>(endpoint, { params });
+      return this.http.get<Paginated<JobEventRecord>>(endpoint, {
+        ...config,
+        params,
+      });
     }
 
     readEventOptions(id: number | string) {
