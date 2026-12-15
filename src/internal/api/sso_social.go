@@ -104,6 +104,9 @@ func (s *Server) clientAssertionAvailable(ctx context.Context, backend string) b
 
 // backendEnabled is whether AUTHENTICATION_BACKENDS lists the backend.
 func (s *Server) backendEnabled(ctx context.Context, name string) bool {
+	if name == sso.Federated {
+		return s.federatedSSOEnabled(ctx)
+	}
 	req, ok := requiredBackendSettings[name]
 	if !ok {
 		return false
@@ -170,10 +173,14 @@ func absoluteURI(r *http.Request, path string) string {
 // newBackend builds the backend for a request.
 func (s *Server) newBackend(r *http.Request, name string) *sso.Backend {
 	ctx := r.Context()
+	setting := func(n string) any { return s.socialSetting(ctx, name, n) }
+	if name == sso.Federated {
+		setting = func(n string) any { return s.federatedSetting(ctx, n) }
+	}
 	return &sso.Backend{
 		Name:        name,
 		RedirectURI: absoluteURI(r, "/sso/complete/"+name+"/"),
-		Setting:     func(n string) any { return s.socialSetting(ctx, name, n) },
+		Setting:     setting,
 		Nonces:      &nonceStore{s: s},
 		Log:         s.Log,
 	}
@@ -571,8 +578,17 @@ func (s *Server) ssoComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	current := auth.UserFrom(ctx)
-	p := &socialPipeline{s: s, ctx: ctx, b: b, name: name, response: response, current: current}
-	u, err := p.run()
+	var u *auth.User
+	isNew := false
+	if name == sso.Federated {
+		// Ascender Federated decides the grants itself: no pipeline,
+		// maps or flags settings of Ascender's (sso_federated.go).
+		u, err = s.federatedSSOUser(ctx, b, response, current)
+	} else {
+		p := &socialPipeline{s: s, ctx: ctx, b: b, name: name, response: response, current: current}
+		u, err = p.run()
+		isNew = p.isNew
+	}
 	if err != nil {
 		s.ssoFail(w, r, ss, name, err)
 		return
@@ -583,7 +599,7 @@ func (s *Server) ssoComplete(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, s.completeRedirect(r, ss, false), http.StatusFound)
 		return
 	}
-	target := s.completeRedirect(r, ss, p.isNew)
+	target := s.completeRedirect(r, ss, isNew)
 	if err := s.ssoStartSession(w, r, ss, u, sso.BackendPaths[name], name); err != nil {
 		s.ssoFail(w, r, ss, name, err)
 		return
@@ -1519,6 +1535,8 @@ func (s *Server) sessionBackendOK(ctx context.Context, sess *auth.Session) bool 
 	switch {
 	case path == "", path == localBackendPath, path == "django.contrib.auth.backends.ModelBackend":
 		return true
+	case path == federatedPasswordBackendPath:
+		return s.federatedPasswordEnabled(ctx)
 	case strings.HasPrefix(path, "ascender.sso.backends.LDAPBackend"):
 		name := strings.TrimPrefix(path, "ascender.sso.backends.")
 		for _, b := range ldapBackends {

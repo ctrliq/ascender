@@ -16,7 +16,9 @@ import (
 )
 
 // Password logins: django.contrib.auth.authenticate over the backends the
-// old application listed, LDAP servers first, then local accounts.
+// old application listed, LDAP servers first, then local accounts, with
+// Ascender Federated (sso_federated.go) before them when it checks
+// passwords.
 
 // ldapBackend is one of the six LDAP backends and its settings prefix.
 type ldapBackend struct{ Name, Prefix string }
@@ -38,6 +40,9 @@ const localBackendPath = "ascender.main.backends.AWXModelBackend"
 // Django it does not look at is_active for an LDAP user; local accounts
 // must be active.
 func (s *Server) authenticatePassword(ctx context.Context, username, password string) (*auth.User, string) {
+	if u := s.federatedAuthenticate(ctx, username, password); u != nil {
+		return u, federatedPasswordBackendPath
+	}
 	for _, b := range ldapBackends {
 		if u := s.ldapAuthenticate(ctx, b, username, password); u != nil {
 			return u, "ascender.sso.backends." + b.Name

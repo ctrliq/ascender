@@ -29,6 +29,9 @@ const (
 	AzureADTenant        = "azuread-tenant-oauth2"
 	EntraID              = "entra-id"
 	SAML                 = "saml"
+	// Federated is Ascender Federated's OpenID Connect provider, which
+	// the old application did not have.
+	Federated = "federated"
 )
 
 // BackendPaths are the dotted class paths a session's _auth_user_backend
@@ -46,10 +49,11 @@ var BackendPaths = map[string]string{
 	AzureADTenant:        "social_core.backends.azuread_tenant.AzureADTenantOAuth2",
 	EntraID:              "ascender.sso.entra.EntraIDOAuth2",
 	SAML:                 "ascender.sso.backends.SAMLAuth",
+	Federated:            "ascender.sso.federated.FederatedOIDC",
 }
 
 // OAuthBackends are the OAuth2 backends in AUTHENTICATION_BACKENDS order.
-var OAuthBackends = []string{Google, GitHub, GitHubOrg, GitHubTeam, GitHubEnterprise, GitHubEnterpriseOrg, GitHubEnterpriseTeam, OIDC, AzureAD, AzureADTenant, EntraID}
+var OAuthBackends = []string{Google, GitHub, GitHubOrg, GitHubTeam, GitHubEnterprise, GitHubEnterpriseOrg, GitHubEnterpriseTeam, OIDC, AzureAD, AzureADTenant, EntraID, Federated}
 
 // SettingPrefix is SOCIAL_AUTH_<BACKEND>_.
 func SettingPrefix(name string) string {
@@ -99,11 +103,17 @@ func (b *Backend) list(name string) []string {
 	return out
 }
 
-// Client is the backend's HTTP client: OIDC alone can skip TLS checks.
+// oidcLike is true for the backends that run the generic OpenID Connect
+// flow: OIDC, and Ascender Federated, which is an OpenID Connect provider
+// with its settings named its own way.
+func (b *Backend) oidcLike() bool { return b.Name == OIDC || b.Name == Federated }
+
+// Client is the backend's HTTP client: OIDC (and Ascender Federated) alone
+// can skip TLS checks.
 func (b *Backend) Client() *Client {
 	if b.client == nil {
 		verify := true
-		if b.Name == OIDC {
+		if b.oidcLike() {
 			if v, ok := b.setting("VERIFY_SSL").(bool); ok {
 				verify = v
 			}
@@ -217,7 +227,7 @@ func (b *Backend) groupsFromGraph() bool {
 func (b *Backend) OpenIDConfiguration(ctx context.Context) (map[string]any, error) {
 	var u string
 	switch b.Name {
-	case OIDC:
+	case OIDC, Federated:
 		u = b.str("OIDC_ENDPOINT") + "/.well-known/openid-configuration"
 	case AzureAD:
 		base, _ := b.azureBase()
@@ -275,7 +285,7 @@ func (b *Backend) AuthorizationURL(ctx context.Context) (string, error) {
 		return urljoin(u, "login/oauth/authorize"), nil
 	case b.isGitHub():
 		return "https://github.com/login/oauth/authorize", nil
-	case b.Name == OIDC:
+	case b.oidcLike():
 		return b.oidcEndpoint(ctx, "AUTHORIZATION_URL", "authorization_endpoint")
 	case b.Name == EntraID:
 		base, err := b.azureBase()
@@ -299,7 +309,7 @@ func (b *Backend) accessTokenURL(ctx context.Context) (string, error) {
 		return urljoin(u, "login/oauth/access_token"), nil
 	case b.isGitHub():
 		return "https://github.com/login/oauth/access_token", nil
-	case b.Name == OIDC:
+	case b.oidcLike():
 		return b.oidcEndpoint(ctx, "ACCESS_TOKEN_URL", "token_endpoint")
 	case b.Name == EntraID:
 		base, err := b.azureBase()
@@ -323,6 +333,9 @@ func (b *Backend) Scope() ([]string, string) {
 		if b.Name == GitHubEnterpriseOrg || b.Name == GitHubEnterpriseTeam {
 			scope = append(scope, "read:org")
 		}
+	case b.Name == Federated:
+		// groups and ascender carry the claims Ascender's grants come from.
+		scope = append(scope, "openid", "profile", "email", "groups", "ascender")
 	case b.Name == OIDC, b.Name == EntraID:
 		scope = append(scope, "openid", "profile", "email")
 		if b.groupsFromGraph() {
@@ -341,7 +354,7 @@ func (b *Backend) AuthURL(ctx context.Context, state string) (string, error) {
 		return "", err
 	}
 	params := Params{{"client_id", b.str("KEY")}, {"redirect_uri", b.RedirectURI}, {"state", state}, {"response_type", "code"}}
-	if b.Name == OIDC {
+	if b.oidcLike() {
 		nonce := RandomString(64)
 		if b.Nonces != nil {
 			if err := b.Nonces.Save(ctx, authURL, nonce, state); err != nil {
@@ -363,7 +376,7 @@ func (b *Backend) AuthURL(ctx context.Context, state string) (string, error) {
 
 // useBasicAuth is OIDC's choice of client authentication.
 func (b *Backend) useBasicAuth(ctx context.Context) bool {
-	if b.Name != OIDC {
+	if !b.oidcLike() {
 		return false
 	}
 	if m := b.str("TOKEN_ENDPOINT_AUTH_METHOD"); m != "" {
@@ -454,7 +467,7 @@ func (b *Backend) Complete(ctx context.Context, get func(string) (string, bool),
 	if err != nil {
 		return nil, err
 	}
-	if b.Name == OIDC {
+	if b.oidcLike() {
 		idt, ok := tok["id_token"].(string)
 		if !ok || idt == "" {
 			return nil, AuthTokenError("Missing id_token in OpenID Connect token response")
@@ -497,7 +510,7 @@ func (b *Backend) userData(ctx context.Context, access string, tok map[string]an
 		return m, nil
 	case b.isGitHub():
 		return b.githubUserData(ctx, access)
-	case b.Name == OIDC:
+	case b.oidcLike():
 		u, err := b.oidcEndpoint(ctx, "USERINFO_URL", "userinfo_endpoint")
 		if err != nil {
 			return nil, err
@@ -938,7 +951,7 @@ func (b *Backend) UserID(details, response map[string]any) (string, error) {
 	switch {
 	case b.Name == Google:
 		return PyStr(details["email"]), nil
-	case b.Name == OIDC:
+	case b.oidcLike():
 		v, ok := b.IDToken["sub"]
 		if !ok {
 			return "", errors.New("KeyError: 'sub'")
@@ -993,7 +1006,7 @@ func (b *Backend) UserDetails(response map[string]any) map[string]any {
 			email = PyStr(response["email"])
 		}
 		return map[string]any{"username": response["login"], "email": email, "fullname": full, "first_name": first, "last_name": last}
-	case b.Name == OIDC:
+	case b.oidcLike():
 		key := b.str("USERNAME_KEY")
 		if b.setting("USERNAME_KEY") == nil {
 			key = "preferred_username"
@@ -1043,7 +1056,7 @@ func (b *Backend) extraItems() []extraItem {
 		return []extraItem{{"refresh_token", "refresh_token", true}, {"expires_in", "expires_in", false}, {"token_type", "token_type", true}}
 	case b.isGitHub():
 		return []extraItem{{"id", "id", false}, {"expires_in", "expires_in", false}, {"login", "login", false}, {"refresh_token", "refresh_token", false}}
-	case b.Name == OIDC:
+	case b.oidcLike():
 		return []extraItem{{"id_token", "id_token", false}, {"refresh_token", "refresh_token", false}, {"sub", "id", false}}
 	case b.isAzure():
 		return []extraItem{{"access_token", "access_token", false}, {"id_token", "id_token", false}, {"refresh_token", "refresh_token", false},
@@ -1083,7 +1096,7 @@ func (b *Backend) ExtraData(response, details map[string]any) (map[string]any, e
 	if b.isAzure() {
 		data["resource"] = b.setting("RESOURCE")
 	}
-	if b.Name == OIDC {
+	if b.oidcLike() {
 		if _, has := response["id_token"]; has && b.IDToken == nil {
 			return nil, AuthTokenError("ID token was not validated")
 		}

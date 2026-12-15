@@ -1,0 +1,212 @@
+{
+    "name": "Setting Detail",
+    "description": "# Retrieve a Setting:\n\nMake GET request to this resource to retrieve a single setting\nrecord containing the following fields:\n\n* `FEDERATED_AUTH_URL`: The base URL of Ascender Federated, such as https://federated.example.com. Ascender reads its OpenID Connect discovery document from /.well-known/openid-configuration under this URL and checks passwords with its authenticate API. (string)\n* `FEDERATED_AUTH_CLIENT_ID`: The client ID of the application registered for this Ascender in Ascender Federated (an application of kind ascender). (string)\n* `FEDERATED_AUTH_CLIENT_SECRET`: The client secret Ascender Federated showed when the application was registered. (string)\n* `FEDERATED_AUTH_VERIFY_SSL`: Check the TLS certificate of Ascender Federated. Turn this off only for testing. (boolean)\n* `FEDERATED_AUTH_PASSWORD_LOGIN`: Check the passwords given to the login form, POST /api/login/ and HTTP Basic authentication with the authenticate API of Ascender Federated, before the LDAP servers and local accounts. The application must be allowed to use the password API. The username of a local account (one with a usable password and no external login) is never sent. (boolean)\n* `FEDERATED_AUTH_SSO`: Show a Sign in with Ascender Federated button on the login page, which signs users in through the OpenID Connect provider of Ascender Federated. The button appears once the URL, the client ID and the client secret are set. (boolean)\n* `FEDERATED_AUTH_CALLBACK_URL`: Register this URL as a redirect URI of the application in Ascender Federated. (string)\n* `FEDERATED_AUTH_AUTO_CREATE_OBJECTS`: When enabled (the default), the organizations and teams that a user&#x27;s Ascender Federated claims name are created when they do not exist. When disabled, grants for organizations and teams that do not exist are ignored. (boolean)\n* `FEDERATED_AUTH_REMOVE_SUPERUSERS`: When enabled, a user whose claims do not make them a superuser loses superuser status at their next Ascender Federated login, even if it was given in Ascender. When disabled (the default), the claims only grant it. (boolean)\n* `FEDERATED_AUTH_REMOVE_SYSTEM_AUDITORS`: When enabled, a user whose claims do not make them a system auditor loses system auditor status at their next Ascender Federated login, even if it was given in Ascender. When disabled (the default), the claims only grant it. (boolean)\n* `FEDERATED_AUTH_REMOVE_ORGANIZATIONS`: When enabled, at each Ascender Federated login the user loses the member, admin and auditor roles they hold directly in any organization that their claims do not grant, even ones given in Ascender. When disabled (the default), the claims only grant roles. (boolean)\n* `FEDERATED_AUTH_REMOVE_TEAMS`: When enabled, at each Ascender Federated login the user leaves every team their claims do not list, even ones they joined in Ascender. When disabled (the default), the claims only add memberships. (boolean)\n\n\n\n\n\n# Update a Setting:\n\nMake a PUT or PATCH request to this resource to update this\nsetting.  The following fields may be modified:\n\n\n* `FEDERATED_AUTH_URL`: The base URL of Ascender Federated, such as https://federated.example.com. Ascender reads its OpenID Connect discovery document from /.well-known/openid-configuration under this URL and checks passwords with its authenticate API. (string, default=`\"\"`)\n* `FEDERATED_AUTH_CLIENT_ID`: The client ID of the application registered for this Ascender in Ascender Federated (an application of kind ascender). (string, default=`\"\"`)\n* `FEDERATED_AUTH_CLIENT_SECRET`: The client secret Ascender Federated showed when the application was registered. (string, default=`\"\"`)\n* `FEDERATED_AUTH_VERIFY_SSL`: Check the TLS certificate of Ascender Federated. Turn this off only for testing. (boolean, default=`True`)\n* `FEDERATED_AUTH_PASSWORD_LOGIN`: Check the passwords given to the login form, POST /api/login/ and HTTP Basic authentication with the authenticate API of Ascender Federated, before the LDAP servers and local accounts. The application must be allowed to use the password API. The username of a local account (one with a usable password and no external login) is never sent. (boolean, default=`False`)\n* `FEDERATED_AUTH_SSO`: Show a Sign in with Ascender Federated button on the login page, which signs users in through the OpenID Connect provider of Ascender Federated. The button appears once the URL, the client ID and the client secret are set. (boolean, default=`True`)\n* `FEDERATED_AUTH_AUTO_CREATE_OBJECTS`: When enabled (the default), the organizations and teams that a user&#x27;s Ascender Federated claims name are created when they do not exist. When disabled, grants for organizations and teams that do not exist are ignored. (boolean, default=`True`)\n* `FEDERATED_AUTH_REMOVE_SUPERUSERS`: When enabled, a user whose claims do not make them a superuser loses superuser status at their next Ascender Federated login, even if it was given in Ascender. When disabled (the default), the claims only grant it. (boolean, default=`False`)\n* `FEDERATED_AUTH_REMOVE_SYSTEM_AUDITORS`: When enabled, a user whose claims do not make them a system auditor loses system auditor status at their next Ascender Federated login, even if it was given in Ascender. When disabled (the default), the claims only grant it. (boolean, default=`False`)\n* `FEDERATED_AUTH_REMOVE_ORGANIZATIONS`: When enabled, at each Ascender Federated login the user loses the member, admin and auditor roles they hold directly in any organization that their claims do not grant, even ones given in Ascender. When disabled (the default), the claims only grant roles. (boolean, default=`False`)\n* `FEDERATED_AUTH_REMOVE_TEAMS`: When enabled, at each Ascender Federated login the user leaves every team their claims do not list, even ones they joined in Ascender. When disabled (the default), the claims only add memberships. (boolean, default=`False`)\n\n\n\n\n\n\nFor a PUT request, include **all** fields in the request.\n\n\n\nFor a PATCH request, include only the fields that are being modified.\n\n\n\n# Delete a Setting:\n\nMake a DELETE request to this resource to delete this setting.",
+    "renders": [
+        "application/json",
+        "text/html"
+    ],
+    "parses": [
+        "application/json"
+    ],
+    "actions": {
+        "PUT": {
+            "FEDERATED_AUTH_URL": {
+                "type": "string",
+                "required": false,
+                "label": "Ascender Federated URL",
+                "help_text": "The base URL of Ascender Federated, such as https://federated.example.com. Ascender reads its OpenID Connect discovery document from /.well-known/openid-configuration under this URL and checks passwords with its authenticate API.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "default": ""
+            },
+            "FEDERATED_AUTH_CLIENT_ID": {
+                "type": "string",
+                "required": false,
+                "label": "Ascender Federated Client ID",
+                "help_text": "The client ID of the application registered for this Ascender in Ascender Federated (an application of kind ascender).",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "default": ""
+            },
+            "FEDERATED_AUTH_CLIENT_SECRET": {
+                "type": "string",
+                "required": false,
+                "label": "Ascender Federated Client Secret",
+                "help_text": "The client secret Ascender Federated showed when the application was registered.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "default": ""
+            },
+            "FEDERATED_AUTH_VERIFY_SSL": {
+                "type": "boolean",
+                "required": false,
+                "label": "Verify the Ascender Federated Certificate",
+                "help_text": "Check the TLS certificate of Ascender Federated. Turn this off only for testing.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "default": true
+            },
+            "FEDERATED_AUTH_PASSWORD_LOGIN": {
+                "type": "boolean",
+                "required": false,
+                "label": "Check Passwords with Ascender Federated",
+                "help_text": "Check the passwords given to the login form, POST /api/login/ and HTTP Basic authentication with the authenticate API of Ascender Federated, before the LDAP servers and local accounts. The application must be allowed to use the password API. The username of a local account (one with a usable password and no external login) is never sent.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "default": false
+            },
+            "FEDERATED_AUTH_SSO": {
+                "type": "boolean",
+                "required": false,
+                "label": "Sign in with Ascender Federated",
+                "help_text": "Show a Sign in with Ascender Federated button on the login page, which signs users in through the OpenID Connect provider of Ascender Federated. The button appears once the URL, the client ID and the client secret are set.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "default": true
+            },
+            "FEDERATED_AUTH_AUTO_CREATE_OBJECTS": {
+                "type": "boolean",
+                "required": false,
+                "label": "Automatically Create Organizations and Teams on Ascender Federated Login",
+                "help_text": "When enabled (the default), the organizations and teams that a user's Ascender Federated claims name are created when they do not exist. When disabled, grants for organizations and teams that do not exist are ignored.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "default": true
+            },
+            "FEDERATED_AUTH_REMOVE_SUPERUSERS": {
+                "type": "boolean",
+                "required": false,
+                "label": "Remove Superuser Status Not Granted by Ascender Federated",
+                "help_text": "When enabled, a user whose claims do not make them a superuser loses superuser status at their next Ascender Federated login, even if it was given in Ascender. When disabled (the default), the claims only grant it.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "default": false
+            },
+            "FEDERATED_AUTH_REMOVE_SYSTEM_AUDITORS": {
+                "type": "boolean",
+                "required": false,
+                "label": "Remove System Auditor Status Not Granted by Ascender Federated",
+                "help_text": "When enabled, a user whose claims do not make them a system auditor loses system auditor status at their next Ascender Federated login, even if it was given in Ascender. When disabled (the default), the claims only grant it.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "default": false
+            },
+            "FEDERATED_AUTH_REMOVE_ORGANIZATIONS": {
+                "type": "boolean",
+                "required": false,
+                "label": "Remove Organization Roles Not Granted by Ascender Federated",
+                "help_text": "When enabled, at each Ascender Federated login the user loses the member, admin and auditor roles they hold directly in any organization that their claims do not grant, even ones given in Ascender. When disabled (the default), the claims only grant roles.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "default": false
+            },
+            "FEDERATED_AUTH_REMOVE_TEAMS": {
+                "type": "boolean",
+                "required": false,
+                "label": "Remove Team Memberships Not Granted by Ascender Federated",
+                "help_text": "When enabled, at each Ascender Federated login the user leaves every team their claims do not list, even ones they joined in Ascender. When disabled (the default), the claims only add memberships.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "default": false
+            }
+        },
+        "GET": {
+            "FEDERATED_AUTH_URL": {
+                "type": "string",
+                "label": "Ascender Federated URL",
+                "help_text": "The base URL of Ascender Federated, such as https://federated.example.com. Ascender reads its OpenID Connect discovery document from /.well-known/openid-configuration under this URL and checks passwords with its authenticate API.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            },
+            "FEDERATED_AUTH_CLIENT_ID": {
+                "type": "string",
+                "label": "Ascender Federated Client ID",
+                "help_text": "The client ID of the application registered for this Ascender in Ascender Federated (an application of kind ascender).",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            },
+            "FEDERATED_AUTH_CLIENT_SECRET": {
+                "type": "string",
+                "label": "Ascender Federated Client Secret",
+                "help_text": "The client secret Ascender Federated showed when the application was registered.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            },
+            "FEDERATED_AUTH_VERIFY_SSL": {
+                "type": "boolean",
+                "label": "Verify the Ascender Federated Certificate",
+                "help_text": "Check the TLS certificate of Ascender Federated. Turn this off only for testing.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            },
+            "FEDERATED_AUTH_PASSWORD_LOGIN": {
+                "type": "boolean",
+                "label": "Check Passwords with Ascender Federated",
+                "help_text": "Check the passwords given to the login form, POST /api/login/ and HTTP Basic authentication with the authenticate API of Ascender Federated, before the LDAP servers and local accounts. The application must be allowed to use the password API. The username of a local account (one with a usable password and no external login) is never sent.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            },
+            "FEDERATED_AUTH_SSO": {
+                "type": "boolean",
+                "label": "Sign in with Ascender Federated",
+                "help_text": "Show a Sign in with Ascender Federated button on the login page, which signs users in through the OpenID Connect provider of Ascender Federated. The button appears once the URL, the client ID and the client secret are set.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            },
+            "FEDERATED_AUTH_CALLBACK_URL": {
+                "type": "string",
+                "label": "Ascender Federated Callback URL",
+                "help_text": "Register this URL as a redirect URI of the application in Ascender Federated.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            },
+            "FEDERATED_AUTH_AUTO_CREATE_OBJECTS": {
+                "type": "boolean",
+                "label": "Automatically Create Organizations and Teams on Ascender Federated Login",
+                "help_text": "When enabled (the default), the organizations and teams that a user's Ascender Federated claims name are created when they do not exist. When disabled, grants for organizations and teams that do not exist are ignored.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            },
+            "FEDERATED_AUTH_REMOVE_SUPERUSERS": {
+                "type": "boolean",
+                "label": "Remove Superuser Status Not Granted by Ascender Federated",
+                "help_text": "When enabled, a user whose claims do not make them a superuser loses superuser status at their next Ascender Federated login, even if it was given in Ascender. When disabled (the default), the claims only grant it.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            },
+            "FEDERATED_AUTH_REMOVE_SYSTEM_AUDITORS": {
+                "type": "boolean",
+                "label": "Remove System Auditor Status Not Granted by Ascender Federated",
+                "help_text": "When enabled, a user whose claims do not make them a system auditor loses system auditor status at their next Ascender Federated login, even if it was given in Ascender. When disabled (the default), the claims only grant it.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            },
+            "FEDERATED_AUTH_REMOVE_ORGANIZATIONS": {
+                "type": "boolean",
+                "label": "Remove Organization Roles Not Granted by Ascender Federated",
+                "help_text": "When enabled, at each Ascender Federated login the user loses the member, admin and auditor roles they hold directly in any organization that their claims do not grant, even ones given in Ascender. When disabled (the default), the claims only grant roles.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            },
+            "FEDERATED_AUTH_REMOVE_TEAMS": {
+                "type": "boolean",
+                "label": "Remove Team Memberships Not Granted by Ascender Federated",
+                "help_text": "When enabled, at each Ascender Federated login the user leaves every team their claims do not list, even ones they joined in Ascender. When disabled (the default), the claims only add memberships.",
+                "category": "Ascender Federated",
+                "category_slug": "federated",
+                "defined_in_file": false
+            }
+        }
+    }
+}

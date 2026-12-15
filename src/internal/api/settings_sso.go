@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -1148,6 +1149,17 @@ func settingValidator(name, value string) string {
 		return validateTLSCertificates(value, true)
 	case "validate_unencrypted_private_key":
 		return validateUnencryptedPrivateKey(value)
+	case "validate_federated_url":
+		// An http(s) base URL. Django's URLField would refuse the single
+		// label host names (a compose or Kubernetes service name) that
+		// Ascender Federated is often reached by.
+		if value == "" {
+			return ""
+		}
+		u, err := url.Parse(value)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.ContainsAny(value, " \t\r\n") {
+			return "Enter a valid URL"
+		}
 	}
 	return ""
 }

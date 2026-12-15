@@ -983,6 +983,74 @@
         "class": "CharField",
         "default": ""
     },
+    "FEDERATED_AUTH_AUTO_CREATE_OBJECTS": {
+        "category_slug": "federated",
+        "class": "BooleanField",
+        "default": true
+    },
+    "FEDERATED_AUTH_CALLBACK_URL": {
+        "category_slug": "federated",
+        "class": "CharField",
+        "default_expr": "SocialAuthCallbackURL('federated')",
+        "read_only": true
+    },
+    "FEDERATED_AUTH_CLIENT_ID": {
+        "allow_blank": true,
+        "category_slug": "federated",
+        "class": "CharField",
+        "default": ""
+    },
+    "FEDERATED_AUTH_CLIENT_SECRET": {
+        "allow_blank": true,
+        "category_slug": "federated",
+        "class": "CharField",
+        "default": "",
+        "encrypted": true
+    },
+    "FEDERATED_AUTH_PASSWORD_LOGIN": {
+        "category_slug": "federated",
+        "class": "BooleanField",
+        "default": false
+    },
+    "FEDERATED_AUTH_REMOVE_ORGANIZATIONS": {
+        "category_slug": "federated",
+        "class": "BooleanField",
+        "default": false
+    },
+    "FEDERATED_AUTH_REMOVE_SUPERUSERS": {
+        "category_slug": "federated",
+        "class": "BooleanField",
+        "default": false
+    },
+    "FEDERATED_AUTH_REMOVE_SYSTEM_AUDITORS": {
+        "category_slug": "federated",
+        "class": "BooleanField",
+        "default": false
+    },
+    "FEDERATED_AUTH_REMOVE_TEAMS": {
+        "category_slug": "federated",
+        "class": "BooleanField",
+        "default": false
+    },
+    "FEDERATED_AUTH_SSO": {
+        "category_slug": "federated",
+        "class": "BooleanField",
+        "default": true
+    },
+    "FEDERATED_AUTH_URL": {
+        "allow_blank": true,
+        "category_slug": "federated",
+        "class": "CharField",
+        "default": "",
+        "validators": [
+            "validate_federated_url"
+        ]
+    },
+    "FEDERATED_AUTH_VERIFY_SSL": {
+        "category_slug": "federated",
+        "class": "BooleanField",
+        "default": true
+    },
     "GALAXY_IGNORE_CERTS": {
         "category_slug": "jobs",
         "class": "BooleanField",

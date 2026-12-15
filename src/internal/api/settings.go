@@ -214,6 +214,7 @@ var authBackendSettings = []struct {
 	backend  string
 	required []string
 }{
+	{federatedPasswordBackendPath, []string{"FEDERATED_AUTH_PASSWORD_LOGIN", "FEDERATED_AUTH_URL", "FEDERATED_AUTH_CLIENT_ID", "FEDERATED_AUTH_CLIENT_SECRET"}},
 	{"ascender.sso.backends.LDAPBackend", []string{"AUTH_LDAP_SERVER_URI"}},
 	{"ascender.sso.backends.LDAPBackend1", []string{"AUTH_LDAP_1_SERVER_URI"}},
 	{"ascender.sso.backends.LDAPBackend2", []string{"AUTH_LDAP_2_SERVER_URI"}},
@@ -231,6 +232,7 @@ var authBackendSettings = []struct {
 	{"social_core.backends.azuread.AzureADOAuth2", []string{"SOCIAL_AUTH_AZUREAD_OAUTH2_KEY", "SOCIAL_AUTH_AZUREAD_OAUTH2_SECRET"}},
 	{"social_core.backends.azuread_tenant.AzureADTenantOAuth2", []string{"SOCIAL_AUTH_AZUREAD_TENANT_OAUTH2_KEY", "SOCIAL_AUTH_AZUREAD_TENANT_OAUTH2_SECRET", "SOCIAL_AUTH_AZUREAD_TENANT_OAUTH2_TENANT_ID"}},
 	{"ascender.sso.entra.EntraIDOAuth2", []string{"SOCIAL_AUTH_ENTRA_ID_KEY", "SOCIAL_AUTH_ENTRA_ID_SECRET", "SOCIAL_AUTH_ENTRA_ID_TENANT_ID"}},
+	{"ascender.sso.federated.FederatedOIDC", []string{"FEDERATED_AUTH_SSO", "FEDERATED_AUTH_URL", "FEDERATED_AUTH_CLIENT_ID", "FEDERATED_AUTH_CLIENT_SECRET"}},
 	{"ascender.sso.backends.SAMLAuth", []string{"SOCIAL_AUTH_SAML_SP_ENTITY_ID", "SOCIAL_AUTH_SAML_SP_PUBLIC_CERT", "SOCIAL_AUTH_SAML_SP_PRIVATE_KEY", "SOCIAL_AUTH_SAML_ORG_INFO", "SOCIAL_AUTH_SAML_TECHNICAL_CONTACT", "SOCIAL_AUTH_SAML_SUPPORT_CONTACT", "SOCIAL_AUTH_SAML_ENABLED_IDPS"}},
 	{"ascender.main.backends.AWXModelBackend", nil},
 }
@@ -282,6 +284,7 @@ var settingCallbackPaths = map[string]string{
 	"SOCIAL_AUTH_OIDC_CALLBACK_URL":                         "/sso/complete/oidc/",
 	"SOCIAL_AUTH_SAML_CALLBACK_URL":                         "/sso/complete/saml/",
 	"SOCIAL_AUTH_SAML_METADATA_URL":                         "/sso/metadata/saml/",
+	"FEDERATED_AUTH_CALLBACK_URL":                           "/sso/complete/federated/",
 	"SOCIAL_AUTH_AZUREAD_TENANT_OAUTH2_CALLBACK_URL_LEGACY": "",
 }
 

@@ -1388,11 +1388,22 @@ func sameOriginSSOLogin(r *http.Request, to string) bool {
 // CSRF token (and where the visitor was going) to the SSO login URL as
 // soon as it loads, so the visitor goes straight to the identity provider.
 func (u *UI) ssoAutoLogin(w http.ResponseWriter, r *http.Request, to, next string) {
-	api.AllowFormTargets(w, "https:")
+	api.AllowFormTargets(w, u.ssoFormTargets(r.Context())...)
 	p := u.loginPage(r)
 	p.Data["next"] = safeNext(next)
 	p.Data["auto_sso"] = to
 	u.render(w, r, "login", p)
+}
+
+// ssoFormTargets are the form-action sources the login page allows: any
+// HTTPS origin, plus FEDERATED_AUTH_URL's origin when it is plain http
+// (an Ascender Federated reached inside a cluster or in development).
+func (u *UI) ssoFormTargets(ctx context.Context) []string {
+	targets := []string{"https:"}
+	if fu, err := url.Parse(u.api.Settings.String(ctx, "FEDERATED_AUTH_URL")); err == nil && fu.Scheme == "http" && fu.Host != "" {
+		targets = append(targets, "http://"+fu.Host)
+	}
+	return targets
 }
 
 // loginPage is the login page's data before any form is handled.
@@ -1409,8 +1420,9 @@ func (u *UI) loginPage(r *http.Request) *page {
 
 func (u *UI) login(w http.ResponseWriter, r *http.Request) {
 	// The SSO buttons post to /sso/login/, which redirects to whichever
-	// identity provider is configured: any HTTPS origin.
-	api.AllowFormTargets(w, "https:")
+	// identity provider is configured: any HTTPS origin (and Ascender
+	// Federated's own origin, which may be plain http inside a cluster).
+	api.AllowFormTargets(w, u.ssoFormTargets(r.Context())...)
 	// Already signed in: go on.
 	if user, err := u.api.Authenticate(w, r); err == nil && user != nil && r.Method == http.MethodGet {
 		http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusFound)
@@ -1448,6 +1460,7 @@ var ssoProviders = map[string][3]string{
 	"azuread-oauth2":         {"social-auth-azure", "azure", "Sign in with Azure AD"},
 	"azuread-tenant-oauth2":  {"social-auth-azure-tenant", "azure", "Sign in with Azure AD Tenant"},
 	"entra-id":               {"social-auth-entra-id", "azure", "Sign in with Microsoft Entra ID"},
+	"federated":              {"social-auth-federated", "user-circle", "Sign in with Ascender Federated"},
 	"github":                 {"social-auth-github", "github", "Sign in with GitHub"},
 	"github-org":             {"social-auth-github-org", "github", "Sign in with GitHub Organizations"},
 	"github-team":            {"social-auth-github-team", "github", "Sign in with GitHub Teams"},

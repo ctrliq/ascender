@@ -9,6 +9,7 @@ sessions and OAuth2 tokens.
 * [SAML](saml.md)
 * [Generic OpenID Connect (OIDC)](oidc.md)
 * [Microsoft Entra ID](entra_id.md)
+* [Ascender Federated](federated.md)
 * [Sessions](session.md)
 * [OAuth2 tokens](oauth.md)
 
@@ -21,10 +22,12 @@ The login page, `POST /api/login/` and HTTP Basic authentication (when
 `AUTH_BASIC_ENABLED` is on) all take a username and password and check them
 the same way (`authenticatePassword` in `src/internal/api/sso_ldap.go`):
 
-1. The LDAP servers, in order: the default server (`AUTH_LDAP_*`), then
+1. Ascender Federated's authenticate API, when `FEDERATED_AUTH_PASSWORD_LOGIN`
+   is on, see [federated.md](federated.md).
+2. The LDAP servers, in order: the default server (`AUTH_LDAP_*`), then
    servers 1 to 5 (`AUTH_LDAP_1_*` to `AUTH_LDAP_5_*`). A server takes part
    only when its `SERVER_URI` is set.
-2. Ascender's own accounts, unless `DISABLE_LOCAL_AUTH` is on.
+3. Ascender's own accounts, unless `DISABLE_LOCAL_AUTH` is on.
 
 The first method that accepts the username and password signs the user in.
 A server that does not find the user, refuses the password, or cannot be
@@ -39,7 +42,9 @@ through a proxy or ingress names the user's machine and not the proxy.
 A username that belongs to a local account (one without an LDAP DN) is never
 sent to LDAP; the name is compared without regard to case, so `Admin` cannot
 be used to sign in to the local `admin` through a directory. Only the local
-password can sign that account in.
+password can sign that account in. Ascender Federated is never sent the
+username of a local account either; for it, a local account is one with a
+usable password and no external login of any kind.
 
 The read-only `AUTHENTICATION_BACKENDS` setting lists the methods that are
 configured, the same test the logins themselves use: an Azure AD or Entra ID
@@ -77,11 +82,13 @@ can sign in (`protected`, `ssoAutoLogin` in `src/internal/web/web.go`).
 * Microsoft Azure Active Directory (AD) OAuth2 (legacy)
 * Microsoft Azure Active Directory (AD) Tenant OAuth2 (legacy)
 * Generic OpenID Connect (OIDC), see [oidc.md](oidc.md)
+* Ascender Federated, see [federated.md](federated.md)
 * SAML 2.0, see [saml.md](saml.md)
 
 The protocols are in `src/internal/sso` (`oauth.go`, `jwt.go`, `social.go`,
 `saml.go`); what a login does with the account is in
-`src/internal/api/sso_social.go` and `src/internal/api/sso_saml.go`.
+`src/internal/api/sso_social.go` and `src/internal/api/sso_saml.go`, and
+for Ascender Federated in `src/internal/api/sso_federated.go`.
 
 
 ## External accounts
@@ -92,7 +99,7 @@ account. The user API shows its kind in `external_account`:
 | `external_account` | Account |
 | --- | --- |
 | `enterprise` | Created by a SAML login |
-| `social` | Linked to an OAuth2 or OIDC login (including Entra ID and Azure AD) |
+| `social` | Linked to an OAuth2 or OIDC login (including Entra ID, Azure AD and Ascender Federated) |
 | `ldap` | Has an LDAP DN and no usable password: created by an LDAP login |
 | `null` | A local account |
 
@@ -106,6 +113,11 @@ to external accounts:
   administrator nor a system auditor, and is not already linked to LDAP or
   another login; a provider that marks the address as unverified links
   nothing. An account linked this way is `social`, not `enterprise`.
+* An Ascender Federated login uses the account linked to its `sub`, else the
+  account whose username matches, without regard to case, if it has no
+  usable password and no other Ascender Federated identity, and refuses the
+  login when another account has the username; see
+  [federated.md](federated.md#the-account).
 * An LDAP login uses the account whose username matches, without regard to
   case, if it has an LDAP DN; a new one is created with the username in lower
   case.

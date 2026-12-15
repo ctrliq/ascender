@@ -167,6 +167,11 @@ var settingsScreens = []*settingsScreen{
 			fIn("SOCIAL_AUTH_OIDC_USERNAME_KEY"), fBool("SOCIAL_AUTH_OIDC_USERNAME_STRIP_DOMAIN"), fIn("SOCIAL_AUTH_OIDC_GROUPS_CLAIM"), fBool("SOCIAL_AUTH_OIDC_LOGOUT_FROM_IDP"),
 			fURL("SOCIAL_AUTH_OIDC_POST_LOGOUT_REDIRECT_URL"), fObj("SOCIAL_AUTH_OIDC_SCOPE", "SOCIAL_AUTH_OIDC_LOGIN_TRIGGERS", "SOCIAL_AUTH_OIDC_ORGANIZATION_MAP",
 				"SOCIAL_AUTH_OIDC_TEAM_MAP", "SOCIAL_AUTH_OIDC_USER_FLAGS")))},
+	{Path: "federated", Title: "Ascender Federated", NotFound: "View Ascender Federated settings", Slug: "federated",
+		Edit: simpleEdit("federated", fields(fURL("FEDERATED_AUTH_URL"), fIn("FEDERATED_AUTH_CLIENT_ID"), fEnc("FEDERATED_AUTH_CLIENT_SECRET"),
+			fBool("FEDERATED_AUTH_VERIFY_SSL"), fBool("FEDERATED_AUTH_PASSWORD_LOGIN"), fBool("FEDERATED_AUTH_SSO"), fBool("FEDERATED_AUTH_AUTO_CREATE_OBJECTS"),
+			fBool("FEDERATED_AUTH_REMOVE_SUPERUSERS"), fBool("FEDERATED_AUTH_REMOVE_SYSTEM_AUDITORS"), fBool("FEDERATED_AUTH_REMOVE_ORGANIZATIONS"),
+			fBool("FEDERATED_AUTH_REMOVE_TEAMS")))},
 	{Path: "jobs", Title: "Jobs", NotFound: "View Jobs settings", Slug: "jobs", Sort: true, Except: []string{"STDOUT_MAX_BYTES_DISPLAY", "EVENT_STDOUT_MAX_BYTES_DISPLAY"},
 		Edit: func(*settingsTab) *settingsEdit {
 			return &settingsEdit{Slug: "jobs", Except: []string{"EVENT_STDOUT_MAX_BYTES_DISPLAY", "STDOUT_MAX_BYTES_DISPLAY"}, Fields: fields(
@@ -373,7 +378,7 @@ func (u *UI) settingsList(w http.ResponseWriter, r *http.Request, uc *userContex
 		{"Authentication", "Enable simplified login for your " + settingsBrand + " applications", "authentication", []settingsLink{
 			{"Microsoft Entra ID (Azure AD) settings", "/settings/azure"}, {"GitHub settings", "/settings/github"},
 			{"Google OAuth 2 settings", "/settings/google_oauth2"}, {"LDAP settings", "/settings/ldap"},
-			{"SAML settings", "/settings/saml"}, {"Generic OIDC settings", "/settings/oidc"}}},
+			{"SAML settings", "/settings/saml"}, {"Generic OIDC settings", "/settings/oidc"}, {"Ascender Federated settings", "/settings/federated"}}},
 		{"Jobs", "Update settings pertaining to Jobs within " + settingsBrand, "jobs", []settingsLink{{"Jobs settings", "/settings/jobs"}}},
 		{"System", "Define system-level features and functions", "system", []settingsLink{
 			{"Miscellaneous System settings", "/settings/miscellaneous_system"}, {"Miscellaneous Authentication settings", "/settings/miscellaneous_authentication"},
