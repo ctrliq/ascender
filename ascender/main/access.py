@@ -394,6 +394,28 @@ class BaseAccess(object):
 
         return True  # User has access to both, permission check passed
 
+    def check_webhook_credential(self, data, obj=None):
+        """
+        A template's webhook credential has its token sent with every status
+        post a webhook-triggered job makes, so attaching one, by create, change
+        or copy, needs use of it like any other credential. Only the credential
+        being attached is checked: clearing or replacing one a user cannot use
+        gives them nothing, and lets them get rid of one they should not have.
+        """
+        if not data:
+            return True
+        if 'reference_obj' in data:
+            new = getattr(data['reference_obj'], 'webhook_credential', None)
+        elif 'webhook_credential' not in data:
+            return True
+        elif data['webhook_credential'] in (None, ''):
+            return True
+        else:
+            new = get_object_from_data('webhook_credential', Credential, data, obj=obj)
+        if new is None or (obj is not None and new.pk == obj.webhook_credential_id):
+            return True
+        return self.user.is_superuser or self.user in new.use_role
+
     def get_user_capabilities(self, obj, method_list=[], parent_obj=None, capabilities_cache={}):
         if obj is None:
             return {}
@@ -1585,6 +1607,9 @@ class JobTemplateAccess(NotificationAttachMixin, UnifiedCredentialsMixin, BaseAc
         if not self.check_related('execution_environment', ExecutionEnvironment, data, role_field='read_role'):
             return False
 
+        if not self.check_webhook_credential(data):
+            return False
+
         project = get_value(Project, 'project')
         # If the user has admin access to the project (as an org admin), should
         # be able to proceed without additional checks.
@@ -1626,6 +1651,9 @@ class JobTemplateAccess(NotificationAttachMixin, UnifiedCredentialsMixin, BaseAc
             return True
 
         if not self.check_related('execution_environment', ExecutionEnvironment, data, obj=obj, role_field='read_role'):
+            return False
+
+        if not self.check_webhook_credential(data, obj=obj):
             return False
 
         for required_field, cls in (('inventory', Inventory), ('project', Project)):
@@ -2081,6 +2109,7 @@ class WorkflowJobTemplateAccess(NotificationAttachMixin, BaseAccess):
             self.check_related('organization', Organization, data, role_field='workflow_admin_role', mandatory=True)
             and self.check_related('inventory', Inventory, data, role_field='use_role')
             and self.check_related('execution_environment', ExecutionEnvironment, data, role_field='read_role')
+            and self.check_webhook_credential(data)
         )
 
     def can_copy(self, obj):
@@ -2123,6 +2152,7 @@ class WorkflowJobTemplateAccess(NotificationAttachMixin, BaseAccess):
             self.check_related('organization', Organization, data, role_field='workflow_admin_role', obj=obj)
             and self.check_related('inventory', Inventory, data, role_field='use_role', obj=obj)
             and self.check_related('execution_environment', ExecutionEnvironment, data, obj=obj, role_field='read_role')
+            and self.check_webhook_credential(data, obj=obj)
             and self.user in obj.admin_role
         )
 

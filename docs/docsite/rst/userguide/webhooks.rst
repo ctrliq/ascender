@@ -20,6 +20,12 @@ The webhook post-status-back functionality for GitHub and GitLab is designed for
 
 	awx.main.models.mixins Webhook event did not have a status API endpoint associated, skipping.
 
+Statuses are posted with the token of the webhook credential, and only to the host named by that credential's **API URL**. When it is blank, GitHub credentials post to ``https://api.github.com`` and GitLab credentials to ``https://gitlab.com``; Bitbucket Data Center credentials post nothing until it is set. If you use GitHub Enterprise Server, a self-managed GitLab or Bitbucket Data Center, set the **API URL** on the credential to your server's URL, such as ``https://git.example.com``. A status that would go to another host is not posted, and the log says why:
+
+::
+
+	Not posting webhook status for job 42 (successful): the status API host from the webhook event (git.example.com) does not match the API URL of credential 'my-token' (https://api.github.com).
+
 
 GitHub webhook setup
 ---------------------
@@ -47,7 +53,7 @@ Ascender has the ability to run jobs based on a triggered webhook event coming i
 
 2. Use the PAT to optionally create a GitHub credential:
 
-	a. Go to your instance, and :ref:`create a new credential for the GitHub PAT <ug_credentials_github>` using the above generated token. 
+	a. Go to your instance, and :ref:`create a new credential for the GitHub PAT <ug_credentials_github>` using the above generated token. If you use GitHub Enterprise Server, also set the credential's **API URL** to your server's URL; statuses are only posted to that host (``https://api.github.com`` when it is blank).
 	b. Make note of the name of this credential, as it will be used in the job template that posts back to GitHub.
 
 	.. image:: ../common/images/webhooks-create-credential-github-PAT-token.png
@@ -136,7 +142,7 @@ Ascender has the ability to run jobs based on a triggered webhook event coming i
 
 2. Use the PAT to optionally create a GitLab credential:
 
-	a. Go to your instance, and :ref:`create a new credential for the GitLab PAT <ug_credentials_gitlab>` using the above generated token. 
+	a. Go to your instance, and :ref:`create a new credential for the GitLab PAT <ug_credentials_gitlab>` using the above generated token. If you use a self-managed GitLab, also set the credential's **API URL** to your server's URL; statuses are only posted to that host (``https://gitlab.com`` when it is blank).
 	b. Make note of the name of this credential, as it will be used in the job template that posts back to GitHub.
 
 	.. image:: ../common/images/webhooks-create-credential-gitlab-PAT-token.png
