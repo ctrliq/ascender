@@ -97,9 +97,21 @@ Authentication**), a dictionary of three lifetimes in seconds:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `ACCESS_TOKEN_EXPIRE_SECONDS` | `31536000000` (1000 years) | lifetime of every new token, personal or application |
+| `ACCESS_TOKEN_EXPIRE_SECONDS` | `31536000000` (1000 years) | default lifetime of a new token, personal or application (capped at 1000 years); a token created with `expires_in` uses that instead (see below) |
 | `AUTHORIZATION_CODE_EXPIRE_SECONDS` | `600` | lifetime of an authorization code from `/api/o/authorize/` |
 | `REFRESH_TOKEN_EXPIRE_SECONDS` | `2628000` (about a month) | how long a refresh token can be used (see [Refreshing a token](#refreshing-a-token)) |
+
+A token created through the REST API can override the default lifetime
+with `expires_in`, an integer number of seconds (create-only; it cannot be
+changed afterwards). Omit it, or send `0`, to use
+`ACCESS_TOKEN_EXPIRE_SECONDS`. A regular user may only choose a shorter
+lifetime than the global default; a superuser may choose a longer one, up
+to the 1000-year cap. Asking for more than you may, or for a negative,
+non-integer or above-cap value, is refused with a `400` field error on
+`expires_in`. When a token that was created with an application is
+refreshed through `/api/o/token/`, the new access token keeps the lifetime
+the original was issued with (bounded by the same 1000-year cap), not the
+global default.
 
 A change applies to tokens created afterwards; existing tokens keep their
 `expires`.
@@ -234,7 +246,8 @@ tokens.
 | `/api/v2/users/<id>/authorized_tokens/` | `GET` (the requesting user's application tokens, whatever the URL's user), `POST` (`application` required) |
 | `/api/v2/users/<id>/personal_tokens/` | `GET` (the user's personal tokens), `POST` (no application) |
 
-A `POST` takes `description`, `scope` (default `write`) and, where the endpoint
+A `POST` takes `description`, `scope` (default `write`), `expires_in` (the
+token's lifetime in seconds; see [Expiry](#expiry)) and, where the endpoint
 allows it, `application`. The new token always belongs to the requesting user,
 with one exception: a superuser can `POST` to another user's
 `personal_tokens/`, for example to give a service account with no password a
@@ -377,7 +390,9 @@ curl -X POST \
 
 The answer is a new access token and a new refresh token, with the same
 application and scope unless `scope` asks for a narrower one (a wider one gets
-`invalid_scope`). The old access token is deleted and the old refresh token is
+`invalid_scope`). The new access token keeps the lifetime the original token
+was issued with, including an `expires_in` chosen at creation (see
+[Expiry](#expiry)). The old access token is deleted and the old refresh token is
 marked revoked, so it cannot be used again. The client must be the application
 the token was issued to, and the user must still be active.
 
