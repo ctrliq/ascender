@@ -130,8 +130,11 @@ Selecting this credential allows you to access Bitbucket Data Center using an HT
 Bitbucket Data Center HTTP access token credentials have the following input:
 
 - **Token** (required): The HTTP access token from your Bitbucket user settings.
+- **API URL**: The URL of your Bitbucket Data Center server, such as `https://bitbucket.example.com`. Build statuses are only ever posted to this host, and none are posted until it is set.
 
 This credential is used as the webhook credential on job templates and workflow job templates that use Bitbucket Data Center as their webhook service. When a job triggered by a Bitbucket Data Center webhook changes state, Ascender uses the token to post the job's build status (in progress, successful, or failed) back to the commit in Bitbucket. See [Webhooks](../webhooks) for detail.
+
+To attach this credential to a job template or workflow job template, you need the **Use** role on it.
 
 ### Bitwarden Secrets Manager Lookup
 
@@ -241,6 +244,10 @@ GitHub PAT credentials require a value in the **Token** field, which is provided
 
 This credential can be used for establishing an API connection to GitHub for use in webhook listener jobs, to post status updates.
 
+The optional **API URL** field names the server that status updates are posted to. Leave it blank for github.com (`https://api.github.com`). For GitHub Enterprise Server, enter your server's URL, such as `https://github.example.com`. Status updates are only ever posted to this host: a webhook event that names a status URL on any other host, or on the same host with a different scheme or port, gets no status update, and a warning is written to the log.
+
+To attach this credential to a job template or workflow job template, you need the **Use** role on it.
+
 ### GitLab Personal Access Token
 
 Selecting this credential allows you to access GitLab using a Personal Access Token (PAT), which is obtained through GitLab. See [Webhooks](../webhooks) for detail. Entering the provided token is the only required value in this screen.
@@ -250,6 +257,10 @@ Selecting this credential allows you to access GitLab using a Personal Access To
 GitLab PAT credentials require a value in the **Token** field, which is provided in your GitLab profile settings.
 
 This credential can be used for establishing an API connection to GitLab for use in webhook listener jobs, to post status updates.
+
+The optional **API URL** field names the server that status updates are posted to. Leave it blank for gitlab.com (`https://gitlab.com`). For a self-managed GitLab, enter your server's URL, such as `https://gitlab.example.com`. Status updates are only ever posted to this host: a webhook event that names a status URL on any other host, or on the same host with a different scheme or port, gets no status update, and a warning is written to the log.
+
+To attach this credential to a job template or workflow job template, you need the **Use** role on it.
 
 ### Google Cloud Workload Identity Federation
 

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -228,6 +229,12 @@ func (s *Server) validateCredentialInputs(ct *models.CredentialType, raw any, ex
 					addErr(f.ID, fmt.Sprintf("%s is not one of %s", pyRepr(sv), pyRepr(choices)))
 					continue
 				}
+			}
+			// A blank optional field is unset, as the UI sends it, not a
+			// malformed value: the webhook token types' API URL is the
+			// first optional url field, and blank means the default.
+			if sv == "" && !slices.Contains(schema.Required, f.ID) {
+				continue
 			}
 			if msg := checkInputFormat(f.Format, sv); msg != "" {
 				addErr(f.ID, msg)
