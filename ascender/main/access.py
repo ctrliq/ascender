@@ -394,25 +394,30 @@ class BaseAccess(object):
 
         return True  # User has access to both, permission check passed
 
-    def check_webhook_credential(self, data, obj=None):
+    def check_credential_field(self, field, data, obj=None):
         """
-        A template's webhook credential has its token sent with every status
-        post a webhook-triggered job makes, so attaching one, by create, change
-        or copy, needs use of it like any other credential. Only the credential
-        being attached is checked: clearing or replacing one a user cannot use
-        gives them nothing, and lets them get rid of one they should not have.
+        Check a credential set through a foreign key field rather than the
+        credentials association, such as a template's webhook_credential or an
+        instance group's credential. Setting one, by create, change or copy,
+        needs use of it like any other credential: what the credential holds
+        is used on the user's behalf (a webhook token posts statuses, a
+        Kubernetes token runs the group's pods).
+
+        Only the credential being set is checked: clearing or replacing one a
+        user cannot use gives them nothing, and lets them get rid of one they
+        should not have.
         """
         if not data:
             return True
         if 'reference_obj' in data:
-            new = getattr(data['reference_obj'], 'webhook_credential', None)
-        elif 'webhook_credential' not in data:
+            new = getattr(data['reference_obj'], field, None)
+        elif field not in data:
             return True
-        elif data['webhook_credential'] in (None, ''):
+        elif data[field] in (None, ''):
             return True
         else:
-            new = get_object_from_data('webhook_credential', Credential, data, obj=obj)
-        if new is None or (obj is not None and new.pk == obj.webhook_credential_id):
+            new = get_object_from_data(field, Credential, data, obj=obj)
+        if new is None or (obj is not None and new.pk == getattr(obj, '{}_id'.format(field))):
             return True
         return self.user.is_superuser or self.user in new.use_role
 
@@ -612,7 +617,8 @@ class InstanceGroupAccess(BaseAccess):
        - at least read_role on the instance group
     I can edit Instance Groups when I am:
        - a superuser
-       - admin role on the Instance group
+       - admin role on the Instance group, except for its mesh node and pod
+         spec (superuser only) and a credential I do not have use_role on
     I can add/delete Instance Groups:
        - a superuser(system administrator)
     I can use Instance Groups when I have:
@@ -638,7 +644,19 @@ class InstanceGroupAccess(BaseAccess):
         # only managed by system administrators, so only they may point a group at one.
         if data and 'mesh_node' in data and get_pk_from_dict(data, 'mesh_node') != obj.mesh_node_id:
             return False
-        return self.can_admin(obj)
+        if not self.can_admin(obj):
+            return False
+        # The pod spec decides what every job pod of the group may do on the cluster: its
+        # namespace, volumes (Secrets included), service account, host access and privilege.
+        # Without a credential the pods are created with Ascender's own service account in
+        # Ascender's own namespace, next to its secret key and database secrets, so the spec
+        # is the system administrator's to change, as creating the group is. The serializer
+        # trims the value, so a client resending what is stored is not a change.
+        if data and 'pod_spec_override' in data and str(data['pod_spec_override'] or '').strip() != (obj.pod_spec_override or '').strip():
+            return False
+        # So does the credential: its host and token are what the pods are
+        # created with, so pointing a group at one needs use of it
+        return self.check_credential_field('credential', data, obj=obj)
 
     @check_superuser
     def can_admin(self, obj):
@@ -1607,7 +1625,7 @@ class JobTemplateAccess(NotificationAttachMixin, UnifiedCredentialsMixin, BaseAc
         if not self.check_related('execution_environment', ExecutionEnvironment, data, role_field='read_role'):
             return False
 
-        if not self.check_webhook_credential(data):
+        if not self.check_credential_field('webhook_credential', data):
             return False
 
         project = get_value(Project, 'project')
@@ -1653,7 +1671,7 @@ class JobTemplateAccess(NotificationAttachMixin, UnifiedCredentialsMixin, BaseAc
         if not self.check_related('execution_environment', ExecutionEnvironment, data, obj=obj, role_field='read_role'):
             return False
 
-        if not self.check_webhook_credential(data, obj=obj):
+        if not self.check_credential_field('webhook_credential', data, obj=obj):
             return False
 
         for required_field, cls in (('inventory', Inventory), ('project', Project)):
@@ -2109,7 +2127,7 @@ class WorkflowJobTemplateAccess(NotificationAttachMixin, BaseAccess):
             self.check_related('organization', Organization, data, role_field='workflow_admin_role', mandatory=True)
             and self.check_related('inventory', Inventory, data, role_field='use_role')
             and self.check_related('execution_environment', ExecutionEnvironment, data, role_field='read_role')
-            and self.check_webhook_credential(data)
+            and self.check_credential_field('webhook_credential', data)
         )
 
     def can_copy(self, obj):
@@ -2148,12 +2166,14 @@ class WorkflowJobTemplateAccess(NotificationAttachMixin, BaseAccess):
         if self.user.is_superuser:
             return True
 
+        # admin first, so a user who cannot change the template learns nothing
+        # about the related objects they name (a missing one is a 400)
         return (
-            self.check_related('organization', Organization, data, role_field='workflow_admin_role', obj=obj)
+            self.user in obj.admin_role
+            and self.check_related('organization', Organization, data, role_field='workflow_admin_role', obj=obj)
             and self.check_related('inventory', Inventory, data, role_field='use_role', obj=obj)
             and self.check_related('execution_environment', ExecutionEnvironment, data, obj=obj, role_field='read_role')
-            and self.check_webhook_credential(data, obj=obj)
-            and self.user in obj.admin_role
+            and self.check_credential_field('webhook_credential', data, obj=obj)
         )
 
     def can_delete(self, obj):

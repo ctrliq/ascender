@@ -201,3 +201,14 @@ def test_wfjt_copy_with_unusable_webhook_credential(workflow_job_template, wf_ad
     cred.use_role.members.add(wf_admin)
     post(url, {'name': 'copied-wfjt'}, user=wf_admin, expect=201)
     assert WorkflowJobTemplate.objects.get(name='copied-wfjt').webhook_credential == cred
+
+
+@pytest.mark.django_db
+def test_wfjt_non_admin_cannot_probe_credential_ids(workflow_job_template, rando, other_org, patch):
+    # Someone who cannot change the template must get the same 403 whether the
+    # id names a credential or not
+    workflow_job_template.read_role.members.add(rando)
+    cred = make_token_credential('github', other_org)
+    url = reverse('api:workflow_job_template_detail', kwargs={'pk': workflow_job_template.pk})
+    for pk in (cred.pk, 99999):
+        patch(url, {'webhook_service': 'github', 'webhook_credential': pk}, user=rando, expect=403)

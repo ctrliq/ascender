@@ -330,12 +330,16 @@ To create a container group:
 
 4. Enter a name for your new container group and select the credential previously created to associate it to the container group.
 
+Only system administrators can create container groups or change their pod spec. A user with the **Admin** role on an existing container group can change its other settings, and can change its credential only to one they have the **Use** role on, because the group's job pods are created with that credential's token. They can always remove the credential.
+
 .. _ag_customize_pod_spec:
 
 Customize the pod spec
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 Ascender provides a simple default pod specification, however, you can provide a custom YAML (or JSON) document that overrides the default pod spec. This field uses any custom fields (for example, ``ImagePullSecrets``) that can be "serialized" as valid pod JSON or YAML. A full list of options can be found in the `OpenShift documentation <https://docs.openshift.com/online/pro/architecture/core_concepts/pods_and_services.html>`_.
+
+Only a system administrator can change the pod spec. It decides what every job pod of the group may do on the cluster: its namespace, the Secrets and other volumes it mounts, its service account and its privileges. A group without a credential creates its pods with Ascender's own service account, in Ascender's own namespace, so a pod spec there can reach Ascender's own secrets.
 
 To customize the pod spec, check the **Customize pod specification** option to enable and expand the **Custom pod spec** field where you specify the namespace and provide additional customizations as needed.
 

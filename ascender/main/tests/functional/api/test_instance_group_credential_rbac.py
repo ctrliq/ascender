@@ -1,0 +1,186 @@
+"""
+A container group's credential and pod spec decide where its job pods run and
+what they may do: the kubeconfig receptor gets is built from the credential's
+host and token, and the pod spec sets the namespace, volumes and service
+account. Pointing a group at a credential needs use of it, the same as
+attaching any other credential, and the pod spec is the system
+administrator's to change.
+"""
+
+import pytest
+
+from ascender.api.versioning import reverse
+from ascender.main.models import Credential, InstanceGroup, Organization
+
+
+@pytest.fixture
+def other_org_kube_credential(credentialtype_kube):
+    return Credential.objects.create(
+        credential_type=credentialtype_kube,
+        name='other-org-cluster',
+        organization=Organization.objects.create(name='other-org'),
+        inputs={'host': 'https://other.cluster', 'bearer_token': 'other-token', 'verify_ssl': False},
+    )
+
+
+@pytest.fixture
+def container_group():
+    return InstanceGroup.objects.create(name='own-container-group', is_container_group=True)
+
+
+@pytest.fixture
+def ig_admin(rando, container_group):
+    container_group.admin_role.members.add(rando)
+    return rando
+
+
+def ig_url(ig):
+    return reverse('api:instance_group_detail', kwargs={'pk': ig.pk})
+
+
+POD_SPEC = 'apiVersion: v1\nkind: Pod\nmetadata:\n  namespace: other-team\n'
+
+
+@pytest.mark.django_db
+def test_ig_admin_cannot_set_unusable_credential(container_group, ig_admin, other_org_kube_credential, get, patch):
+    get(reverse('api:credential_detail', kwargs={'pk': other_org_kube_credential.pk}), user=ig_admin, expect=403)
+    patch(
+        ig_url(container_group),
+        {'credential': other_org_kube_credential.pk, 'is_container_group': True, 'pod_spec_override': POD_SPEC},
+        user=ig_admin,
+        expect=403,
+    )
+    container_group.refresh_from_db()
+    assert container_group.credential is None
+    assert container_group.pod_spec_override == ''
+
+
+@pytest.mark.django_db
+def test_ig_admin_can_set_usable_credential(container_group, ig_admin, other_org_kube_credential, patch):
+    other_org_kube_credential.use_role.members.add(ig_admin)
+    patch(ig_url(container_group), {'credential': other_org_kube_credential.pk, 'is_container_group': True}, user=ig_admin, expect=200)
+    container_group.refresh_from_db()
+    assert container_group.credential == other_org_kube_credential
+
+
+@pytest.mark.django_db
+def test_superuser_can_set_any_credential(container_group, admin, other_org_kube_credential, patch):
+    patch(ig_url(container_group), {'credential': other_org_kube_credential.pk, 'is_container_group': True}, user=admin, expect=200)
+    container_group.refresh_from_db()
+    assert container_group.credential == other_org_kube_credential
+
+
+@pytest.mark.django_db
+def test_ig_admin_can_clear_unusable_credential(container_group, ig_admin, other_org_kube_credential, patch):
+    # Getting rid of a credential never lets anyone use it, so a group admin
+    # must not be stuck with one they cannot use
+    container_group.credential = other_org_kube_credential
+    container_group.save()
+    patch(ig_url(container_group), {'credential': None}, user=ig_admin, expect=200)
+    container_group.refresh_from_db()
+    assert container_group.credential is None
+
+
+@pytest.mark.django_db
+def test_ig_admin_unchanged_unusable_credential(container_group, ig_admin, other_org_kube_credential, patch):
+    # Resubmitting the credential already there, as a PUT-style client does,
+    # sets nothing new, and other changes to the group still go through
+    container_group.credential = other_org_kube_credential
+    container_group.save()
+    patch(
+        ig_url(container_group),
+        {'credential': other_org_kube_credential.pk, 'is_container_group': True, 'max_forks': 7},
+        user=ig_admin,
+        expect=200,
+    )
+    container_group.refresh_from_db()
+    assert container_group.max_forks == 7
+    assert container_group.credential == other_org_kube_credential
+
+
+@pytest.mark.django_db
+def test_ig_admin_can_still_change_other_fields(container_group, ig_admin, patch):
+    patch(ig_url(container_group), {'max_forks': 3, 'max_concurrent_jobs': 2}, user=ig_admin, expect=200)
+    container_group.refresh_from_db()
+    assert (container_group.max_forks, container_group.max_concurrent_jobs) == (3, 2)
+
+
+# The pod spec. Without a credential the pods are created with Ascender's own
+# service account in Ascender's own namespace, where its secret key and
+# database secrets live, so a group admin who could write the spec could mount
+# those or run as that service account.
+
+ASCENDER_SECRET_SPEC = """apiVersion: v1
+kind: Pod
+spec:
+  serviceAccountName: ascender
+  volumes:
+    - name: loot
+      secret:
+        secretName: ascender-secret-key
+"""
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('with_credential', [False, True])
+def test_ig_admin_cannot_change_pod_spec(container_group, ig_admin, kube_credential, patch, with_credential):
+    if with_credential:
+        kube_credential.use_role.members.add(ig_admin)
+        container_group.credential = kube_credential
+        container_group.save()
+    patch(ig_url(container_group), {'pod_spec_override': ASCENDER_SECRET_SPEC}, user=ig_admin, expect=403)
+    container_group.refresh_from_db()
+    assert container_group.pod_spec_override == ''
+
+
+@pytest.mark.django_db
+def test_ig_admin_cannot_clear_pod_spec(container_group, ig_admin, patch):
+    # The system administrator's spec may be what keeps the pods in check
+    # (a restricted service account, a security context), so removing it is
+    # a change like any other
+    container_group.pod_spec_override = POD_SPEC
+    container_group.save()
+    patch(ig_url(container_group), {'pod_spec_override': ''}, user=ig_admin, expect=403)
+    container_group.refresh_from_db()
+    assert container_group.pod_spec_override == POD_SPEC
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('resent', [POD_SPEC, POD_SPEC + '\n\n', '  ' + POD_SPEC])
+def test_ig_admin_can_resend_pod_spec(container_group, ig_admin, patch, resent):
+    # A PUT-style client, the UI included, sends the stored spec back with
+    # every edit; the serializer trims it, so that is no change
+    container_group.pod_spec_override = POD_SPEC.strip()
+    container_group.save()
+    patch(ig_url(container_group), {'pod_spec_override': resent, 'max_forks': 4}, user=ig_admin, expect=200)
+    container_group.refresh_from_db()
+    assert container_group.max_forks == 4
+    assert container_group.pod_spec_override == POD_SPEC.strip()
+
+
+@pytest.mark.django_db
+def test_ig_admin_non_string_pod_spec(container_group, ig_admin, patch):
+    patch(ig_url(container_group), {'pod_spec_override': {'spec': {}}}, user=ig_admin, expect=403)
+
+
+@pytest.mark.django_db
+def test_superuser_can_change_pod_spec(container_group, admin, patch):
+    patch(ig_url(container_group), {'pod_spec_override': ASCENDER_SECRET_SPEC}, user=admin, expect=200)
+    container_group.refresh_from_db()
+    assert container_group.pod_spec_override == ASCENDER_SECRET_SPEC.strip()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('role', ['use_role', 'read_role'])
+def test_non_admin_cannot_probe_credential_ids(container_group, rando, other_org_kube_credential, patch, role):
+    # Someone who cannot change the group must get the same 403 whether the
+    # id names a credential or not
+    getattr(container_group, role).members.add(rando)
+    for pk in (other_org_kube_credential.pk, 99999):
+        patch(ig_url(container_group), {'credential': pk, 'is_container_group': True}, user=rando, expect=403)
+
+
+@pytest.mark.django_db
+def test_ig_capabilities_unchanged(container_group, ig_admin, get):
+    caps = get(ig_url(container_group), user=ig_admin, expect=200).data['summary_fields']['user_capabilities']
+    assert caps['edit'] is True
