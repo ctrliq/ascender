@@ -7721,6 +7721,20 @@ export interface components {
       policy_instance_list?: string[];
       /** @default  */
       pod_spec_override: string | null;
+      /** @description Options passed to podman run for the jobs of this group, used instead of the global Container Run Options. Null uses the global setting, an empty list passes none. */
+      container_run_options?: string[] | null;
+      /**
+       * Paths to expose to isolated jobs
+       * @description Paths exposed to the jobs of this group, used instead of the global setting. The supported format is HOST-DIR[:CONTAINER-DIR[:OPTIONS]]. Null uses the global setting, an empty list exposes none.
+       */
+      isolation_show_paths?: string[] | null;
+      /**
+       * Extra Environment Variables
+       * @description Environment variables for the jobs of this group, added on top of the global Extra Environment Variables. A variable set here wins.
+       */
+      task_env?: {
+        [key: string]: string;
+      } | null;
       readonly summary_fields: string;
     };
     InstanceGroupRequest: {
@@ -7754,6 +7768,20 @@ export interface components {
       policy_instance_list?: string[];
       /** @default  */
       pod_spec_override: string | null;
+      /** @description Options passed to podman run for the jobs of this group, used instead of the global Container Run Options. Null uses the global setting, an empty list passes none. */
+      container_run_options?: string[] | null;
+      /**
+       * Paths to expose to isolated jobs
+       * @description Paths exposed to the jobs of this group, used instead of the global setting. The supported format is HOST-DIR[:CONTAINER-DIR[:OPTIONS]]. Null uses the global setting, an empty list exposes none.
+       */
+      isolation_show_paths?: string[] | null;
+      /**
+       * Extra Environment Variables
+       * @description Environment variables for the jobs of this group, added on top of the global Extra Environment Variables. A variable set here wins.
+       */
+      task_env?: {
+        [key: string]: string;
+      } | null;
     };
     InstanceHealthCheck: {
       readonly uuid: string | null;
@@ -10701,6 +10729,20 @@ export interface components {
       policy_instance_list?: string[];
       /** @default  */
       pod_spec_override: string | null;
+      /** @description Options passed to podman run for the jobs of this group, used instead of the global Container Run Options. Null uses the global setting, an empty list passes none. */
+      container_run_options?: string[] | null;
+      /**
+       * Paths to expose to isolated jobs
+       * @description Paths exposed to the jobs of this group, used instead of the global setting. The supported format is HOST-DIR[:CONTAINER-DIR[:OPTIONS]]. Null uses the global setting, an empty list exposes none.
+       */
+      isolation_show_paths?: string[] | null;
+      /**
+       * Extra Environment Variables
+       * @description Environment variables for the jobs of this group, added on top of the global Extra Environment Variables. A variable set here wins.
+       */
+      task_env?: {
+        [key: string]: string;
+      } | null;
     };
     PatchedInstanceRequest: {
       hostname?: string | null;

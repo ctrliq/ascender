@@ -11,6 +11,7 @@ import { jsonToYaml, isJsonString } from 'util/yaml';
 
 import ContainerGroupForm from '../shared/ContainerGroupForm';
 import type { ContainerGroupFormValues } from '../shared/ContainerGroupForm';
+import { executionSettingsPayload } from '../shared/ExecutionSettingsFields';
 
 function ContainerGroupAdd() {
   const navigate = useNavigate();
@@ -40,6 +41,7 @@ function ContainerGroupAdd() {
           ? getPodSpecValue(values.pod_spec_override)
           : null,
         is_container_group: true,
+        ...executionSettingsPayload(values),
       });
       navigate(`/instance_groups/container_group/${response.id}/details`);
     } catch (error) {

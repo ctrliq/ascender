@@ -156,3 +156,28 @@ def test_kube_api_ignores_proxy_environment(containerized_job, default_job_execu
         del pm.__dict__['kube_api']  # drop the cached_property
         with override_settings(ASCENDER_CONTAINER_GROUP_K8S_API_USE_PROXY=True):
             assert pm.kube_api.api_client.configuration.proxy == 'http://proxy.example.com:3128'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    'group_paths, expected_mounts',
+    [
+        # the group follows the global setting until it sets its own list
+        (None, [('/etc/pki', '/etc/pki', False)]),
+        (['/srv/certs:/etc/pki:ro'], [('/srv/certs', '/etc/pki', True)]),
+        ([], []),
+    ],
+)
+def test_pod_mounts_the_group_isolation_show_paths(containerized_job, default_job_execution_environment, group_paths, expected_mounts):
+    containerized_job.execution_environment = default_job_execution_environment
+    containerized_job.instance_group.isolation_show_paths = group_paths
+    containerized_job.instance_group.save()
+
+    RunJob = namedtuple('RunJob', ['instance', 'build_execution_environment_params'])
+    rj = RunJob(instance=containerized_job, build_execution_environment_params=lambda x: {})
+    with override_settings(ASCENDER_MOUNT_ISOLATED_PATHS_ON_K8S=True, ASCENDER_ISOLATION_SHOW_PATHS=['/etc/pki']):
+        pod_spec = AWXReceptorJob(rj, runner_params={'settings': {}}).pod_definition['spec']
+
+    volumes = {v['name']: v['hostPath']['path'] for v in pod_spec.get('volumes', [])}
+    mounts = [(volumes[m['name']], m['mountPath'], m['readOnly']) for m in pod_spec['containers'][0].get('volumeMounts', [])]
+    assert mounts == expected_mounts

@@ -21,6 +21,11 @@ import {
 import CredentialLookup from 'components/Lookup/CredentialLookup';
 import MeshNodeLookup from 'components/Lookup/MeshNodeLookup';
 import { VariablesField } from 'components/CodeEditor';
+import { useConfig } from 'contexts/Config';
+import ExecutionSettingsFields, {
+  executionSettingsInitialValues,
+} from './ExecutionSettingsFields';
+import type { ExecutionSettingsFormValues } from './ExecutionSettingsFields';
 
 export interface ContainerGroupFormFieldsProps {
   instanceGroup: Partial<InstanceGroup>;
@@ -31,6 +36,7 @@ function ContainerGroupFormFields({
   instanceGroup,
 }: ContainerGroupFormFieldsProps) {
   const { t } = useLingui();
+  const isSuperUser = Boolean(useConfig().me?.is_superuser);
   const { setFieldValue, setFieldTouched } =
     useFormContext<Record<string, unknown>>();
   const [credentialField, credentialMeta, credentialHelpers] =
@@ -132,12 +138,13 @@ function ContainerGroupFormFields({
           </FormFullWidthLayout>
         </SubFormLayout>
       )}
+      {isSuperUser && <ExecutionSettingsFields isContainerGroup />}
     </>
   );
 }
 
-/** What the container group form holds, which is what it posts. */
-export interface ContainerGroupFormValues {
+/** What the container group form holds, which the add and edit screens post. */
+export interface ContainerGroupFormValues extends Partial<ExecutionSettingsFormValues> {
   name: string;
   max_concurrent_jobs: number;
   max_forks: number;
@@ -168,6 +175,7 @@ function ContainerGroupForm({
   submitError = null,
   ...rest
 }: ContainerGroupFormProps) {
+  const isSuperUser = Boolean(useConfig().me?.is_superuser);
   const isCheckboxChecked = Boolean(instanceGroup?.pod_spec_override) || false;
 
   const initialValues = {
@@ -185,6 +193,7 @@ function ContainerGroupForm({
       ? instanceGroup?.pod_spec_override
       : jsonToYaml(JSON.stringify(initialPodSpec)),
     override: isCheckboxChecked,
+    ...(isSuperUser ? executionSettingsInitialValues(instanceGroup) : {}),
   };
 
   return (

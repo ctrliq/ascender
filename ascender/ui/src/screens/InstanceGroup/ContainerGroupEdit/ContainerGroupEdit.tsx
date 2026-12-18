@@ -10,6 +10,7 @@ import ContentError from 'components/ContentError';
 import ContentLoading from 'components/ContentLoading';
 import ContainerGroupForm from '../shared/ContainerGroupForm';
 import type { ContainerGroupFormValues } from '../shared/ContainerGroupForm';
+import { executionSettingsPayload } from '../shared/ExecutionSettingsFields';
 
 export interface ContainerGroupEditProps {
   instanceGroup: InstanceGroup;
@@ -58,6 +59,7 @@ function ContainerGroupEdit({ instanceGroup }: ContainerGroupEditProps) {
           ? values.max_concurrent_jobs
           : 0,
         is_container_group: true,
+        ...executionSettingsPayload(values),
       });
       navigate(detailsIUrl);
     } catch (error) {
