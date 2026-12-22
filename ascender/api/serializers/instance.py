@@ -499,6 +499,13 @@ class InstanceGroupSerializer(BaseSerializer):
         return value
 
     def validate(self, attrs):
+        # A full update fills a field it is not given with the model default,
+        # which for the pod spec would erase it. Only a system administrator may
+        # change the pod spec, and the access check only sees what the request
+        # sends, so keep the stored one rather than reset it behind that check. This has
+        # to happen before the base validate, which sets attrs on the instance.
+        if self.instance is not None and 'pod_spec_override' not in self.initial_data:
+            attrs.pop('pod_spec_override', None)
         attrs = super(InstanceGroupSerializer, self).validate(attrs)
 
         if attrs.get('credential') and not attrs.get('is_container_group'):

@@ -256,6 +256,29 @@ def test_ig_admin_can_resend_same_typed_pod_spec(container_group, ig_admin, patc
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize('user_fixture', ['ig_admin', 'admin'])
+def test_put_without_pod_spec_keeps_it(request, container_group, put, user_fixture):
+    # A full update fills an omitted field with its default, which here would
+    # erase the administrator's spec behind the access check
+    user = request.getfixturevalue(user_fixture)
+    container_group.pod_spec_override = YAML_SPEC.strip()
+    container_group.save()
+    put(ig_url(container_group), {'name': 'renamed-group', 'is_container_group': True}, user=user, expect=200)
+    container_group.refresh_from_db()
+    assert container_group.name == 'renamed-group'
+    assert container_group.pod_spec_override == YAML_SPEC.strip()
+
+
+@pytest.mark.django_db
+def test_superuser_put_can_still_clear_pod_spec(container_group, admin, put):
+    container_group.pod_spec_override = YAML_SPEC.strip()
+    container_group.save()
+    put(ig_url(container_group), {'name': container_group.name, 'is_container_group': True, 'pod_spec_override': ''}, user=admin, expect=200)
+    container_group.refresh_from_db()
+    assert container_group.pod_spec_override == ''
+
+
+@pytest.mark.django_db
 def test_ig_admin_non_string_pod_spec(container_group, ig_admin, patch):
     patch(ig_url(container_group), {'pod_spec_override': {'spec': {}}}, user=ig_admin, expect=403)
 
