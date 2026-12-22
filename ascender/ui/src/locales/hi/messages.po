@@ -148,7 +148,7 @@ msgstr "अस्वीकृत - {0}. अधिक जानकारी क�
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:72
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:89
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:109
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:113
 msgid "Maximum number of forks to allow across all jobs running concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "इस समूह पर एक साथ चल रहे सभी जॉब्स में अनुमत फ़ोर्क्स की अधिकतम संख्या।\n"
@@ -192,7 +192,7 @@ msgstr "प्रोजेक्ट्स"
 msgid "Saturday"
 msgstr "शनिवार"
 
-#: components/CodeEditor/CodeEditor.tsx:369
+#: components/CodeEditor/CodeEditor.tsx:462
 msgid "Press Enter to edit. Press ESC to stop editing."
 msgstr "संपादित करने के लिए Enter दबाएं। संपादन रोकने के लिए ESC दबाएं।"
 
@@ -263,7 +263,7 @@ msgstr "पिछला स्क्रॉल करें"
 msgid "Failed to copy project."
 msgstr "प्रोजेक्ट कॉपी करने में विफल।"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Hide description"
 msgstr "विवरण छिपाएं"
@@ -424,7 +424,7 @@ msgid "Timed out"
 msgstr "समय समाप्त"
 
 #. placeholder {0}: header || t`Items`
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 msgid "Select {0}"
 msgstr "{0} चुनें"
 
@@ -597,7 +597,7 @@ msgstr "{0, plural, one {आप निम्न जॉब को रद्द �
 #: components/NotificationList/NotificationList.tsx:265
 #: components/NotificationList/NotificationListItem.tsx:64
 #: screens/Credential/shared/TypeInputsSubForm.tsx:60
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:112
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:116
 #: screens/Instances/Shared/InstanceForm.tsx:106
 #: screens/Inventory/shared/ConstructedInventoryForm.tsx:177
 #: screens/Inventory/shared/InventoryForm.tsx:100
@@ -885,7 +885,7 @@ msgid "LDAP 5"
 msgstr "LDAP 5"
 
 #: components/Lookup/HostFilterLookup.tsx:386
-#: components/Lookup/Lookup.tsx:238
+#: components/Lookup/Lookup.tsx:271
 msgid "Lookup modal"
 msgstr "लुकअप मोडल"
 
@@ -1046,7 +1046,7 @@ msgstr "टेम्पलेट कॉपी करने में विफ�
 msgid "Year"
 msgstr "वर्ष"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1067
+#: screens/Job/JobOutput/JobOutput.tsx:1370
 msgid "Reload output"
 msgstr "आउटपुट पुनः लोड करें"
 
@@ -1084,7 +1084,7 @@ msgstr "अपडेट करने से पहले स्थानीय �
 msgid "Setting category"
 msgstr "सेटिंग श्रेणी"
 
-#: screens/Credential/Credential.tsx:81
+#: screens/Credential/Credential.tsx:83
 msgid "Back to Credentials"
 msgstr "क्रेडेंशियल्स पर वापस"
 
@@ -1152,7 +1152,7 @@ msgstr "होस्ट की उस सूची को और सीमित
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:65
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:82
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:100
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:104
 msgid "Maximum number of jobs to run concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "इस समूह पर एक साथ चलाने के लिए जॉब्स की अधिकतम संख्या।\n"
@@ -1162,7 +1162,7 @@ msgstr "इस समूह पर एक साथ चलाने के ल�
 msgid "Select a credential Type"
 msgstr "एक क्रेडेंशियल प्रकार चुनें"
 
-#: components/CodeEditor/VariablesDetail.tsx:111
+#: components/CodeEditor/VariablesDetail.tsx:113
 msgid "Error:"
 msgstr "त्रुटि:"
 
@@ -1600,7 +1600,7 @@ msgstr "टोकन"
 msgid "Select the source inventories for this federated inventory. When a job is launched, hosts will be routed to each source inventory's instance group automatically."
 msgstr "इस फ़ेडरेटेड इन्वेंटरी के लिए स्रोत इन्वेंटरी चुनें। जब कोई जॉब लॉन्च की जाती है, तो होस्ट्स स्वचालित रूप से प्रत्येक स्रोत इन्वेंटरी के इंस्टेंस समूह में रूट किए जाएंगे।"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:76
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:80
 msgid "Hop node of the receptor mesh that runs the pods of this group in the cluster it lives in, using its own service account. The work reaches it through the mesh, so this cluster needs no access to that one. Leave blank to run the pods through the API of this cluster."
 msgstr "receptor मेश का हॉप नोड जो इस समूह के पॉड को उस क्लस्टर में चलाता है जिसमें वह स्थित है, अपने स्वयं के सेवा खाते का उपयोग करके। कार्य मेश के माध्यम से उस तक पहुँचता है, इसलिए इस क्लस्टर को उस क्लस्टर तक किसी पहुँच की आवश्यकता नहीं है। इस क्लस्टर के API के माध्यम से पॉड चलाने के लिए रिक्त छोड़ें।"
 
@@ -1683,8 +1683,8 @@ msgstr "नई फ़ेडरेटेड इन्वेंटरी बना
 #: components/Lookup/InventoryLookup.tsx:201
 #: components/Lookup/InventoryLookup.tsx:249
 #: components/Lookup/InventoryLookup.tsx:264
-#: components/Lookup/JobTemplateLookup.tsx:122
-#: components/Lookup/JobTemplateLookup.tsx:132
+#: components/Lookup/JobTemplateLookup.tsx:131
+#: components/Lookup/JobTemplateLookup.tsx:141
 #: components/Lookup/MultiCredentialsLookup.tsx:221
 #: components/Lookup/MultiCredentialsLookup.tsx:236
 #: components/Lookup/OrganizationLookup.tsx:151
@@ -1767,7 +1767,7 @@ msgstr "नई फ़ेडरेटेड इन्वेंटरी बना
 #: screens/InstanceGroup/Instances/InstanceList.tsx:331
 #: screens/InstanceGroup/Instances/InstanceList.tsx:365
 #: screens/InstanceGroup/Instances/InstanceListItem.tsx:138
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:68
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:72
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:19
 #: screens/Instances/InstanceList/InstanceList.tsx:170
 #: screens/Instances/InstanceList/InstanceList.tsx:187
@@ -2047,7 +2047,7 @@ msgstr "कुंजी"
 #: components/AddRole/AddResourceRole.tsx:65
 #: components/ResourceAccessList/ResourceAccessList.tsx:178
 #: components/ResourceAccessList/ResourceAccessList.tsx:231
-#: screens/Login/Login.tsx:350
+#: screens/Login/Login.tsx:363
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:200
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:336
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:386
@@ -2160,9 +2160,9 @@ msgid "Parent node outcome required before the condition is evaluated."
 msgstr "स्थिति का मूल्यांकन करने से पहले मूल नोड परिणाम आवश्यक है।"
 
 #: components/JobList/JobListItem.tsx:248
-#: components/Lookup/JobTemplateLookup.tsx:103
-#: components/Lookup/JobTemplateLookup.tsx:108
-#: components/Lookup/JobTemplateLookup.tsx:138
+#: components/Lookup/JobTemplateLookup.tsx:111
+#: components/Lookup/JobTemplateLookup.tsx:116
+#: components/Lookup/JobTemplateLookup.tsx:147
 #: components/TemplateList/TemplateList.tsx:229
 #: components/TemplateList/TemplateListItem.tsx:170
 #: components/Workflow/WorkflowLegend.tsx:30
@@ -2228,7 +2228,7 @@ msgstr "फ़ील्ड दिए गए नियमित एक्सप�
 msgid "{0, plural, one {This credential type is currently being used by some credentials and cannot be deleted.} other {Credential types that are being used by credentials cannot be deleted. Are you sure you want to delete anyway?}}"
 msgstr "{0, plural, one {यह क्रेडेंशियल प्रकार वर्तमान में कुछ क्रेडेंशियल्स द्वारा उपयोग किया जा रहा है और इसे हटाया नहीं जा सकता।} other {क्रेडेंशियल्स द्वारा उपयोग किए जा रहे क्रेडेंशियल प्रकार हटाए नहीं जा सकते। क्या आप फिर भी हटाना चाहते हैं?}}"
 
-#: screens/Login/Login.tsx:348
+#: screens/Login/Login.tsx:361
 #: screens/NotificationTemplate/shared/TypeInputsSubForm.tsx:156
 #: screens/Template/Survey/SurveyQuestionForm.tsx:82
 #: screens/User/shared/UserForm.tsx:127
@@ -2463,7 +2463,7 @@ msgid "Management job launch error"
 msgstr "प्रबंधन जॉब लॉन्च त्रुटि"
 
 #: components/Lookup/HostFilterLookup.tsx:309
-#: components/Lookup/Lookup.tsx:183
+#: components/Lookup/Lookup.tsx:209
 msgid "Search"
 msgstr "खोजें"
 
@@ -2538,7 +2538,7 @@ msgstr "{0} (हटाया गया)"
 msgid "The inventory that this host belongs to."
 msgstr "वह इन्वेंटरी जिससे यह होस्ट संबंधित है।"
 
-#: screens/Login/Login.tsx:333
+#: screens/Login/Login.tsx:346
 msgid "Log In"
 msgstr "लॉग इन करें"
 
@@ -2654,8 +2654,8 @@ msgid "Microsoft Azure Resource Manager"
 msgstr "Microsoft Azure Resource Manager"
 
 #: screens/Job/JobDetail/JobDetail.tsx:688
-#: screens/Job/JobOutput/JobOutput.tsx:1203
-#: screens/Job/JobOutput/JobOutput.tsx:1204
+#: screens/Job/JobOutput/JobOutput.tsx:1506
+#: screens/Job/JobOutput/JobOutput.tsx:1507
 #: screens/Job/WorkflowOutput/WorkflowOutput.tsx:134
 msgid "Job Delete Error"
 msgstr "जॉब हटाने में त्रुटि"
@@ -2728,15 +2728,16 @@ msgstr "कोई परिणाम नहीं मिला"
 
 #: screens/Inventory/shared/Inventory.helptext.tsx:214
 msgid "Allow Jobs While Syncing: If enabled, jobs against this inventory do not wait for a sync of it to finish."
-msgstr ""
+msgstr "सिंक के दौरान जॉब्स की अनुमति दें: यदि सक्षम है, तो इस इन्वेंटरी पर चलने वाले जॉब्स इसके सिंक के पूरा होने की प्रतीक्षा नहीं करते।"
 
 #: components/LaunchPrompt/steps/OtherPromptsStep.tsx:218
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:220
 #: components/PromptDetail/PromptDetail.tsx:432
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:164
 #: components/Schedule/ScheduleDetail/ScheduleDetail.tsx:523
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:236
 #: screens/Inventory/AdvancedInventoryHostDetail/AdvancedInventoryHostDetail.tsx:54
-#: screens/Setting/shared/SettingDetail.tsx:124
+#: screens/Setting/shared/SettingDetail.tsx:147
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:281
 #: screens/Template/shared/JobTemplateForm.tsx:606
 msgid "Off"
@@ -3043,12 +3044,12 @@ msgstr "{0, plural, one {कृपया एक मान्य फ़ोन न
 msgid "Facts"
 msgstr "फ़ैक्ट्स"
 
-#: screens/Login/Login.tsx:357
+#: screens/Login/Login.tsx:370
 msgid "or"
 msgstr "या"
 
 #: components/AssociateModal/AssociateModal.tsx:69
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 #: components/PaginatedTable/PaginatedTable.tsx:77
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:59
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:36
@@ -3228,7 +3229,7 @@ msgstr "वेरिएबल नामों के लिए सुझाय�
 msgid "This job template is currently being used by other resources. Are you sure you want to delete it?"
 msgstr "यह जॉब टेम्पलेट वर्तमान में अन्य संसाधनों द्वारा उपयोग किया जा रहा है। क्या आप वाकई इसे हटाना चाहते हैं?"
 
-#: screens/Credential/Credential.tsx:120
+#: screens/Credential/Credential.tsx:122
 msgid "View all Credentials."
 msgstr "सभी क्रेडेंशियल देखें।"
 
@@ -3522,7 +3523,7 @@ msgstr "क्रम संपादित करें"
 msgid "Minimum"
 msgstr "न्यूनतम"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:96
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:97
 msgid "Refresh Token Expiration"
 msgstr "रिफ़्रेश टोकन समाप्ति"
 
@@ -3668,7 +3669,7 @@ msgstr "स्मार्ट इन्वेंटरी होस्ट वि
 msgid "Sign in with Google"
 msgstr "Google से साइन इन करें"
 
-#: contexts/Config.tsx:200
+#: contexts/Config.tsx:202
 msgid "Failed to retrieve configuration."
 msgstr "कॉन्फ़िगरेशन प्राप्त करने में विफल।"
 
@@ -3702,9 +3703,9 @@ msgstr "यह क्रिया इस उपयोगकर्ता की �
 #: components/LaunchButton/WorkflowRelaunchForceSuccessModal.tsx:155
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:133
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:137
-#: components/LaunchPrompt/LaunchPrompt.tsx:181
+#: components/LaunchPrompt/LaunchPrompt.tsx:182
 #: components/Lookup/HostFilterLookup.tsx:407
-#: components/Lookup/Lookup.tsx:260
+#: components/Lookup/Lookup.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:248
 #: components/ResourceAccessList/DeleteRoleConfirmationModal.tsx:47
 #: components/Schedule/shared/ScheduleForm.tsx:624
@@ -4053,7 +4054,7 @@ msgstr "कोई नहीं"
 #: screens/Inventory/shared/ConstructedInventoryForm.tsx:183
 #: screens/Inventory/shared/InventoryForm.tsx:117
 msgid "Allow Jobs While Syncing"
-msgstr ""
+msgstr "सिंक के दौरान जॉब्स की अनुमति दें"
 
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:73
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:74
@@ -4131,7 +4132,7 @@ msgstr "पहले"
 msgid "View node details"
 msgstr "नोड विवरण देखें"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:130
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:139
 msgid "Custom pod spec"
 msgstr "कस्टम पॉड स्पेक"
 
@@ -4200,8 +4201,8 @@ msgstr "क्रेडेंशियल हटाएं"
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:112
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:85
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:89
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:122
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:126
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:124
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:128
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:85
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:89
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:96
@@ -4212,8 +4213,8 @@ msgstr "क्रेडेंशियल हटाएं"
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:105
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:92
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:96
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:115
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:120
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:121
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:126
 #: screens/Team/TeamDetail/TeamDetail.tsx:62
 #: screens/Team/TeamDetail/TeamDetail.tsx:66
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:502
@@ -4514,7 +4515,7 @@ msgid "Smart Inventory not found."
 msgstr "स्मार्ट इन्वेंटरी नहीं मिली।"
 
 #: screens/Credential/CredentialDetail/CredentialDetail.tsx:154
-#: screens/Setting/shared/SettingDetail.tsx:113
+#: screens/Setting/shared/SettingDetail.tsx:136
 msgid "Encrypted"
 msgstr "एन्क्रिप्टेड"
 
@@ -4565,8 +4566,8 @@ msgid "RADIUS"
 msgstr "RADIUS"
 
 #: components/JobCancelButton/JobCancelButton.tsx:86
-#: screens/Job/JobOutput/JobOutput.tsx:1171
-#: screens/Job/JobOutput/JobOutput.tsx:1172
+#: screens/Job/JobOutput/JobOutput.tsx:1474
+#: screens/Job/JobOutput/JobOutput.tsx:1475
 msgid "Cancel Job"
 msgstr "जॉब रद्द करें"
 
@@ -4590,7 +4591,7 @@ msgstr "पीयर हटाएं?"
 msgid "Search text input"
 msgstr "खोज टेक्स्ट इनपुट"
 
-#: components/Lookup/Lookup.tsx:100
+#: components/Lookup/Lookup.tsx:118
 msgid "That value was not found. Please enter or select a valid value."
 msgstr "वह मान नहीं मिला। कृपया एक मान्य मान दर्ज करें या चुनें।"
 
@@ -4626,7 +4627,7 @@ msgstr "संगठन विवरण देखें"
 #: components/JobList/JobList.tsx:335
 #: components/JobList/JobList.tsx:346
 #: components/LaunchButton/LaunchButton.tsx:305
-#: components/LaunchPrompt/LaunchPrompt.tsx:118
+#: components/LaunchPrompt/LaunchPrompt.tsx:119
 #: components/NotificationList/NotificationList.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:172
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:268
@@ -4637,7 +4638,7 @@ msgstr "संगठन विवरण देखें"
 #: components/Schedule/ScheduleToggle/ScheduleToggle.tsx:86
 #: components/Schedule/shared/SchedulePromptableFields.tsx:90
 #: components/TemplateList/TemplateList.tsx:311
-#: contexts/Config.tsx:196
+#: contexts/Config.tsx:198
 #: screens/Application/ApplicationDetails/ApplicationDetails.tsx:145
 #: screens/Application/ApplicationsList/ApplicationsList.tsx:174
 #: screens/Credential/CredentialDetail/CredentialDetail.tsx:306
@@ -5220,7 +5221,7 @@ msgstr "संक्षिप्त करें"
 
 #: components/JobList/JobListItem.tsx:341
 #: components/LabelLists/LabelLists.tsx:56
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:258
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:257
 #: components/PromptDetail/PromptDetail.tsx:393
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:217
 #: components/PromptDetail/PromptWFJobTemplateDetail.tsx:129
@@ -5570,7 +5571,7 @@ msgstr "आवृत्ति विवरण"
 #: components/AdHocCommands/useAdHocDetailsStep.tsx:47
 #: components/AdHocCommands/useAdHocExecutionEnvironmentStep.tsx:26
 #: components/AdHocCommands/useAdHocInstanceGroupsStep.tsx:27
-#: components/LaunchPrompt/LaunchPrompt.tsx:182
+#: components/LaunchPrompt/LaunchPrompt.tsx:183
 #: components/Schedule/shared/SchedulePromptableFields.tsx:154
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:73
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:234
@@ -5578,7 +5579,7 @@ msgid "Next"
 msgstr "अगला"
 
 #: components/LabelSelect/LabelSelect.tsx:204
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:264
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:263
 #: components/MultiSelect/TagMultiSelect.tsx:134
 #: screens/Credential/shared/CredentialFormFields/BecomeMethodField.tsx:149
 #: screens/Inventory/shared/InventoryForm.tsx:97
@@ -5587,7 +5588,7 @@ msgstr "अगला"
 msgid "Create"
 msgstr "बनाएं"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1195
+#: screens/Job/JobOutput/JobOutput.tsx:1498
 msgid "Are you sure you want to submit the request to cancel this job?"
 msgstr "क्या आप वाकई इस जॉब को रद्द करने का अनुरोध सबमिट करना चाहते हैं?"
 
@@ -5671,7 +5672,7 @@ msgstr "अंतिम स्वचालन"
 msgid "Node Type"
 msgstr "नोड प्रकार"
 
-#: screens/Credential/Credential.tsx:171
+#: screens/Credential/Credential.tsx:173
 msgid "View Credential Details"
 msgstr "क्रेडेंशियल विवरण देखें"
 
@@ -5735,7 +5736,7 @@ msgstr "पिछले दो सप्ताह"
 
 #: components/AddRole/AddResourceRole.tsx:300
 #: components/AdHocCommands/AdHocCommandsWizard.tsx:68
-#: components/LaunchPrompt/LaunchPrompt.tsx:180
+#: components/LaunchPrompt/LaunchPrompt.tsx:181
 #: components/Schedule/shared/SchedulePromptableFields.tsx:152
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:97
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:91
@@ -6379,7 +6380,7 @@ msgstr "अपने {brandName} एप्लिकेशन के लिए �
 msgid "Thursday"
 msgstr "गुरुवार"
 
-#: screens/Credential/Credential.tsx:100
+#: screens/Credential/Credential.tsx:102
 #: screens/Credential/Credentials.tsx:33
 #: screens/Inventory/ConstructedInventory.tsx:85
 #: screens/Inventory/FederatedInventory.tsx:81
@@ -6434,8 +6435,8 @@ msgstr "इस जॉब टेम्पलेट का वर्णन कर�
 msgid "Lookup type"
 msgstr "लुकअप प्रकार"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1179
-#: screens/Job/JobOutput/JobOutput.tsx:1182
+#: screens/Job/JobOutput/JobOutput.tsx:1482
+#: screens/Job/JobOutput/JobOutput.tsx:1485
 msgid "Cancel job"
 msgstr "जॉब रद्द करें"
 
@@ -6618,7 +6619,7 @@ msgstr "{label} को पुनः क्रमित करें"
 #: components/PromptDetail/PromptInventorySourceDetail.tsx:109
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:146
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:94
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:82
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:86
 #: screens/Inventory/InventorySourceDetail/InventorySourceDetail.tsx:318
 #: screens/Inventory/shared/InventorySourceSubForms/AzureSubForm.tsx:46
 #: screens/Inventory/shared/InventorySourceSubForms/ControllerSubForm.tsx:47
@@ -6821,7 +6822,7 @@ msgid "Minimum number of instances that will be automatically assigned to this g
 msgstr "नए इंस्टेंस ऑनलाइन आने पर इस समूह को स्वचालित रूप से असाइन किए जाने वाले इंस्टेंसों की न्यूनतम संख्या।"
 
 #. placeholder {0}: resource.name
-#: components/LaunchPrompt/LaunchPrompt.tsx:152
+#: components/LaunchPrompt/LaunchPrompt.tsx:153
 msgid "Launch | {0}"
 msgstr "लॉन्च करें | {0}"
 
@@ -6857,7 +6858,7 @@ msgstr "{label} के लिए अधिक जानकारी"
 
 #: routeConfig.tsx:128
 #: screens/ActivityStream/ActivityStream.tsx:190
-#: screens/Credential/Credential.tsx:90
+#: screens/Credential/Credential.tsx:92
 #: screens/Credential/Credentials.tsx:32
 #: screens/Inventory/ConstructedInventory.tsx:76
 #: screens/Inventory/FederatedInventory.tsx:76
@@ -7002,7 +7003,7 @@ msgstr "कृपया ऊपर दिए गए फ़िल्टर का 
 msgid "Are you sure you want to edit login redirect override URL?  Doing so could impact users' ability to log in to the system once local authentication is also disabled."
 msgstr "क्या आप वाकई लॉगिन रीडायरेक्ट ओवरराइड URL संपादित करना चाहते हैं? ऐसा करने से स्थानीय प्रमाणीकरण भी अक्षम होने के बाद उपयोगकर्ताओं की सिस्टम में लॉग इन करने की क्षमता प्रभावित हो सकती है।"
 
-#: screens/Credential/Credential.tsx:119
+#: screens/Credential/Credential.tsx:121
 msgid "Credential not found."
 msgstr "क्रेडेंशियल नहीं मिला।"
 
@@ -7292,7 +7293,7 @@ msgstr "आर्टिफ़ैक्ट की तुलना करने �
 msgid "Failed to delete one or more groups."
 msgstr "एक या अधिक समूह हटाने में विफल।"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:211
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:212
 msgid "Confirm Disable Local Authorization"
 msgstr "स्थानीय प्राधिकरण अक्षम करने की पुष्टि करें"
 
@@ -7725,7 +7726,7 @@ msgstr "इस पर या इसके बाद"
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:63
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:80
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:95
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:99
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:45
 msgid "Max concurrent jobs"
 msgstr "अधिकतम समवर्ती जॉब्स"
@@ -8088,13 +8089,13 @@ msgstr "{0, plural, one {यह इंस्टेंस वर्तमान �
 #: screens/Setting/LDAP/LDAPDetail/LDAPDetail.tsx:105
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:70
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:44
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:84
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:86
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:44
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:45
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:54
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:45
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:54
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:66
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:68
 msgid "Back to Settings"
 msgstr "सेटिंग्स पर वापस"
 
@@ -8287,8 +8288,8 @@ msgstr "स्रोतों पर वापस"
 msgid "Are you sure you want to remove the node below:"
 msgstr "क्या आप वाकई नीचे दिए गए नोड को हटाना चाहते हैं:"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:116
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:117
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:120
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:121
 msgid "Customize pod specification"
 msgstr "पॉड विनिर्देश अनुकूलित करें"
 
@@ -8384,7 +8385,7 @@ msgstr "प्रोजेक्ट सिंक विफलताएं"
 msgid "Run on"
 msgstr "इस पर चलाएं"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Show description"
 msgstr "विवरण दिखाएं"
@@ -8392,7 +8393,7 @@ msgstr "विवरण दिखाएं"
 #: components/Lookup/MeshNodeLookup.tsx:113
 #: components/Lookup/MeshNodeLookup.tsx:127
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:78
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:75
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:79
 msgid "Mesh node"
 msgstr "मेश नोड"
 
@@ -8867,7 +8868,7 @@ msgstr "उत्तर वेरिएबल नाम"
 
 #: components/JobList/JobListItem.tsx:114
 #: components/Lookup/HostFilterLookup.tsx:399
-#: components/Lookup/Lookup.tsx:251
+#: components/Lookup/Lookup.tsx:284
 #: components/Pagination/Pagination.tsx:36
 msgid "Select"
 msgstr "चुनें"
@@ -9048,7 +9049,7 @@ msgstr "विविध प्रमाणीकरण"
 msgid "Download bundle"
 msgstr "बंडल डाउनलोड करें"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:175
+#: components/LaunchPrompt/LaunchPrompt.tsx:176
 #: components/Schedule/shared/SchedulePromptableFields.tsx:147
 msgid "Content Loading"
 msgstr "सामग्री लोड हो रही है"
@@ -9238,8 +9239,9 @@ msgstr "अज्ञात स्थिति"
 msgid "View all Inventory Hosts."
 msgstr "सभी इन्वेंटरी होस्ट्स देखें।"
 
-#: screens/Setting/shared/SettingDetail.tsx:92
-#: screens/Setting/shared/SettingDetail.tsx:138
+#: screens/Setting/shared/SettingDetail.tsx:101
+#: screens/Setting/shared/SettingDetail.tsx:115
+#: screens/Setting/shared/SettingDetail.tsx:161
 msgid "Not configured"
 msgstr "कॉन्फ़िगर नहीं किया गया"
 
@@ -9966,8 +9968,8 @@ msgstr "जब चेक नहीं किया जाता है, तो �
 
 #: components/JobList/JobListItem.tsx:147
 #: screens/Job/JobDetail/JobDetail.tsx:666
-#: screens/Job/JobOutput/JobOutput.tsx:1214
-#: screens/Job/JobOutput/JobOutput.tsx:1215
+#: screens/Job/JobOutput/JobOutput.tsx:1517
+#: screens/Job/JobOutput/JobOutput.tsx:1518
 #: screens/Job/JobOutput/shared/OutputToolbar.tsx:173
 #: screens/Job/WorkflowOutput/WorkflowOutputToolbar.tsx:168
 msgid "Job Cancel Error"
@@ -10079,7 +10081,7 @@ msgstr "टूल टॉगल करें"
 msgid "Organization"
 msgstr "संगठन"
 
-#: screens/Login/Login.tsx:311
+#: screens/Login/Login.tsx:315
 msgid "Your session has expired. Please log in to continue where you left off."
 msgstr "आपका सत्र समाप्त हो गया है। जहां आपने छोड़ा था वहां से जारी रखने के लिए कृपया लॉग इन करें।"
 
@@ -10125,6 +10127,10 @@ msgstr "सोर्स कंट्रोल रिवीज़न"
 msgid "Search is disabled while the job is running"
 msgstr "जॉब चलने के दौरान खोज अक्षम है"
 
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:135
+msgid "Field for passing a custom Kubernetes or OpenShift Pod specification. Only a system administrator can change it."
+msgstr "कस्टम Kubernetes या OpenShift पॉड विनिर्देश पास करने के लिए फ़ील्ड। केवल सिस्टम प्रशासक ही इसे बदल सकता है।"
+
 #: components/Schedule/shared/FrequencyDetailSubform.tsx:443
 msgid "Third"
 msgstr "तीसरा"
@@ -10142,7 +10148,7 @@ msgstr "Azure AD Tenant से साइन इन करें"
 msgid "Case-insensitive version of endswith."
 msgstr "endswith का केस-असंवेदनशील संस्करण।"
 
-#: components/Lookup/Lookup.tsx:258
+#: components/Lookup/Lookup.tsx:291
 msgid "Cancel lookup"
 msgstr "लुकअप रद्द करें"
 
@@ -10151,7 +10157,7 @@ msgstr "लुकअप रद्द करें"
 #: components/Schedule/Schedule.tsx:93
 #: screens/Application/Application/Application.tsx:85
 #: screens/Application/Applications.tsx:38
-#: screens/Credential/Credential.tsx:88
+#: screens/Credential/Credential.tsx:90
 #: screens/Credential/Credentials.tsx:31
 #: screens/CredentialType/CredentialType.tsx:70
 #: screens/CredentialType/CredentialTypes.tsx:29
@@ -10190,7 +10196,7 @@ msgstr "लुकअप रद्द करें"
 #: screens/Setting/Jobs/JobsDetail/JobsDetail.tsx:65
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:77
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:51
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:91
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:93
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:51
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:52
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:61
@@ -10223,7 +10229,7 @@ msgstr "लुकअप रद्द करें"
 #: screens/Setting/Settings.tsx:127
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:52
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:61
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:73
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:75
 #: screens/Team/Team.tsx:67
 #: screens/Team/Teams.tsx:31
 #: screens/Template/Template.tsx:148
@@ -10550,7 +10556,7 @@ msgstr "वर्तमान पृष्ठ"
 msgid "The number of parallel or simultaneous processes to use while executing the playbook. An empty value, or a value less than 1 will use the Ansible default which is usually 5. The default number of forks can be overwritten with a change to"
 msgstr "प्लेबुक निष्पादित करते समय उपयोग करने के लिए समानांतर या एक साथ चलने वाली प्रक्रियाओं की संख्या। एक खाली मान, या 1 से कम मान, Ansible डिफ़ॉल्ट का उपयोग करेगा जो आमतौर पर 5 होता है। डिफ़ॉल्ट फ़ोर्क्स की संख्या को निम्नलिखित में परिवर्तन करके ओवरराइट किया जा सकता है"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:127
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:134
 msgid "Field for passing a custom Kubernetes or OpenShift Pod specification."
 msgstr "कस्टम Kubernetes या OpenShift पॉड विनिर्देश पास करने के लिए फ़ील्ड।"
 
@@ -10583,7 +10589,7 @@ msgstr "क्लाइंट डिवाइस कितना सुरक्
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:70
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:87
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:104
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:108
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:54
 msgid "Max forks"
 msgstr "अधिकतम फ़ोर्क्स"
@@ -10651,8 +10657,8 @@ msgstr "अनुपस्थित"
 #: components/JobCancelButton/JobCancelButton.tsx:117
 #: components/JobList/JobListCancelButton.tsx:169
 #: components/JobList/JobListCancelButton.tsx:172
-#: screens/Job/JobOutput/JobOutput.tsx:1188
-#: screens/Job/JobOutput/JobOutput.tsx:1191
+#: screens/Job/JobOutput/JobOutput.tsx:1491
+#: screens/Job/JobOutput/JobOutput.tsx:1494
 msgid "Return"
 msgstr "वापस"
 
@@ -10816,7 +10822,7 @@ msgstr "इन्वेंटरी ID"
 
 #: screens/Inventory/shared/Inventory.helptext.tsx:204
 msgid "If enabled, jobs and ad hoc commands against this inventory start while it is being synced, using the hosts it had before the sync. By default they wait for the sync to finish. With update on launch, a job still waits for a sync started for it, and for a running one when that source has never synced successfully."
-msgstr ""
+msgstr "यदि सक्षम है, तो इस इन्वेंटरी पर चलने वाले जॉब्स और एड हॉक कमांड इसके सिंक होते समय ही शुरू हो जाते हैं, और सिंक से पहले वाले होस्ट का उपयोग करते हैं। डिफ़ॉल्ट रूप से वे सिंक के पूरा होने की प्रतीक्षा करते हैं। लॉन्च पर अपडेट के साथ, एक जॉब अब भी अपने लिए शुरू किए गए सिंक की प्रतीक्षा करता है, और चल रहे सिंक की भी, जब उस स्रोत का कभी सफलतापूर्वक सिंक न हुआ हो।"
 
 #: components/DataListToolbar/DataListToolbar.tsx:158
 #: components/DataListToolbar/DataListToolbar.tsx:162
@@ -10837,7 +10843,7 @@ msgstr "{name} द्वारा फ़िल्टर करें"
 msgid "Fit the graph to the available screen size"
 msgstr "ग्राफ़ को उपलब्ध स्क्रीन आकार में फ़िट करें"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1056
+#: screens/Job/JobOutput/JobOutput.tsx:1359
 msgid "Events processing complete."
 msgstr "इवेंट प्रोसेसिंग पूर्ण।"
 
@@ -11310,7 +11316,7 @@ msgstr "यदि निर्दिष्ट किया गया है, त
 msgid "Sign in with GitHub"
 msgstr "GitHub से साइन इन करें"
 
-#: components/CodeEditor/CodeEditor.tsx:263
+#: components/CodeEditor/CodeEditor.tsx:352
 msgid "Code editor"
 msgstr "कोड एडिटर"
 
@@ -11496,7 +11502,7 @@ msgstr "सफलतापूर्वक अस्वीकृत"
 msgid "Not configured for inventory sync."
 msgstr "इन्वेंटरी सिंक के लिए कॉन्फ़िगर नहीं किया गया।"
 
-#: components/Lookup/JobTemplateLookup.tsx:124
+#: components/Lookup/JobTemplateLookup.tsx:133
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:201
 #: components/TemplateList/TemplateList.tsx:234
 #: components/UserAndTeamAccessAdd/UserAndTeamAccessAdd.tsx:96
@@ -11704,7 +11710,7 @@ msgstr "किसी इन्वेंटरी सिंक को वर्�
 #~ msgid "Automation controller version"
 #~ msgstr "Automation controller संस्करण"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:90
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:91
 msgid "Access Token Expiration"
 msgstr "एक्सेस टोकन समाप्ति"
 
@@ -11858,7 +11864,7 @@ msgstr "रद्द किया गया नोड, नए वेरिएब
 #~ msgid "Insights system ID"
 #~ msgstr "Insights सिस्टम ID"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:103
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:104
 msgid "Authorization Code Expiration"
 msgstr "प्राधिकरण कोड समाप्ति"
 
@@ -11948,7 +11954,7 @@ msgstr "रद्द नोड, सफल के रूप में बाध�
 #: components/Schedule/ScheduleToggle/ScheduleToggle.tsx:70
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:236
 #: screens/Inventory/AdvancedInventoryHostDetail/AdvancedInventoryHostDetail.tsx:54
-#: screens/Setting/shared/SettingDetail.tsx:124
+#: screens/Setting/shared/SettingDetail.tsx:147
 #: screens/Setting/shared/SharedFields.tsx:178
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:281
 #: screens/Template/shared/JobTemplateForm.tsx:606
@@ -12032,7 +12038,7 @@ msgstr "लॉन्च करें"
 msgid "Explanation"
 msgstr "स्पष्टीकरण"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:89
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:93
 msgid "Credential to authenticate with Kubernetes or OpenShift. Must be of type \"Kubernetes/OpenShift API Bearer Token\". If left blank, the underlying Pod's service account will be used."
 msgstr "Kubernetes या OpenShift के साथ प्रमाणित करने के लिए क्रेडेंशियल। \"Kubernetes/OpenShift API Bearer Token\" प्रकार का होना चाहिए। यदि रिक्त छोड़ा जाता है, तो अंतर्निहित पॉड के सेवा खाते का उपयोग किया जाएगा।"
 
@@ -12142,7 +12148,7 @@ msgstr "होस्ट हटाने में विफल।"
 #: components/Lookup/CredentialLookup.tsx:225
 #: components/Lookup/InventoryLookup.tsx:191
 #: components/Lookup/InventoryLookup.tsx:254
-#: components/Lookup/JobTemplateLookup.tsx:128
+#: components/Lookup/JobTemplateLookup.tsx:137
 #: components/Lookup/MultiCredentialsLookup.tsx:226
 #: components/Lookup/OrganizationLookup.tsx:156
 #: components/Lookup/ProjectLookup.tsx:177

@@ -2,8 +2,10 @@
 from copy import copy, deepcopy
 import json
 import logging
+import urllib.parse
 
 import requests
+import urllib3
 
 # Django
 from django.apps import apps
@@ -44,6 +46,45 @@ __all__ = [
 #: written at both call sites because it is a string other people's branch
 #: protection rules match on, so moving it is a decision rather than a rename.
 WEBHOOK_STATUS_CONTEXT = 'ansible/awx'
+
+#: Where statuses go when the webhook credential has no API URL. Bitbucket Data
+#: Center is always self-hosted, so it has none and posts nothing until one is set.
+WEBHOOK_STATUS_DEFAULT_API_URLS = {
+    'github': 'https://api.github.com',
+    'gitlab': 'https://gitlab.com',
+}
+
+
+def webhook_url_origin(url):
+    """
+    The (scheme, host, port) a URL points at, or None if it is not an http(s)
+    URL with a host. Ports are filled in from the scheme, so
+    https://example.com and https://example.com:443 are the same origin.
+
+    Requests connects to the host urllib3's parser finds, which is not always
+    the one urllib.parse finds: a backslash ends urllib3's authority but not
+    urllib.parse's, so https://sink.example\\@gitlab.com is gitlab.com to one
+    and sink.example to the other. A URL with a backslash, whitespace or a
+    control character is refused outright, and the two parsers have to agree
+    on the origin of any other.
+    """
+    if not isinstance(url, str) or not url:
+        return None
+    if '\\' in url or any(ord(c) <= 0x20 or ord(c) == 0x7F for c in url):
+        return None
+    try:
+        parsed = urllib.parse.urlparse(url)
+        port = parsed.port
+        connected = urllib3.util.parse_url(url)
+    except (ValueError, urllib3.exceptions.LocationParseError):
+        return None
+    scheme = parsed.scheme.lower()
+    if scheme not in ('http', 'https') or not parsed.hostname:
+        return None
+    default_port = {'http': 80, 'https': 443}[scheme]
+    origin = (scheme, parsed.hostname.lower(), port or default_port)
+    connected_origin = ((connected.scheme or '').lower(), (connected.host or '').strip('[]').lower(), connected.port or default_port)
+    return origin if origin == connected_origin else None
 
 
 class ResourceMixin(models.Model):
@@ -694,14 +735,34 @@ class WebhookMixin(models.Model):
             # the final state), so a token looked up as the job is signed
             # for this job here rather than relying on a run being under way
             with workload_identity.workload_identity_for(self):
+                # The status API comes from the webhook payload, which anyone
+                # holding the template's webhook key can write, so the token
+                # only goes to the host the credential says it belongs to
+                api_url = self.webhook_credential.get_input('url', default='') or WEBHOOK_STATUS_DEFAULT_API_URLS.get(self.webhook_service)
+                if not api_url:
+                    logger.warning(
+                        "Not posting webhook status for {}: credential '{}' has no API URL set.".format(self.log_format, self.webhook_credential.name)
+                    )
+                    return
+                status_origin = webhook_url_origin(status_api)
+                if status_origin is None or status_origin != webhook_url_origin(api_url):
+                    logger.warning(
+                        "Not posting webhook status for {}: the status API host from the webhook event ({}) does not match the API URL of credential '{}' ({}).".format(
+                            self.log_format, urllib.parse.urlparse(status_api).netloc, self.webhook_credential.name, api_url
+                        )
+                    )
+                    return
                 token = self.webhook_credential.get_input('token')
             headers = {k: v.format(token), 'Content-Type': 'application/json'}
-            response = requests.post(status_api, data=json.dumps(data), headers=headers, timeout=30)
+            # A redirect could carry the token on to another host (requests
+            # only strips Authorization, not GitLab's PRIVATE-TOKEN)
+            response = requests.post(status_api, data=json.dumps(data), headers=headers, timeout=30, allow_redirects=False)
         except Exception:
             logger.exception("Posting webhook status caused an error.")
             return
 
-        if response.status_code < 400:
+        # 3xx is not success now that redirects are not followed
+        if response.status_code < 300:
             logger.debug("Webhook status update sent.")
         else:
             logger.error("Posting webhook status failed, code: {}\n{}\nPayload sent: {}".format(response.status_code, response.text, json.dumps(data)))

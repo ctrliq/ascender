@@ -182,4 +182,29 @@ describe('<ContainerGroupEdit/>', () => {
       '/instance_groups/container_group/123/details'
     );
   });
+
+  test('a group admin who is not a system administrator does not send the pod spec', async () => {
+    const { user } = renderWithContexts(
+      <ContainerGroupEdit instanceGroup={instanceGroup} />,
+      {
+        context: {
+          router: { history },
+          config: { me: { is_superuser: false } },
+        },
+      }
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'mock submit' })
+    );
+    await waitFor(() =>
+      expect(InstanceGroupsAPI.update).toHaveBeenCalledWith(123, {
+        ...mockUpdatedInstanceGroup,
+        credential: 12,
+        mesh_node: null,
+        max_concurrent_jobs: 0,
+        max_forks: 0,
+        is_container_group: true,
+      })
+    );
+  });
 });

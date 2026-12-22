@@ -21,6 +21,7 @@ import {
 import CredentialLookup from 'components/Lookup/CredentialLookup';
 import MeshNodeLookup from 'components/Lookup/MeshNodeLookup';
 import { VariablesField } from 'components/CodeEditor';
+import { useConfig } from 'contexts/Config';
 
 export interface ContainerGroupFormFieldsProps {
   instanceGroup: Partial<InstanceGroup>;
@@ -38,6 +39,9 @@ function ContainerGroupFormFields({
 
   const [meshNodeField] = useField<SummaryFieldRef | null>('mesh_node');
   const [overrideField] = useField('override');
+  // The pod spec decides what the group's pods may do on the cluster, so only
+  // a system administrator may change it; group admins see it read-only.
+  const isSuperUser = Boolean(useConfig().me?.is_superuser);
 
   // A group behind a mesh node runs its pods with that node's service
   // account, so it takes no credential of its own.
@@ -116,6 +120,7 @@ function ContainerGroupFormFields({
             aria-label={t`Customize pod specification`}
             label={t`Customize pod specification`}
             id="container-groups-override-pod-specification"
+            isDisabled={!isSuperUser}
           />
         </FormCheckboxLayout>
       </FormGroup>
@@ -124,10 +129,15 @@ function ContainerGroupFormFields({
         <SubFormLayout>
           <FormFullWidthLayout>
             <VariablesField
-              tooltip={t`Field for passing a custom Kubernetes or OpenShift Pod specification.`}
+              tooltip={
+                isSuperUser
+                  ? t`Field for passing a custom Kubernetes or OpenShift Pod specification.`
+                  : t`Field for passing a custom Kubernetes or OpenShift Pod specification. Only a system administrator can change it.`
+              }
               id="custom-pod-spec"
               name="pod_spec_override"
               label={t`Custom pod spec`}
+              readOnly={!isSuperUser}
             />
           </FormFullWidthLayout>
         </SubFormLayout>

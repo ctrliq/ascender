@@ -5,9 +5,11 @@
 import logging
 from functools import reduce
 
+import yaml
+
 # Django
 from ascender.settings.typed import settings
-from django.db.models import Exists, OuterRef, Q, Prefetch
+from django.db.models import Exists, Model, OuterRef, Q, Prefetch
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.utils.translation import gettext_lazy as _
@@ -26,6 +28,7 @@ from ascender.main.fields import AskForField
 from ascender.main.utils import (
     get_object_or_400,
     get_pk_from_dict,
+    parse_yaml_or_json,
 )
 from ascender.main.models import (
     ActivityStream,
@@ -91,6 +94,40 @@ access_registry = {
     # <model_class>: <access_class>,
     # ...
 }
+
+
+def get_reference_obj(data):
+    """
+    The object a copy or launch is checked against, which internal callers
+    pass as data['reference_obj']. data is often the request body, which may
+    carry a 'reference_obj' key of its own, so only a model instance counts:
+    anything else is ignored rather than trusted.
+    """
+    reference_obj = data.get('reference_obj') if data else None
+    return reference_obj if isinstance(reference_obj, Model) else None
+
+
+def _yaml_has_aliases(text):
+    """Whether YAML text uses anchors or aliases, found by scanning it, which does not expand them."""
+    try:
+        return any(isinstance(token, (yaml.AnchorToken, yaml.AliasToken)) for token in yaml.scan(text, Loader=yaml.SafeLoader))
+    except yaml.YAMLError:
+        # not YAML at all, which the comparison takes care of
+        return False
+
+
+def _strict_canonical(value):
+    """
+    A form of a parsed YAML or JSON value that compares equal only for the
+    same types as well as values. Python's == takes True, 1 and 1.0 for the
+    same, which the YAML dumped from them is not: true and 1 are different
+    things to Kubernetes.
+    """
+    if isinstance(value, dict):
+        return ('dict', tuple(sorted(((_strict_canonical(k), _strict_canonical(v)) for k, v in value.items()), key=repr)))
+    if isinstance(value, (list, tuple)):
+        return ('list', tuple(_strict_canonical(v) for v in value))
+    return (type(value).__name__, value)
 
 
 def get_object_from_data(field, Model, data, obj=None):
@@ -351,9 +388,10 @@ class BaseAccess(object):
         """
         new = None
         changed = True
-        if data and 'reference_obj' in data:
+        reference_obj = get_reference_obj(data)
+        if reference_obj is not None:
             # Use reference object's related fields, if given
-            new = getattr(data['reference_obj'], field)
+            new = getattr(reference_obj, field)
         elif data and field in data:
             new = get_object_from_data(field, Model, data, obj=obj)
         else:
@@ -393,6 +431,34 @@ class BaseAccess(object):
             return False  # User lacks access to existing resource
 
         return True  # User has access to both, permission check passed
+
+    def check_credential_field(self, field, data, obj=None):
+        """
+        Check a credential set through a foreign key field rather than the
+        credentials association, such as a template's webhook_credential or an
+        instance group's credential. Setting one, by create, change or copy,
+        needs use of it like any other credential: what the credential holds
+        is used on the user's behalf (a webhook token posts statuses, a
+        Kubernetes token runs the group's pods).
+
+        Only the credential being set is checked: clearing or replacing one a
+        user cannot use gives them nothing, and lets them get rid of one they
+        should not have.
+        """
+        if not data:
+            return True
+        reference_obj = get_reference_obj(data)
+        if reference_obj is not None:
+            new = getattr(reference_obj, field, None)
+        elif field not in data:
+            return True
+        elif data[field] in (None, ''):
+            return True
+        else:
+            new = get_object_from_data(field, Credential, data, obj=obj)
+        if new is None or (obj is not None and new.pk == getattr(obj, '{}_id'.format(field))):
+            return True
+        return self.user.is_superuser or self.user in new.use_role
 
     def get_user_capabilities(self, obj, method_list=[], parent_obj=None, capabilities_cache={}):
         if obj is None:
@@ -590,7 +656,8 @@ class InstanceGroupAccess(BaseAccess):
        - at least read_role on the instance group
     I can edit Instance Groups when I am:
        - a superuser
-       - admin role on the Instance group
+       - admin role on the Instance group, except for its mesh node and pod
+         spec (superuser only) and a credential I do not have use_role on
     I can add/delete Instance Groups:
        - a superuser(system administrator)
     I can use Instance Groups when I have:
@@ -616,11 +683,54 @@ class InstanceGroupAccess(BaseAccess):
         # only managed by system administrators, so only they may point a group at one.
         if data and 'mesh_node' in data and get_pk_from_dict(data, 'mesh_node') != obj.mesh_node_id:
             return False
-        return self.can_admin(obj)
+        if not self.can_admin(obj):
+            return False
+        # The pod spec decides what every job pod of the group may do on the cluster: its
+        # namespace, volumes (Secrets included), service account, host access and privilege.
+        # Without a credential the pods are created with Ascender's own service account in
+        # Ascender's own namespace, next to its secret key and database secrets, so the spec
+        # is the system administrator's to change, as creating the group is.
+        if data and 'pod_spec_override' in data and self.pod_spec_changed(obj, data['pod_spec_override']):
+            return False
+        # So does the credential: its host and token are what the pods are
+        # created with, so pointing a group at one needs use of it
+        return self.check_credential_field('credential', data, obj=obj)
 
     @check_superuser
     def can_admin(self, obj):
         return self.user in obj.admin_role
+
+    @staticmethod
+    def pod_spec_changed(obj, new_value):
+        """
+        Whether new_value is a different pod spec from the group's. The pods are
+        built from the parsed spec, so a client sending the stored one back
+        reformatted, as YAML for JSON or pretty-printed, changes nothing. A spec
+        that does not parse is compared as text.
+
+        The value is trimmed first, as the serializer trims it before saving:
+        what is compared has to be what gets stored. Uniformly indented YAML
+        parses the same as the stored spec, but trimmed it loses the indent of
+        its first line only and no longer parses, which the pods would take
+        for no override at all.
+        """
+        current = obj.pod_spec_override or ''
+        if isinstance(new_value, str):
+            new_value = new_value.strip()
+            if new_value == current.strip():
+                return False
+            # Anchors and aliases let a few hundred bytes stand for a document
+            # far too large to expand, which parsing and comparing would do.
+            # Nobody needs them to send a pod spec, so take one that uses them
+            # for a change, before anything expands it.
+            if _yaml_has_aliases(new_value):
+                return True
+        try:
+            return _strict_canonical(parse_yaml_or_json(new_value or '', silent_failure=False)) != _strict_canonical(
+                parse_yaml_or_json(current, silent_failure=False)
+            )
+        except Exception:
+            return str(new_value or '').strip() != current.strip()
 
     def can_delete(self, obj):
         if obj.name in [settings.DEFAULT_EXECUTION_QUEUE_NAME, settings.DEFAULT_CONTROL_PLANE_QUEUE_NAME]:
@@ -1558,7 +1668,7 @@ class JobTemplateAccess(NotificationAttachMixin, UnifiedCredentialsMixin, BaseAc
             return Project.accessible_objects(self.user, 'use_role').exists()
 
         # if reference_obj is provided, determine if it can be copied
-        reference_obj = data.get('reference_obj', None)
+        reference_obj = get_reference_obj(data)
 
         if self.user.is_superuser:
             return True
@@ -1583,6 +1693,9 @@ class JobTemplateAccess(NotificationAttachMixin, UnifiedCredentialsMixin, BaseAc
                 return False
 
         if not self.check_related('execution_environment', ExecutionEnvironment, data, role_field='read_role'):
+            return False
+
+        if not self.check_credential_field('webhook_credential', data):
             return False
 
         project = get_value(Project, 'project')
@@ -1628,6 +1741,9 @@ class JobTemplateAccess(NotificationAttachMixin, UnifiedCredentialsMixin, BaseAc
         if not self.check_related('execution_environment', ExecutionEnvironment, data, obj=obj, role_field='read_role'):
             return False
 
+        if not self.check_credential_field('webhook_credential', data, obj=obj):
+            return False
+
         for required_field, cls in (('inventory', Inventory), ('project', Project)):
             is_mandatory = True
             if not getattr(obj, '{}_id'.format(required_field)):
@@ -1668,6 +1784,10 @@ class JobTemplateAccess(NotificationAttachMixin, UnifiedCredentialsMixin, BaseAc
 
         for field_name, new_value in data.items():
             if field_name not in [x.name for x in obj._meta.concrete_fields]:
+                continue
+            # removing the webhook credential grants nothing, and must stay open to
+            # an admin who cannot use the template's inventory or project
+            if field_name == 'webhook_credential' and new_value in (None, ''):
                 continue
             if hasattr(obj, field_name) and getattr(obj, field_name) != new_value:
                 if field_name not in allowed_fields and field_name not in ask_field_names and not self._fk_value_unchanged(obj, field_name, new_value):
@@ -1878,8 +1998,9 @@ class JobLaunchConfigAccess(UnifiedCredentialsMixin, BaseAccess):
         # WARNING: duplicated with BulkJobLaunchSerializer, check when changing permission levels
         # This is a special case, we don't check related many-to-many elsewhere
         # launch RBAC checks use this
-        if 'reference_obj' in data:
-            if not self.has_obj_m2m_access(data['reference_obj']):
+        reference_obj = get_reference_obj(data)
+        if reference_obj is not None:
+            if not self.has_obj_m2m_access(reference_obj):
                 return False
         else:
             for relationship, cls in self.M2M_CHECKS.items():
@@ -2081,6 +2202,7 @@ class WorkflowJobTemplateAccess(NotificationAttachMixin, BaseAccess):
             self.check_related('organization', Organization, data, role_field='workflow_admin_role', mandatory=True)
             and self.check_related('inventory', Inventory, data, role_field='use_role')
             and self.check_related('execution_environment', ExecutionEnvironment, data, role_field='read_role')
+            and self.check_credential_field('webhook_credential', data)
         )
 
     def can_copy(self, obj):
@@ -2106,7 +2228,10 @@ class WorkflowJobTemplateAccess(NotificationAttachMixin, BaseAccess):
             if missing_inventories:
                 self.messages['inventories_unable_to_copy'] = missing_inventories
 
-        return self.check_related('organization', Organization, {'reference_obj': obj}, role_field='workflow_admin_role', mandatory=True)
+        # the copy keeps the webhook credential, so attaching it is checked as in can_add
+        return self.check_related('organization', Organization, {'reference_obj': obj}, role_field='workflow_admin_role', mandatory=True) and (
+            self.check_credential_field('webhook_credential', {'reference_obj': obj})
+        )
 
     def can_start(self, obj):
         # Super users can start any job
@@ -2119,11 +2244,14 @@ class WorkflowJobTemplateAccess(NotificationAttachMixin, BaseAccess):
         if self.user.is_superuser:
             return True
 
+        # admin first, so a user who cannot change the template learns nothing
+        # about the related objects they name (a missing one is a 400)
         return (
-            self.check_related('organization', Organization, data, role_field='workflow_admin_role', obj=obj)
+            self.user in obj.admin_role
+            and self.check_related('organization', Organization, data, role_field='workflow_admin_role', obj=obj)
             and self.check_related('inventory', Inventory, data, role_field='use_role', obj=obj)
             and self.check_related('execution_environment', ExecutionEnvironment, data, obj=obj, role_field='read_role')
-            and self.user in obj.admin_role
+            and self.check_credential_field('webhook_credential', data, obj=obj)
         )
 
     def can_delete(self, obj):

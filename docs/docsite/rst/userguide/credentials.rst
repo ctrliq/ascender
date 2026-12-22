@@ -243,6 +243,10 @@ GitHub PAT credentials require a value in the **Token** field, which is provided
 
 This credential can be used for establishing an API connection to GitHub for use in webhook listener jobs, to post status updates.
 
+The optional **API URL** field names the server that status updates are posted to. Leave it blank for github.com (``https://api.github.com``). For GitHub Enterprise Server, enter your server's URL, such as ``https://github.example.com``. Status updates are only ever posted to this host: a webhook event that names a status URL on any other host, or on the same host with a different scheme or port, gets no status update, and a warning is written to the log.
+
+To attach this credential to a job template or workflow job template, you need the **Use** role on it.
+
 
 .. _ug_credentials_gitlab:
 
@@ -261,6 +265,10 @@ Selecting this credential allows you to access GitLab using a Personal Access To
 GitLab PAT credentials require a value in the **Token** field, which is provided in your GitLab profile settings. 
 
 This credential can be used for establishing an API connection to GitLab for use in webhook listener jobs, to post status updates.
+
+The optional **API URL** field names the server that status updates are posted to. Leave it blank for gitlab.com (``https://gitlab.com``). For a self-managed GitLab, enter your server's URL, such as ``https://gitlab.example.com``. Status updates are only ever posted to this host: a webhook event that names a status URL on any other host, or on the same host with a different scheme or port, gets no status update, and a warning is written to the log.
+
+To attach this credential to a job template or workflow job template, you need the **Use** role on it.
 
 
 Google Compute Engine

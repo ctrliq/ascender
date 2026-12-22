@@ -8,6 +8,7 @@ import { InstanceGroupsAPI } from 'api';
 import useRequest from 'hooks/useRequest';
 import ContentError from 'components/ContentError';
 import ContentLoading from 'components/ContentLoading';
+import { useConfig } from 'contexts/Config';
 import ContainerGroupForm from '../shared/ContainerGroupForm';
 import type { ContainerGroupFormValues } from '../shared/ContainerGroupForm';
 
@@ -19,6 +20,11 @@ export interface ContainerGroupEditProps {
 function ContainerGroupEdit({ instanceGroup }: ContainerGroupEditProps) {
   const navigate = useNavigate();
   const [submitError, setSubmitError] = useState<unknown>(null);
+  // Only a system administrator may change the pod spec. The form shows it
+  // to everyone else read-only but may still reformat it (JSON is
+  // pretty-printed, the YAML/JSON toggle converts it), so leave it out of
+  // their update rather than send a value the API would take for a change.
+  const isSuperUser = Boolean(useConfig().me?.is_superuser);
   const detailsIUrl = `/instance_groups/container_group/${instanceGroup.id}/details`;
 
   const {
@@ -52,7 +58,9 @@ function ContainerGroupEdit({ instanceGroup }: ContainerGroupEditProps) {
         credential:
           values.credential && !values.mesh_node ? values.credential.id : null,
         mesh_node: values.mesh_node ? values.mesh_node.id : null,
-        pod_spec_override: values.override ? values.pod_spec_override : null,
+        ...(isSuperUser && {
+          pod_spec_override: values.override ? values.pod_spec_override : null,
+        }),
         max_forks: values.max_forks ? values.max_forks : 0,
         max_concurrent_jobs: values.max_concurrent_jobs
           ? values.max_concurrent_jobs

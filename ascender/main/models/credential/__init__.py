@@ -1016,7 +1016,16 @@ ManagedCredentialType(
                 'type': 'string',
                 'secret': True,
                 'help_text': gettext_noop('This token needs to come from your profile settings in GitHub'),
-            }
+            },
+            {
+                'id': 'url',
+                'label': gettext_noop('API URL'),
+                'type': 'string',
+                'format': 'url',
+                'help_text': gettext_noop(
+                    "The URL of the GitHub API that job statuses are posted to. Statuses go to no other host, whatever the webhook payload names. Leave blank for github.com (https://api.github.com). For GitHub Enterprise Server, enter your server's URL, such as https://github.example.com."
+                ),
+            },
         ],
         'required': ['token'],
     },
@@ -1035,7 +1044,16 @@ ManagedCredentialType(
                 'type': 'string',
                 'secret': True,
                 'help_text': gettext_noop('This token needs to come from your profile settings in GitLab'),
-            }
+            },
+            {
+                'id': 'url',
+                'label': gettext_noop('API URL'),
+                'type': 'string',
+                'format': 'url',
+                'help_text': gettext_noop(
+                    "The URL of the GitLab server that job statuses are posted to. Statuses go to no other host, whatever the webhook payload names. Leave blank for gitlab.com (https://gitlab.com). For a self-managed GitLab, enter your server's URL, such as https://gitlab.example.com."
+                ),
+            },
         ],
         'required': ['token'],
     },
@@ -1054,7 +1072,16 @@ ManagedCredentialType(
                 'type': 'string',
                 'secret': True,
                 'help_text': gettext_noop('This token needs to come from your user settings in Bitbucket'),
-            }
+            },
+            {
+                'id': 'url',
+                'label': gettext_noop('API URL'),
+                'type': 'string',
+                'format': 'url',
+                'help_text': gettext_noop(
+                    'The URL of the Bitbucket Data Center server that build statuses are posted to, such as https://bitbucket.example.com. Statuses go to no other host, whatever the webhook payload names, and none are posted until this is set.'
+                ),
+            },
         ],
         'required': ['token'],
     },

@@ -215,6 +215,49 @@ describe('<ContainerGroupForm/>', () => {
     ).not.toBeInTheDocument();
   });
 
+  test('the pod spec is read-only for a group admin who is not a system administrator', async () => {
+    // The API refuses a pod spec change from anyone but a system
+    // administrator, so the form must not offer one
+    const { container } = renderWithContexts(
+      <ContainerGroupForm
+        onCancel={onCancel}
+        onSubmit={onSubmit}
+        instanceGroup={{
+          ...instanceGroup,
+          pod_spec_override: 'apiVersion: v1\nkind: Pod\n',
+        }}
+        initialPodSpec={initialPodSpec}
+      />,
+      { context: { config: { me: { is_superuser: false } } } }
+    );
+    const overrideCheckbox = container.querySelector(
+      '#container-groups-override-pod-specification'
+    );
+    expect(overrideCheckbox).toBeChecked();
+    expect(overrideCheckbox).toBeDisabled();
+    expect(await screen.findByText('Custom pod spec')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('textbox', { name: /Mesh node/i })
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(container.querySelector('.cm-content')).toHaveAttribute(
+        'contenteditable',
+        'false'
+      )
+    );
+  });
+
+  test('a system administrator can edit the pod spec', async () => {
+    const { container } = setup();
+    expect(
+      await screen.findByRole('textbox', { name: /Mesh node/i })
+    ).toBeInTheDocument();
+    const overrideCheckbox = container.querySelector(
+      '#container-groups-override-pod-specification'
+    );
+    expect(overrideCheckbox).toBeEnabled();
+  });
+
   test('should call handleCancel when Cancel button is clicked', async () => {
     const { user } = setup();
     expect(onCancel).not.toHaveBeenCalled();
