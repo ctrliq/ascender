@@ -7,7 +7,7 @@ from functools import reduce
 
 # Django
 from ascender.settings.typed import settings
-from django.db.models import Exists, OuterRef, Q, Prefetch
+from django.db.models import Exists, Model, OuterRef, Q, Prefetch
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.utils.translation import gettext_lazy as _
@@ -91,6 +91,17 @@ access_registry = {
     # <model_class>: <access_class>,
     # ...
 }
+
+
+def get_reference_obj(data):
+    """
+    The object a copy or launch is checked against, which internal callers
+    pass as data['reference_obj']. data is often the request body, which may
+    carry a 'reference_obj' key of its own, so only a model instance counts:
+    anything else is ignored rather than trusted.
+    """
+    reference_obj = data.get('reference_obj') if data else None
+    return reference_obj if isinstance(reference_obj, Model) else None
 
 
 def get_object_from_data(field, Model, data, obj=None):
@@ -351,9 +362,10 @@ class BaseAccess(object):
         """
         new = None
         changed = True
-        if data and 'reference_obj' in data:
+        reference_obj = get_reference_obj(data)
+        if reference_obj is not None:
             # Use reference object's related fields, if given
-            new = getattr(data['reference_obj'], field)
+            new = getattr(reference_obj, field)
         elif data and field in data:
             new = get_object_from_data(field, Model, data, obj=obj)
         else:
@@ -409,8 +421,9 @@ class BaseAccess(object):
         """
         if not data:
             return True
-        if 'reference_obj' in data:
-            new = getattr(data['reference_obj'], field, None)
+        reference_obj = get_reference_obj(data)
+        if reference_obj is not None:
+            new = getattr(reference_obj, field, None)
         elif field not in data:
             return True
         elif data[field] in (None, ''):
@@ -1598,7 +1611,7 @@ class JobTemplateAccess(NotificationAttachMixin, UnifiedCredentialsMixin, BaseAc
             return Project.accessible_objects(self.user, 'use_role').exists()
 
         # if reference_obj is provided, determine if it can be copied
-        reference_obj = data.get('reference_obj', None)
+        reference_obj = get_reference_obj(data)
 
         if self.user.is_superuser:
             return True
@@ -1924,8 +1937,9 @@ class JobLaunchConfigAccess(UnifiedCredentialsMixin, BaseAccess):
         # WARNING: duplicated with BulkJobLaunchSerializer, check when changing permission levels
         # This is a special case, we don't check related many-to-many elsewhere
         # launch RBAC checks use this
-        if 'reference_obj' in data:
-            if not self.has_obj_m2m_access(data['reference_obj']):
+        reference_obj = get_reference_obj(data)
+        if reference_obj is not None:
+            if not self.has_obj_m2m_access(reference_obj):
                 return False
         else:
             for relationship, cls in self.M2M_CHECKS.items():

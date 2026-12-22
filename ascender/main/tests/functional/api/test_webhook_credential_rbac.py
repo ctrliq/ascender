@@ -212,3 +212,61 @@ def test_wfjt_non_admin_cannot_probe_credential_ids(workflow_job_template, rando
     url = reverse('api:workflow_job_template_detail', kwargs={'pk': workflow_job_template.pk})
     for pk in (cred.pk, 99999):
         patch(url, {'webhook_service': 'github', 'webhook_credential': pk}, user=rando, expect=403)
+
+
+# reference_obj is how internal copy code hands over the object to check. One
+# in a request body must not stand in for what the request sets, nor break the
+# check of anything else.
+
+FORGED_REFERENCE_OBJS = [None, '', 'x', 0, {}, []]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('reference_obj', FORGED_REFERENCE_OBJS)
+def test_jt_request_reference_obj_is_not_trusted(own_jt, jt_user, project, inventory, other_org, patch, post, reference_obj):
+    cred = make_token_credential('github', other_org)
+    url = reverse('api:job_template_detail', kwargs={'pk': own_jt.pk})
+    patch(url, {'webhook_service': 'github', 'webhook_credential': cred.pk, 'reference_obj': reference_obj}, user=jt_user, expect=403)
+    own_jt.refresh_from_db()
+    assert own_jt.webhook_credential is None
+
+    data = {
+        'name': 'new-jt',
+        'project': project.pk,
+        'inventory': inventory.pk,
+        'playbook': 'helloworld.yml',
+        'webhook_service': 'github',
+        'webhook_credential': cred.pk,
+        'reference_obj': reference_obj,
+    }
+    post(reverse('api:job_template_list'), data, user=jt_user, expect=403)
+    assert not JobTemplate.objects.filter(name='new-jt').exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('reference_obj', FORGED_REFERENCE_OBJS)
+def test_wfjt_request_reference_obj_is_not_trusted(organization, workflow_job_template, wf_admin, other_org, patch, post, reference_obj):
+    cred = make_token_credential('github', other_org)
+    url = reverse('api:workflow_job_template_detail', kwargs={'pk': workflow_job_template.pk})
+    patch(url, {'webhook_service': 'github', 'webhook_credential': cred.pk, 'reference_obj': reference_obj}, user=wf_admin, expect=403)
+    workflow_job_template.refresh_from_db()
+    assert workflow_job_template.webhook_credential is None
+
+    data = {'name': 'new-wfjt', 'organization': organization.pk, 'webhook_service': 'github', 'webhook_credential': cred.pk, 'reference_obj': reference_obj}
+    post(reverse('api:workflow_job_template_list'), data, user=wf_admin, expect=403)
+    assert not WorkflowJobTemplate.objects.filter(name='new-wfjt').exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('reference_obj', FORGED_REFERENCE_OBJS)
+def test_request_reference_obj_is_ignored(own_jt, jt_user, organization, wf_admin, patch, post, reference_obj):
+    # these used to fail with an AttributeError, a 500, for a value without
+    # the attributes looked up on it
+    url = reverse('api:job_template_detail', kwargs={'pk': own_jt.pk})
+    patch(url, {'playbook': 'alt-helloworld.yml', 'reference_obj': reference_obj}, user=jt_user, expect=200)
+    post(
+        reverse('api:workflow_job_template_list'),
+        {'name': 'plain-wfjt', 'organization': organization.pk, 'reference_obj': reference_obj},
+        user=wf_admin,
+        expect=201,
+    )

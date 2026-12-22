@@ -184,3 +184,18 @@ def test_non_admin_cannot_probe_credential_ids(container_group, rando, other_org
 def test_ig_capabilities_unchanged(container_group, ig_admin, get):
     caps = get(ig_url(container_group), user=ig_admin, expect=200).data['summary_fields']['user_capabilities']
     assert caps['edit'] is True
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('reference_obj', [None, '', 'x', 0, {}, []])
+def test_request_reference_obj_is_not_trusted(container_group, ig_admin, other_org_kube_credential, patch, reference_obj):
+    # reference_obj is how internal copy code hands over the object to check;
+    # one in a request body must not stand in for the credential being set
+    patch(
+        ig_url(container_group),
+        {'credential': other_org_kube_credential.pk, 'is_container_group': True, 'reference_obj': reference_obj},
+        user=ig_admin,
+        expect=403,
+    )
+    container_group.refresh_from_db()
+    assert container_group.credential is None
