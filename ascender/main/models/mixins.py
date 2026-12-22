@@ -5,6 +5,7 @@ import logging
 import urllib.parse
 
 import requests
+import urllib3
 
 # Django
 from django.apps import apps
@@ -59,16 +60,31 @@ def webhook_url_origin(url):
     The (scheme, host, port) a URL points at, or None if it is not an http(s)
     URL with a host. Ports are filled in from the scheme, so
     https://example.com and https://example.com:443 are the same origin.
+
+    Requests connects to the host urllib3's parser finds, which is not always
+    the one urllib.parse finds: a backslash ends urllib3's authority but not
+    urllib.parse's, so https://sink.example\\@gitlab.com is gitlab.com to one
+    and sink.example to the other. A URL with a backslash, whitespace or a
+    control character is refused outright, and the two parsers have to agree
+    on the origin of any other.
     """
+    if not isinstance(url, str) or not url:
+        return None
+    if '\\' in url or any(ord(c) <= 0x20 or ord(c) == 0x7F for c in url):
+        return None
     try:
-        parsed = urllib.parse.urlparse(url or '')
+        parsed = urllib.parse.urlparse(url)
         port = parsed.port
-    except ValueError:
+        connected = urllib3.util.parse_url(url)
+    except (ValueError, urllib3.exceptions.LocationParseError):
         return None
     scheme = parsed.scheme.lower()
     if scheme not in ('http', 'https') or not parsed.hostname:
         return None
-    return (scheme, parsed.hostname.lower(), port or {'http': 80, 'https': 443}[scheme])
+    default_port = {'http': 80, 'https': 443}[scheme]
+    origin = (scheme, parsed.hostname.lower(), port or default_port)
+    connected_origin = ((connected.scheme or '').lower(), (connected.host or '').strip('[]').lower(), connected.port or default_port)
+    return origin if origin == connected_origin else None
 
 
 class ResourceMixin(models.Model):

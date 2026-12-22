@@ -58,6 +58,16 @@ def post_status(job, status='pending'):
         ('ftp://api.github.com/x', None),
         ('/relative/path', None),
         ('https://host:notaport/x', None),
+        # urllib3, which requests connects with, ends the authority at the
+        # backslash and goes to sink.example; urllib.parse would say gitlab.com
+        ('https://sink.example\\@gitlab.com/api/v4/x', None),
+        ('https://sink.example\\@api.github.com/repos/x', None),
+        ('https://api.github.com\\.sink.example/repos/x', None),
+        ('https://api.github.com /repos/x', None),
+        ('https://api.github.com\t/repos/x', None),
+        ('https://api.github.com\n.sink.example/repos/x', None),
+        ('https://api.github.com\x00.sink.example/repos/x', None),
+        ('https://[::1]:8443/x', ('https', '::1', 8443)),
         ('', None),
         (None, None),
     ],
@@ -94,6 +104,8 @@ def test_default_api_url_posts_to_public_service(webhook_job, service, status_ap
         ('github', 'https://github.example.com/api/v3/repos/o/r/statuses/abc'),  # GHE needs the URL set
         ('gitlab', 'https://gitlab.example.com/api/v4/projects/1/statuses/abc'),
         ('gitlab', 'not a url'),
+        ('gitlab', 'https://sink.example\\@gitlab.com/api/v4/projects/1/statuses/abc'),
+        ('github', 'https://sink.example\\@api.github.com/repos/o/r/statuses/abc'),
     ],
 )
 def test_default_api_url_refuses_other_hosts(webhook_job, service, status_api):
