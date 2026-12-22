@@ -5,6 +5,8 @@
 import logging
 from functools import reduce
 
+import yaml
+
 # Django
 from ascender.settings.typed import settings
 from django.db.models import Exists, Model, OuterRef, Q, Prefetch
@@ -103,6 +105,15 @@ def get_reference_obj(data):
     """
     reference_obj = data.get('reference_obj') if data else None
     return reference_obj if isinstance(reference_obj, Model) else None
+
+
+def _yaml_has_aliases(text):
+    """Whether YAML text uses anchors or aliases, found by scanning it, which does not expand them."""
+    try:
+        return any(isinstance(token, (yaml.AnchorToken, yaml.AliasToken)) for token in yaml.scan(text, Loader=yaml.SafeLoader))
+    except yaml.YAMLError:
+        # not YAML at all, which the comparison takes care of
+        return False
 
 
 def _strict_canonical(value):
@@ -706,6 +717,14 @@ class InstanceGroupAccess(BaseAccess):
         current = obj.pod_spec_override or ''
         if isinstance(new_value, str):
             new_value = new_value.strip()
+            if new_value == current.strip():
+                return False
+            # Anchors and aliases let a few hundred bytes stand for a document
+            # far too large to expand, which parsing and comparing would do.
+            # Nobody needs them to send a pod spec, so take one that uses them
+            # for a change, before anything expands it.
+            if _yaml_has_aliases(new_value):
+                return True
         try:
             return _strict_canonical(parse_yaml_or_json(new_value or '', silent_failure=False)) != _strict_canonical(
                 parse_yaml_or_json(current, silent_failure=False)

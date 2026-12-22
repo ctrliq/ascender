@@ -7,6 +7,8 @@ attaching any other credential, and the pod spec is the system
 administrator's to change.
 """
 
+import time
+
 import pytest
 
 from ascender.api.versioning import reverse
@@ -276,6 +278,55 @@ def test_superuser_put_can_still_clear_pod_spec(container_group, admin, put):
     put(ig_url(container_group), {'name': container_group.name, 'is_container_group': True, 'pod_spec_override': ''}, user=admin, expect=200)
     container_group.refresh_from_db()
     assert container_group.pod_spec_override == ''
+
+
+def alias_bomb(depth):
+    """A few hundred bytes of YAML that expand to 2**depth leaves."""
+    lines = ['a0: &a0 ["x"]'] + ['a{0}: &a{0} [*a{1}, *a{1}]'.format(i, i - 1) for i in range(1, depth + 1)]
+    return '\n'.join(lines) + '\n'
+
+
+@pytest.mark.django_db
+@pytest.mark.timeout(30)
+def test_ig_admin_pod_spec_alias_bomb_is_refused_unexpanded(container_group, ig_admin, patch):
+    container_group.pod_spec_override = YAML_SPEC.strip()
+    container_group.save()
+    started = time.monotonic()
+    # 2**40 leaves: any expansion of it would never finish
+    patch(ig_url(container_group), {'pod_spec_override': alias_bomb(40)}, user=ig_admin, expect=403)
+    assert time.monotonic() - started < 10
+    container_group.refresh_from_db()
+    assert container_group.pod_spec_override == YAML_SPEC.strip()
+
+
+@pytest.mark.django_db
+def test_ig_admin_pod_spec_with_anchors_is_a_change(container_group, ig_admin, patch):
+    # Even an alias that expands to the stored spec is taken for a change
+    container_group.pod_spec_override = 'metadata:\n  labels: {a: b}\nspec:\n  nodeSelector: {a: b}'
+    container_group.save()
+    patch(
+        ig_url(container_group),
+        {'pod_spec_override': 'metadata:\n  labels: &l {a: b}\nspec:\n  nodeSelector: *l'},
+        user=ig_admin,
+        expect=403,
+    )
+
+
+@pytest.mark.django_db
+def test_ig_admin_can_resend_stored_spec_with_anchors(container_group, ig_admin, patch):
+    # A spec the administrator wrote with anchors is not parsed when sent back unchanged
+    stored = 'metadata:\n  labels: &l {a: b}\nspec:\n  nodeSelector: *l'
+    container_group.pod_spec_override = stored
+    container_group.save()
+    patch(ig_url(container_group), {'pod_spec_override': stored + '\n', 'max_forks': 9}, user=ig_admin, expect=200)
+
+
+@pytest.mark.django_db
+def test_json_pod_spec_with_ampersands_is_not_an_alias(container_group, ig_admin, patch):
+    spec = '{"metadata": {"annotations": {"note": "a &b *c"}}}'
+    container_group.pod_spec_override = spec
+    container_group.save()
+    patch(ig_url(container_group), {'pod_spec_override': '{"metadata":{"annotations":{"note":"a &b *c"}}}', 'max_forks': 9}, user=ig_admin, expect=200)
 
 
 @pytest.mark.django_db
