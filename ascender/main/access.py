@@ -2167,7 +2167,10 @@ class WorkflowJobTemplateAccess(NotificationAttachMixin, BaseAccess):
             if missing_inventories:
                 self.messages['inventories_unable_to_copy'] = missing_inventories
 
-        return self.check_related('organization', Organization, {'reference_obj': obj}, role_field='workflow_admin_role', mandatory=True)
+        # the copy keeps the webhook credential, so attaching it is checked as in can_add
+        return self.check_related('organization', Organization, {'reference_obj': obj}, role_field='workflow_admin_role', mandatory=True) and (
+            self.check_credential_field('webhook_credential', {'reference_obj': obj})
+        )
 
     def can_start(self, obj):
         # Super users can start any job

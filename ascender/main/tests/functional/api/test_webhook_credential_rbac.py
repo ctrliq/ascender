@@ -224,6 +224,29 @@ def test_wfjt_copy_with_unusable_webhook_credential(workflow_job_template, wf_ad
 
 
 @pytest.mark.django_db
+def test_wfjt_copy_capabilities_with_unusable_webhook_credential(organization, workflow_job_template, wf_admin, other_org, get):
+    # Everything that offers a copy has to agree with the copy endpoint's POST
+    plain = WorkflowJobTemplate.objects.create(name='plain-wfjt', organization=organization)
+    cred = make_token_credential('github', other_org)
+    workflow_job_template.webhook_service = 'github'
+    workflow_job_template.webhook_credential = cred
+    workflow_job_template.save()
+    copy_url = reverse('api:workflow_job_template_copy', kwargs={'pk': workflow_job_template.pk})
+    detail_url = reverse('api:workflow_job_template_detail', kwargs={'pk': workflow_job_template.pk})
+
+    def capabilities():
+        copy = get(copy_url, user=wf_admin, expect=200).data
+        detail = get(detail_url, user=wf_admin, expect=200).data['summary_fields']['user_capabilities']['copy']
+        results = get(reverse('api:workflow_job_template_list'), user=wf_admin, expect=200).data['results']
+        listed = {r['name']: r['summary_fields']['user_capabilities']['copy'] for r in results}
+        return copy['can_copy'], copy['can_copy_without_user_input'], detail, listed
+
+    assert capabilities() == (False, False, False, {workflow_job_template.name: False, plain.name: True})
+    cred.use_role.members.add(wf_admin)
+    assert capabilities() == (True, True, True, {workflow_job_template.name: True, plain.name: True})
+
+
+@pytest.mark.django_db
 def test_wfjt_non_admin_cannot_probe_credential_ids(workflow_job_template, rando, other_org, patch):
     # Someone who cannot change the template must get the same 403 whether the
     # id names a credential or not
