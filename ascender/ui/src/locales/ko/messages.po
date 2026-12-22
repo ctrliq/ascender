@@ -146,7 +146,7 @@ msgstr "거부됨 - {0}. 자세한 내용은 활동 스트림을 참조하십시
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:72
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:89
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:109
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:113
 msgid "Maximum number of forks to allow across all jobs running concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "이 그룹에서 동시에 실행되는 모든 작업에서 허용되는 최대 포크 수입니다.\n"
@@ -190,7 +190,7 @@ msgstr "프로젝트"
 msgid "Saturday"
 msgstr "토요일"
 
-#: components/CodeEditor/CodeEditor.tsx:369
+#: components/CodeEditor/CodeEditor.tsx:462
 msgid "Press Enter to edit. Press ESC to stop editing."
 msgstr "Enter를 눌러 편집합니다. ESC를 눌러 편집을 중지합니다."
 
@@ -261,7 +261,7 @@ msgstr "이전 스크롤"
 msgid "Failed to copy project."
 msgstr "프로젝트를 복사하지 못했습니다."
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Hide description"
 msgstr "설명 숨기기"
@@ -422,7 +422,7 @@ msgid "Timed out"
 msgstr "시간 초과"
 
 #. placeholder {0}: header || t`Items`
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 msgid "Select {0}"
 msgstr "{0} 선택"
 
@@ -595,7 +595,7 @@ msgstr "{0, plural, one {You cannot cancel the following job because it is not r
 #: components/NotificationList/NotificationList.tsx:265
 #: components/NotificationList/NotificationListItem.tsx:64
 #: screens/Credential/shared/TypeInputsSubForm.tsx:60
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:112
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:116
 #: screens/Instances/Shared/InstanceForm.tsx:106
 #: screens/Inventory/shared/ConstructedInventoryForm.tsx:177
 #: screens/Inventory/shared/InventoryForm.tsx:100
@@ -883,7 +883,7 @@ msgid "LDAP 5"
 msgstr "LDAP 5"
 
 #: components/Lookup/HostFilterLookup.tsx:386
-#: components/Lookup/Lookup.tsx:238
+#: components/Lookup/Lookup.tsx:271
 msgid "Lookup modal"
 msgstr "검색 모달"
 
@@ -1044,7 +1044,7 @@ msgstr "템플릿을 복사하지 못했습니다."
 msgid "Year"
 msgstr "년"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1067
+#: screens/Job/JobOutput/JobOutput.tsx:1370
 msgid "Reload output"
 msgstr "출력 다시 로드"
 
@@ -1082,7 +1082,7 @@ msgstr "업데이트를 수행하기 전에 로컬 리포지토리를 완전히 
 msgid "Setting category"
 msgstr "카테고리 설정"
 
-#: screens/Credential/Credential.tsx:81
+#: screens/Credential/Credential.tsx:83
 msgid "Back to Credentials"
 msgstr "인증 정보로 돌아가기"
 
@@ -1150,7 +1150,7 @@ msgstr "워크플로우에 의해 관리되거나 영향을 받는 호스트 목
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:65
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:82
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:100
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:104
 msgid "Maximum number of jobs to run concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "이 그룹에서 동시에 실행할 최대 작업 수입니다.\n"
@@ -1160,7 +1160,7 @@ msgstr "이 그룹에서 동시에 실행할 최대 작업 수입니다.\n"
 msgid "Select a credential Type"
 msgstr "인증 정보 유형 선택"
 
-#: components/CodeEditor/VariablesDetail.tsx:111
+#: components/CodeEditor/VariablesDetail.tsx:113
 msgid "Error:"
 msgstr "오류:"
 
@@ -1598,7 +1598,7 @@ msgstr "토큰"
 msgid "Select the source inventories for this federated inventory. When a job is launched, hosts will be routed to each source inventory's instance group automatically."
 msgstr "이 페더레이션 인벤토리의 소스 인벤토리를 선택합니다. 작업이 시작되면 호스트가 각 소스 인벤토리의 인스턴스 그룹으로 자동으로 라우팅됩니다."
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:76
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:80
 msgid "Hop node of the receptor mesh that runs the pods of this group in the cluster it lives in, using its own service account. The work reaches it through the mesh, so this cluster needs no access to that one. Leave blank to run the pods through the API of this cluster."
 msgstr "자체 서비스 계정을 사용하여 자신이 있는 클러스터에서 이 그룹의 Pod를 실행하는 receptor 메시의 홉 노드입니다. 작업은 메시를 통해 전달되므로 이 클러스터는 해당 클러스터에 액세스할 필요가 없습니다. 이 클러스터의 API를 통해 Pod를 실행하려면 비워 두십시오."
 
@@ -1681,8 +1681,8 @@ msgstr "새 페더레이션 인벤토리 만들기"
 #: components/Lookup/InventoryLookup.tsx:201
 #: components/Lookup/InventoryLookup.tsx:249
 #: components/Lookup/InventoryLookup.tsx:264
-#: components/Lookup/JobTemplateLookup.tsx:122
-#: components/Lookup/JobTemplateLookup.tsx:132
+#: components/Lookup/JobTemplateLookup.tsx:131
+#: components/Lookup/JobTemplateLookup.tsx:141
 #: components/Lookup/MultiCredentialsLookup.tsx:221
 #: components/Lookup/MultiCredentialsLookup.tsx:236
 #: components/Lookup/OrganizationLookup.tsx:151
@@ -1765,7 +1765,7 @@ msgstr "새 페더레이션 인벤토리 만들기"
 #: screens/InstanceGroup/Instances/InstanceList.tsx:331
 #: screens/InstanceGroup/Instances/InstanceList.tsx:365
 #: screens/InstanceGroup/Instances/InstanceListItem.tsx:138
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:68
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:72
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:19
 #: screens/Instances/InstanceList/InstanceList.tsx:170
 #: screens/Instances/InstanceList/InstanceList.tsx:187
@@ -2045,7 +2045,7 @@ msgstr "키"
 #: components/AddRole/AddResourceRole.tsx:65
 #: components/ResourceAccessList/ResourceAccessList.tsx:178
 #: components/ResourceAccessList/ResourceAccessList.tsx:231
-#: screens/Login/Login.tsx:350
+#: screens/Login/Login.tsx:363
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:200
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:336
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:386
@@ -2158,9 +2158,9 @@ msgid "Parent node outcome required before the condition is evaluated."
 msgstr "조건이 평가되기 전에 부모 노드 결과가 필요합니다."
 
 #: components/JobList/JobListItem.tsx:248
-#: components/Lookup/JobTemplateLookup.tsx:103
-#: components/Lookup/JobTemplateLookup.tsx:108
-#: components/Lookup/JobTemplateLookup.tsx:138
+#: components/Lookup/JobTemplateLookup.tsx:111
+#: components/Lookup/JobTemplateLookup.tsx:116
+#: components/Lookup/JobTemplateLookup.tsx:147
 #: components/TemplateList/TemplateList.tsx:229
 #: components/TemplateList/TemplateListItem.tsx:170
 #: components/Workflow/WorkflowLegend.tsx:30
@@ -2226,7 +2226,7 @@ msgstr "필드는 지정된 정규식과 일치합니다."
 msgid "{0, plural, one {This credential type is currently being used by some credentials and cannot be deleted.} other {Credential types that are being used by credentials cannot be deleted. Are you sure you want to delete anyway?}}"
 msgstr "{0, plural, one {This credential type is currently being used by some credentials and cannot be deleted.} other {Credential types that are being used by credentials cannot be deleted. Are you sure you want to delete anyway?}}"
 
-#: screens/Login/Login.tsx:348
+#: screens/Login/Login.tsx:361
 #: screens/NotificationTemplate/shared/TypeInputsSubForm.tsx:156
 #: screens/Template/Survey/SurveyQuestionForm.tsx:82
 #: screens/User/shared/UserForm.tsx:127
@@ -2461,7 +2461,7 @@ msgid "Management job launch error"
 msgstr "관리 작업 시작 오류"
 
 #: components/Lookup/HostFilterLookup.tsx:309
-#: components/Lookup/Lookup.tsx:183
+#: components/Lookup/Lookup.tsx:209
 msgid "Search"
 msgstr "검색"
 
@@ -2536,7 +2536,7 @@ msgstr "{0} (삭제됨)"
 msgid "The inventory that this host belongs to."
 msgstr "이 호스트가 속할 인벤토리입니다."
 
-#: screens/Login/Login.tsx:333
+#: screens/Login/Login.tsx:346
 msgid "Log In"
 msgstr "로그인"
 
@@ -2652,8 +2652,8 @@ msgid "Microsoft Azure Resource Manager"
 msgstr "Microsoft Azure Resource Manager"
 
 #: screens/Job/JobDetail/JobDetail.tsx:688
-#: screens/Job/JobOutput/JobOutput.tsx:1203
-#: screens/Job/JobOutput/JobOutput.tsx:1204
+#: screens/Job/JobOutput/JobOutput.tsx:1506
+#: screens/Job/JobOutput/JobOutput.tsx:1507
 #: screens/Job/WorkflowOutput/WorkflowOutput.tsx:134
 msgid "Job Delete Error"
 msgstr "작업 삭제 오류"
@@ -2726,15 +2726,16 @@ msgstr "결과를 찾을 수 없음"
 
 #: screens/Inventory/shared/Inventory.helptext.tsx:214
 msgid "Allow Jobs While Syncing: If enabled, jobs against this inventory do not wait for a sync of it to finish."
-msgstr ""
+msgstr "동기화 중 작업 허용: 활성화하면 이 인벤토리에 대한 작업이 해당 동기화가 완료될 때까지 기다리지 않습니다."
 
 #: components/LaunchPrompt/steps/OtherPromptsStep.tsx:218
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:220
 #: components/PromptDetail/PromptDetail.tsx:432
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:164
 #: components/Schedule/ScheduleDetail/ScheduleDetail.tsx:523
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:236
 #: screens/Inventory/AdvancedInventoryHostDetail/AdvancedInventoryHostDetail.tsx:54
-#: screens/Setting/shared/SettingDetail.tsx:124
+#: screens/Setting/shared/SettingDetail.tsx:147
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:281
 #: screens/Template/shared/JobTemplateForm.tsx:606
 msgid "Off"
@@ -3041,12 +3042,12 @@ msgstr "{0, plural, one {유효한 전화번호를 입력하십시오.} other {�
 msgid "Facts"
 msgstr "팩트"
 
-#: screens/Login/Login.tsx:357
+#: screens/Login/Login.tsx:370
 msgid "or"
 msgstr "또는"
 
 #: components/AssociateModal/AssociateModal.tsx:69
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 #: components/PaginatedTable/PaginatedTable.tsx:77
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:59
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:36
@@ -3226,7 +3227,7 @@ msgstr "변수 이름에 권장되는 형식은 소문자와\n"
 msgid "This job template is currently being used by other resources. Are you sure you want to delete it?"
 msgstr "이 작업 템플릿은 현재 다른 리소스에서 사용하고 있습니다. 삭제하시겠습니까?"
 
-#: screens/Credential/Credential.tsx:120
+#: screens/Credential/Credential.tsx:122
 msgid "View all Credentials."
 msgstr "모든 인증 정보 보기"
 
@@ -3519,7 +3520,7 @@ msgstr "순서 편집"
 msgid "Minimum"
 msgstr "최소"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:96
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:97
 msgid "Refresh Token Expiration"
 msgstr "토큰 만료 새로 고침"
 
@@ -3665,7 +3666,7 @@ msgstr "스마트 인벤토리 호스트 세부 정보 보기"
 msgid "Sign in with Google"
 msgstr "Google로 로그인"
 
-#: contexts/Config.tsx:200
+#: contexts/Config.tsx:202
 msgid "Failed to retrieve configuration."
 msgstr "구성을 검색하지 못했습니다."
 
@@ -3699,9 +3700,9 @@ msgstr "이 작업은 선택한 팀에서 이 사용자의 모든 역할을 제�
 #: components/LaunchButton/WorkflowRelaunchForceSuccessModal.tsx:155
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:133
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:137
-#: components/LaunchPrompt/LaunchPrompt.tsx:181
+#: components/LaunchPrompt/LaunchPrompt.tsx:182
 #: components/Lookup/HostFilterLookup.tsx:407
-#: components/Lookup/Lookup.tsx:260
+#: components/Lookup/Lookup.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:248
 #: components/ResourceAccessList/DeleteRoleConfirmationModal.tsx:47
 #: components/Schedule/shared/ScheduleForm.tsx:624
@@ -4050,7 +4051,7 @@ msgstr "없음"
 #: screens/Inventory/shared/ConstructedInventoryForm.tsx:183
 #: screens/Inventory/shared/InventoryForm.tsx:117
 msgid "Allow Jobs While Syncing"
-msgstr ""
+msgstr "동기화 중 작업 허용"
 
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:73
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:74
@@ -4128,7 +4129,7 @@ msgstr "이전"
 msgid "View node details"
 msgstr "노드 세부 정보 보기"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:130
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:139
 msgid "Custom pod spec"
 msgstr "사용자 정의 Pod 사양"
 
@@ -4197,8 +4198,8 @@ msgstr "인증 정보 삭제"
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:112
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:85
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:89
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:122
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:126
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:124
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:128
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:85
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:89
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:96
@@ -4209,8 +4210,8 @@ msgstr "인증 정보 삭제"
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:105
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:92
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:96
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:115
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:120
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:121
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:126
 #: screens/Team/TeamDetail/TeamDetail.tsx:62
 #: screens/Team/TeamDetail/TeamDetail.tsx:66
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:502
@@ -4511,7 +4512,7 @@ msgid "Smart Inventory not found."
 msgstr "스마트 인벤토리를 찾을 수 없습니다."
 
 #: screens/Credential/CredentialDetail/CredentialDetail.tsx:154
-#: screens/Setting/shared/SettingDetail.tsx:113
+#: screens/Setting/shared/SettingDetail.tsx:136
 msgid "Encrypted"
 msgstr "암호화"
 
@@ -4562,8 +4563,8 @@ msgid "RADIUS"
 msgstr "RADIUS"
 
 #: components/JobCancelButton/JobCancelButton.tsx:86
-#: screens/Job/JobOutput/JobOutput.tsx:1171
-#: screens/Job/JobOutput/JobOutput.tsx:1172
+#: screens/Job/JobOutput/JobOutput.tsx:1474
+#: screens/Job/JobOutput/JobOutput.tsx:1475
 msgid "Cancel Job"
 msgstr "작업 취소"
 
@@ -4587,7 +4588,7 @@ msgstr "동료를 제거하시겠습니까?"
 msgid "Search text input"
 msgstr "검색 텍스트 입력"
 
-#: components/Lookup/Lookup.tsx:100
+#: components/Lookup/Lookup.tsx:118
 msgid "That value was not found. Please enter or select a valid value."
 msgstr "이 값을 찾을 수 없습니다. 유효한 값을 입력하거나 선택하십시오."
 
@@ -4623,7 +4624,7 @@ msgstr "조직 세부 정보 보기"
 #: components/JobList/JobList.tsx:335
 #: components/JobList/JobList.tsx:346
 #: components/LaunchButton/LaunchButton.tsx:305
-#: components/LaunchPrompt/LaunchPrompt.tsx:118
+#: components/LaunchPrompt/LaunchPrompt.tsx:119
 #: components/NotificationList/NotificationList.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:172
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:268
@@ -4634,7 +4635,7 @@ msgstr "조직 세부 정보 보기"
 #: components/Schedule/ScheduleToggle/ScheduleToggle.tsx:86
 #: components/Schedule/shared/SchedulePromptableFields.tsx:90
 #: components/TemplateList/TemplateList.tsx:311
-#: contexts/Config.tsx:196
+#: contexts/Config.tsx:198
 #: screens/Application/ApplicationDetails/ApplicationDetails.tsx:145
 #: screens/Application/ApplicationsList/ApplicationsList.tsx:174
 #: screens/Credential/CredentialDetail/CredentialDetail.tsx:306
@@ -5217,7 +5218,7 @@ msgstr "접기"
 
 #: components/JobList/JobListItem.tsx:341
 #: components/LabelLists/LabelLists.tsx:56
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:258
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:257
 #: components/PromptDetail/PromptDetail.tsx:393
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:217
 #: components/PromptDetail/PromptWFJobTemplateDetail.tsx:129
@@ -5567,7 +5568,7 @@ msgstr "빈도 세부 정보"
 #: components/AdHocCommands/useAdHocDetailsStep.tsx:47
 #: components/AdHocCommands/useAdHocExecutionEnvironmentStep.tsx:26
 #: components/AdHocCommands/useAdHocInstanceGroupsStep.tsx:27
-#: components/LaunchPrompt/LaunchPrompt.tsx:182
+#: components/LaunchPrompt/LaunchPrompt.tsx:183
 #: components/Schedule/shared/SchedulePromptableFields.tsx:154
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:73
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:234
@@ -5575,7 +5576,7 @@ msgid "Next"
 msgstr "다음"
 
 #: components/LabelSelect/LabelSelect.tsx:204
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:264
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:263
 #: components/MultiSelect/TagMultiSelect.tsx:134
 #: screens/Credential/shared/CredentialFormFields/BecomeMethodField.tsx:149
 #: screens/Inventory/shared/InventoryForm.tsx:97
@@ -5584,7 +5585,7 @@ msgstr "다음"
 msgid "Create"
 msgstr "만들기"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1195
+#: screens/Job/JobOutput/JobOutput.tsx:1498
 msgid "Are you sure you want to submit the request to cancel this job?"
 msgstr "이 작업을 취소하기 위한 요청을 제출하시겠습니까?"
 
@@ -5668,7 +5669,7 @@ msgstr "자동화"
 msgid "Node Type"
 msgstr "노드 유형"
 
-#: screens/Credential/Credential.tsx:171
+#: screens/Credential/Credential.tsx:173
 msgid "View Credential Details"
 msgstr "인증 정보 세부 정보보기"
 
@@ -5732,7 +5733,7 @@ msgstr "지난 2주"
 
 #: components/AddRole/AddResourceRole.tsx:300
 #: components/AdHocCommands/AdHocCommandsWizard.tsx:68
-#: components/LaunchPrompt/LaunchPrompt.tsx:180
+#: components/LaunchPrompt/LaunchPrompt.tsx:181
 #: components/Schedule/shared/SchedulePromptableFields.tsx:152
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:97
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:91
@@ -6376,7 +6377,7 @@ msgstr "{brandName} 애플리케이션에 대한 간편 로그인 활성화"
 msgid "Thursday"
 msgstr "목요일"
 
-#: screens/Credential/Credential.tsx:100
+#: screens/Credential/Credential.tsx:102
 #: screens/Credential/Credentials.tsx:33
 #: screens/Inventory/ConstructedInventory.tsx:85
 #: screens/Inventory/FederatedInventory.tsx:81
@@ -6431,8 +6432,8 @@ msgstr "이 작업 템플릿을 설명하는 선택적 레이블입니다(예: '
 msgid "Lookup type"
 msgstr "검색 유형"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1179
-#: screens/Job/JobOutput/JobOutput.tsx:1182
+#: screens/Job/JobOutput/JobOutput.tsx:1482
+#: screens/Job/JobOutput/JobOutput.tsx:1485
 msgid "Cancel job"
 msgstr "작업 취소"
 
@@ -6615,7 +6616,7 @@ msgstr "{label} 순서 변경"
 #: components/PromptDetail/PromptInventorySourceDetail.tsx:109
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:146
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:94
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:82
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:86
 #: screens/Inventory/InventorySourceDetail/InventorySourceDetail.tsx:318
 #: screens/Inventory/shared/InventorySourceSubForms/AzureSubForm.tsx:46
 #: screens/Inventory/shared/InventorySourceSubForms/ControllerSubForm.tsx:47
@@ -6818,7 +6819,7 @@ msgid "Minimum number of instances that will be automatically assigned to this g
 msgstr "새 인스턴스가 온라인 상태가 되면 이 그룹에 자동으로 할당되는 최소 인스턴스 수입니다."
 
 #. placeholder {0}: resource.name
-#: components/LaunchPrompt/LaunchPrompt.tsx:152
+#: components/LaunchPrompt/LaunchPrompt.tsx:153
 msgid "Launch | {0}"
 msgstr "시작 | {0}"
 
@@ -6854,7 +6855,7 @@ msgstr "{label}에 대한 추가 정보"
 
 #: routeConfig.tsx:128
 #: screens/ActivityStream/ActivityStream.tsx:190
-#: screens/Credential/Credential.tsx:90
+#: screens/Credential/Credential.tsx:92
 #: screens/Credential/Credentials.tsx:32
 #: screens/Inventory/ConstructedInventory.tsx:76
 #: screens/Inventory/FederatedInventory.tsx:76
@@ -6999,7 +7000,7 @@ msgstr "위의 필터를 사용하여 다른 검색을 시도하십시오."
 msgid "Are you sure you want to edit login redirect override URL?  Doing so could impact users' ability to log in to the system once local authentication is also disabled."
 msgstr "로그인 리디렉션 재정의 URL을 편집하시겠습니까? 편집하는 경우 로컬 인증이 비활성화되어 있는 동안 사용자가 시스템에 로그인하는 데 영향을 미칠 수 있습니다."
 
-#: screens/Credential/Credential.tsx:119
+#: screens/Credential/Credential.tsx:121
 msgid "Credential not found."
 msgstr "인증 정보를 찾을 수 없습니다."
 
@@ -7289,7 +7290,7 @@ msgstr "아티팩트와 비교할 값입니다. 가능한 경우 JSON으로 해�
 msgid "Failed to delete one or more groups."
 msgstr "하나 이상의 그룹을 삭제하지 못했습니다."
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:211
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:212
 msgid "Confirm Disable Local Authorization"
 msgstr "로컬 인증 비활성화 확인"
 
@@ -7722,7 +7723,7 @@ msgstr "해당일 또는 이후"
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:63
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:80
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:95
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:99
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:45
 msgid "Max concurrent jobs"
 msgstr "최대 동시 작업 수"
@@ -8085,13 +8086,13 @@ msgstr "{0, plural, one {이 인스턴스는 현재 다른 리소스에서 사�
 #: screens/Setting/LDAP/LDAPDetail/LDAPDetail.tsx:105
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:70
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:44
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:84
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:86
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:44
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:45
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:54
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:45
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:54
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:66
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:68
 msgid "Back to Settings"
 msgstr "설정으로 돌아가기"
 
@@ -8284,8 +8285,8 @@ msgstr "출처로 돌아가기"
 msgid "Are you sure you want to remove the node below:"
 msgstr "아래 노드를 삭제하시겠습니까."
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:116
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:117
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:120
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:121
 msgid "Customize pod specification"
 msgstr "Pod 사양 사용자 정의"
 
@@ -8380,7 +8381,7 @@ msgstr "프로젝트 동기화 실패"
 msgid "Run on"
 msgstr "실행"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Show description"
 msgstr "설명 표시"
@@ -8388,7 +8389,7 @@ msgstr "설명 표시"
 #: components/Lookup/MeshNodeLookup.tsx:113
 #: components/Lookup/MeshNodeLookup.tsx:127
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:78
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:75
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:79
 msgid "Mesh node"
 msgstr "메시 노드"
 
@@ -8863,7 +8864,7 @@ msgstr "응답 변수 이름"
 
 #: components/JobList/JobListItem.tsx:114
 #: components/Lookup/HostFilterLookup.tsx:399
-#: components/Lookup/Lookup.tsx:251
+#: components/Lookup/Lookup.tsx:284
 #: components/Pagination/Pagination.tsx:36
 msgid "Select"
 msgstr "선택"
@@ -9044,7 +9045,7 @@ msgstr "기타 인증"
 msgid "Download bundle"
 msgstr "번들 다운로드"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:175
+#: components/LaunchPrompt/LaunchPrompt.tsx:176
 #: components/Schedule/shared/SchedulePromptableFields.tsx:147
 msgid "Content Loading"
 msgstr "콘텐츠 로딩 중"
@@ -9234,8 +9235,9 @@ msgstr "알 수 없는 상태"
 msgid "View all Inventory Hosts."
 msgstr "모든 인벤토리 호스트 보기"
 
-#: screens/Setting/shared/SettingDetail.tsx:92
-#: screens/Setting/shared/SettingDetail.tsx:138
+#: screens/Setting/shared/SettingDetail.tsx:101
+#: screens/Setting/shared/SettingDetail.tsx:115
+#: screens/Setting/shared/SettingDetail.tsx:161
 msgid "Not configured"
 msgstr "구성되지 않음"
 
@@ -9962,8 +9964,8 @@ msgstr "선택하지 않으면 병합이 수행되어 로컬 변수와 외부 �
 
 #: components/JobList/JobListItem.tsx:147
 #: screens/Job/JobDetail/JobDetail.tsx:666
-#: screens/Job/JobOutput/JobOutput.tsx:1214
-#: screens/Job/JobOutput/JobOutput.tsx:1215
+#: screens/Job/JobOutput/JobOutput.tsx:1517
+#: screens/Job/JobOutput/JobOutput.tsx:1518
 #: screens/Job/JobOutput/shared/OutputToolbar.tsx:173
 #: screens/Job/WorkflowOutput/WorkflowOutputToolbar.tsx:168
 msgid "Job Cancel Error"
@@ -10075,7 +10077,7 @@ msgstr "툴 전환"
 msgid "Organization"
 msgstr "조직"
 
-#: screens/Login/Login.tsx:311
+#: screens/Login/Login.tsx:315
 msgid "Your session has expired. Please log in to continue where you left off."
 msgstr "세션이 만료되었습니다. 세션이 만료되기 전의 위치에서 계속하려면 로그인하십시오."
 
@@ -10121,6 +10123,10 @@ msgstr "소스 제어 버전"
 msgid "Search is disabled while the job is running"
 msgstr "작업이 실행되는 동안 검색이 비활성화됩니다."
 
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:135
+msgid "Field for passing a custom Kubernetes or OpenShift Pod specification. Only a system administrator can change it."
+msgstr "사용자 정의 Kubernetes 또는 OpenShift Pod 사양을 전달하는 필드입니다. 시스템 관리자만 변경할 수 있습니다."
+
 #: components/Schedule/shared/FrequencyDetailSubform.tsx:443
 msgid "Third"
 msgstr "세 번째"
@@ -10138,7 +10144,7 @@ msgstr "Azure AD Tenant로 로그인"
 msgid "Case-insensitive version of endswith."
 msgstr "마지막에 대소문자를 구분하지 않는 버전입니다."
 
-#: components/Lookup/Lookup.tsx:258
+#: components/Lookup/Lookup.tsx:291
 msgid "Cancel lookup"
 msgstr "검색 취소"
 
@@ -10147,7 +10153,7 @@ msgstr "검색 취소"
 #: components/Schedule/Schedule.tsx:93
 #: screens/Application/Application/Application.tsx:85
 #: screens/Application/Applications.tsx:38
-#: screens/Credential/Credential.tsx:88
+#: screens/Credential/Credential.tsx:90
 #: screens/Credential/Credentials.tsx:31
 #: screens/CredentialType/CredentialType.tsx:70
 #: screens/CredentialType/CredentialTypes.tsx:29
@@ -10186,7 +10192,7 @@ msgstr "검색 취소"
 #: screens/Setting/Jobs/JobsDetail/JobsDetail.tsx:65
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:77
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:51
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:91
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:93
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:51
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:52
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:61
@@ -10219,7 +10225,7 @@ msgstr "검색 취소"
 #: screens/Setting/Settings.tsx:127
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:52
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:61
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:73
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:75
 #: screens/Team/Team.tsx:67
 #: screens/Team/Teams.tsx:31
 #: screens/Template/Template.tsx:148
@@ -10546,7 +10552,7 @@ msgstr "현재 페이지"
 msgid "The number of parallel or simultaneous processes to use while executing the playbook. An empty value, or a value less than 1 will use the Ansible default which is usually 5. The default number of forks can be overwritten with a change to"
 msgstr "playbook을 실행하는 동안 사용할 병렬 또는 동시 프로세스 수입니다. 빈 값 또는 1보다 작은 값은 일반적으로 5인 Ansible 기본값을 사용합니다. 기본 포크 수는 다음을 변경하여 재정의할 수 있습니다"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:127
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:134
 msgid "Field for passing a custom Kubernetes or OpenShift Pod specification."
 msgstr "사용자 정의 Kubernetes 또는 OpenShift Pod 사양을 전달하는 필드입니다."
 
@@ -10579,7 +10585,7 @@ msgstr "클라이언트 장치의 보안 수준에 따라 Public 또는 Confiden
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:70
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:87
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:104
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:108
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:54
 msgid "Max forks"
 msgstr "최대 포크"
@@ -10647,8 +10653,8 @@ msgstr "누락됨"
 #: components/JobCancelButton/JobCancelButton.tsx:117
 #: components/JobList/JobListCancelButton.tsx:169
 #: components/JobList/JobListCancelButton.tsx:172
-#: screens/Job/JobOutput/JobOutput.tsx:1188
-#: screens/Job/JobOutput/JobOutput.tsx:1191
+#: screens/Job/JobOutput/JobOutput.tsx:1491
+#: screens/Job/JobOutput/JobOutput.tsx:1494
 msgid "Return"
 msgstr "돌아가기"
 
@@ -10812,7 +10818,7 @@ msgstr "인벤토리 ID"
 
 #: screens/Inventory/shared/Inventory.helptext.tsx:204
 msgid "If enabled, jobs and ad hoc commands against this inventory start while it is being synced, using the hosts it had before the sync. By default they wait for the sync to finish. With update on launch, a job still waits for a sync started for it, and for a running one when that source has never synced successfully."
-msgstr ""
+msgstr "활성화하면 이 인벤토리에 대한 작업과 애드혹 명령이 동기화 중에도 동기화 이전의 호스트를 사용하여 시작됩니다. 기본적으로는 동기화가 완료될 때까지 기다립니다. 시작 시 업데이트를 사용하는 경우, 작업은 해당 작업을 위해 시작된 동기화를 여전히 기다리며, 해당 소스가 한 번도 성공적으로 동기화되지 않은 경우에는 실행 중인 동기화도 기다립니다."
 
 #: components/DataListToolbar/DataListToolbar.tsx:158
 #: components/DataListToolbar/DataListToolbar.tsx:162
@@ -10833,7 +10839,7 @@ msgstr "{name}으로 필터링"
 msgid "Fit the graph to the available screen size"
 msgstr "그래프를 사용 가능한 화면 크기에 맞춥니다."
 
-#: screens/Job/JobOutput/JobOutput.tsx:1056
+#: screens/Job/JobOutput/JobOutput.tsx:1359
 msgid "Events processing complete."
 msgstr "이벤트 처리가 완료되었습니다."
 
@@ -11306,7 +11312,7 @@ msgstr "지정된 경우 이 필드는 워크플로우를 볼 때 리소스 이�
 msgid "Sign in with GitHub"
 msgstr "GitHub로 로그인"
 
-#: components/CodeEditor/CodeEditor.tsx:263
+#: components/CodeEditor/CodeEditor.tsx:352
 msgid "Code editor"
 msgstr "코드 편집기"
 
@@ -11492,7 +11498,7 @@ msgstr "성공적으로 거부됨"
 msgid "Not configured for inventory sync."
 msgstr "인벤토리 동기화에 대해 구성되지 않았습니다."
 
-#: components/Lookup/JobTemplateLookup.tsx:124
+#: components/Lookup/JobTemplateLookup.tsx:133
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:201
 #: components/TemplateList/TemplateList.tsx:234
 #: components/UserAndTeamAccessAdd/UserAndTeamAccessAdd.tsx:96
@@ -11700,7 +11706,7 @@ msgstr "재고 동기화를 현재로 간주하는 데 걸리는 시간 (초) �
 #~ msgid "Automation controller version"
 #~ msgstr "Automation Controller 버전"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:90
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:91
 msgid "Access Token Expiration"
 msgstr "액세스 토큰 만료"
 
@@ -11854,7 +11860,7 @@ msgstr "취소된 노드, 새 변수"
 #~ msgid "Insights system ID"
 #~ msgstr "Insights 시스템 ID"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:103
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:104
 msgid "Authorization Code Expiration"
 msgstr "인증 코드 만료"
 
@@ -11944,7 +11950,7 @@ msgstr "취소된 노드, 성공으로 강제"
 #: components/Schedule/ScheduleToggle/ScheduleToggle.tsx:70
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:236
 #: screens/Inventory/AdvancedInventoryHostDetail/AdvancedInventoryHostDetail.tsx:54
-#: screens/Setting/shared/SettingDetail.tsx:124
+#: screens/Setting/shared/SettingDetail.tsx:147
 #: screens/Setting/shared/SharedFields.tsx:178
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:281
 #: screens/Template/shared/JobTemplateForm.tsx:606
@@ -12028,7 +12034,7 @@ msgstr "시작"
 msgid "Explanation"
 msgstr "설명"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:89
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:93
 msgid "Credential to authenticate with Kubernetes or OpenShift. Must be of type \"Kubernetes/OpenShift API Bearer Token\". If left blank, the underlying Pod's service account will be used."
 msgstr "Kubernetes 또는 OpenShift로 인증하는 인증 정보입니다. \"Kubernetes/OpenShift API Bearer Token\" 유형이어야 합니다. 정보를 입력하지 않는 경우 기본 Pod의 서비스 계정이 사용됩니다."
 
@@ -12138,7 +12144,7 @@ msgstr "호스트를 삭제하지 못했습니다."
 #: components/Lookup/CredentialLookup.tsx:225
 #: components/Lookup/InventoryLookup.tsx:191
 #: components/Lookup/InventoryLookup.tsx:254
-#: components/Lookup/JobTemplateLookup.tsx:128
+#: components/Lookup/JobTemplateLookup.tsx:137
 #: components/Lookup/MultiCredentialsLookup.tsx:226
 #: components/Lookup/OrganizationLookup.tsx:156
 #: components/Lookup/ProjectLookup.tsx:177

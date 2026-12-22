@@ -146,7 +146,7 @@ msgstr "已拒绝 - {0}。请参阅活动流以获取更多信息。"
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:72
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:89
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:109
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:113
 msgid "Maximum number of forks to allow across all jobs running concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "此组上同时运行的所有作业允许的最大分叉数。\n"
@@ -190,7 +190,7 @@ msgstr "项目"
 msgid "Saturday"
 msgstr "周六"
 
-#: components/CodeEditor/CodeEditor.tsx:369
+#: components/CodeEditor/CodeEditor.tsx:462
 msgid "Press Enter to edit. Press ESC to stop editing."
 msgstr "按 Enter 进行编辑。按 ESC 停止编辑。"
 
@@ -261,7 +261,7 @@ msgstr "滚动到前一个"
 msgid "Failed to copy project."
 msgstr "复制项目失败。"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Hide description"
 msgstr "隐藏描述"
@@ -422,7 +422,7 @@ msgid "Timed out"
 msgstr "超时"
 
 #. placeholder {0}: header || t`Items`
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 msgid "Select {0}"
 msgstr "选择 {0}"
 
@@ -595,7 +595,7 @@ msgstr "{0, plural, one {You cannot cancel the following job because it is not r
 #: components/NotificationList/NotificationList.tsx:265
 #: components/NotificationList/NotificationListItem.tsx:64
 #: screens/Credential/shared/TypeInputsSubForm.tsx:60
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:112
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:116
 #: screens/Instances/Shared/InstanceForm.tsx:106
 #: screens/Inventory/shared/ConstructedInventoryForm.tsx:177
 #: screens/Inventory/shared/InventoryForm.tsx:100
@@ -883,7 +883,7 @@ msgid "LDAP 5"
 msgstr "LDAP 5"
 
 #: components/Lookup/HostFilterLookup.tsx:386
-#: components/Lookup/Lookup.tsx:238
+#: components/Lookup/Lookup.tsx:271
 msgid "Lookup modal"
 msgstr "查找模式"
 
@@ -1044,7 +1044,7 @@ msgstr "复制模板失败。"
 msgid "Year"
 msgstr "年"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1067
+#: screens/Job/JobOutput/JobOutput.tsx:1370
 msgid "Reload output"
 msgstr "重新加载输出"
 
@@ -1082,7 +1082,7 @@ msgstr "在执行更新之前完全删除本地存储库。根据存储库的大
 msgid "Setting category"
 msgstr "设置类别"
 
-#: screens/Credential/Credential.tsx:81
+#: screens/Credential/Credential.tsx:83
 msgid "Back to Credentials"
 msgstr "返回到凭证"
 
@@ -1150,7 +1150,7 @@ msgstr "提供主机模式以进一步限制将由工作流管理或影响的主
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:65
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:82
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:100
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:104
 msgid "Maximum number of jobs to run concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "此组上同时运行的最大作业数。\n"
@@ -1160,7 +1160,7 @@ msgstr "此组上同时运行的最大作业数。\n"
 msgid "Select a credential Type"
 msgstr "选择一个凭证类型"
 
-#: components/CodeEditor/VariablesDetail.tsx:111
+#: components/CodeEditor/VariablesDetail.tsx:113
 msgid "Error:"
 msgstr "错误："
 
@@ -1598,7 +1598,7 @@ msgstr "令牌"
 msgid "Select the source inventories for this federated inventory. When a job is launched, hosts will be routed to each source inventory's instance group automatically."
 msgstr "为此联邦库存选择源库存。启动作业时，主机将自动路由到每个源库存的实例组。"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:76
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:80
 msgid "Hop node of the receptor mesh that runs the pods of this group in the cluster it lives in, using its own service account. The work reaches it through the mesh, so this cluster needs no access to that one. Leave blank to run the pods through the API of this cluster."
 msgstr "receptor 网格的 Hop（跃点）节点，它使用自己的服务帐户，在其所在的集群中运行此组的 Pod。工作通过网格到达该节点，因此此集群无需访问那个集群。留空则通过此集群的 API 运行 Pod。"
 
@@ -1681,8 +1681,8 @@ msgstr "创建新联邦库存"
 #: components/Lookup/InventoryLookup.tsx:201
 #: components/Lookup/InventoryLookup.tsx:249
 #: components/Lookup/InventoryLookup.tsx:264
-#: components/Lookup/JobTemplateLookup.tsx:122
-#: components/Lookup/JobTemplateLookup.tsx:132
+#: components/Lookup/JobTemplateLookup.tsx:131
+#: components/Lookup/JobTemplateLookup.tsx:141
 #: components/Lookup/MultiCredentialsLookup.tsx:221
 #: components/Lookup/MultiCredentialsLookup.tsx:236
 #: components/Lookup/OrganizationLookup.tsx:151
@@ -1765,7 +1765,7 @@ msgstr "创建新联邦库存"
 #: screens/InstanceGroup/Instances/InstanceList.tsx:331
 #: screens/InstanceGroup/Instances/InstanceList.tsx:365
 #: screens/InstanceGroup/Instances/InstanceListItem.tsx:138
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:68
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:72
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:19
 #: screens/Instances/InstanceList/InstanceList.tsx:170
 #: screens/Instances/InstanceList/InstanceList.tsx:187
@@ -2045,7 +2045,7 @@ msgstr "密钥"
 #: components/AddRole/AddResourceRole.tsx:65
 #: components/ResourceAccessList/ResourceAccessList.tsx:178
 #: components/ResourceAccessList/ResourceAccessList.tsx:231
-#: screens/Login/Login.tsx:350
+#: screens/Login/Login.tsx:363
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:200
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:336
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:386
@@ -2158,9 +2158,9 @@ msgid "Parent node outcome required before the condition is evaluated."
 msgstr "在评估条件之前需要父节点的结果。"
 
 #: components/JobList/JobListItem.tsx:248
-#: components/Lookup/JobTemplateLookup.tsx:103
-#: components/Lookup/JobTemplateLookup.tsx:108
-#: components/Lookup/JobTemplateLookup.tsx:138
+#: components/Lookup/JobTemplateLookup.tsx:111
+#: components/Lookup/JobTemplateLookup.tsx:116
+#: components/Lookup/JobTemplateLookup.tsx:147
 #: components/TemplateList/TemplateList.tsx:229
 #: components/TemplateList/TemplateListItem.tsx:170
 #: components/Workflow/WorkflowLegend.tsx:30
@@ -2226,7 +2226,7 @@ msgstr "字段与给出的正则表达式匹配。"
 msgid "{0, plural, one {This credential type is currently being used by some credentials and cannot be deleted.} other {Credential types that are being used by credentials cannot be deleted. Are you sure you want to delete anyway?}}"
 msgstr "{0, plural, one {This credential type is currently being used by some credentials and cannot be deleted.} other {Credential types that are being used by credentials cannot be deleted. Are you sure you want to delete anyway?}}"
 
-#: screens/Login/Login.tsx:348
+#: screens/Login/Login.tsx:361
 #: screens/NotificationTemplate/shared/TypeInputsSubForm.tsx:156
 #: screens/Template/Survey/SurveyQuestionForm.tsx:82
 #: screens/User/shared/UserForm.tsx:127
@@ -2461,7 +2461,7 @@ msgid "Management job launch error"
 msgstr "管理作业启动错误"
 
 #: components/Lookup/HostFilterLookup.tsx:309
-#: components/Lookup/Lookup.tsx:183
+#: components/Lookup/Lookup.tsx:209
 msgid "Search"
 msgstr "搜索"
 
@@ -2536,7 +2536,7 @@ msgstr "{0}（已删除）"
 msgid "The inventory that this host belongs to."
 msgstr "此主机要属于的清单。"
 
-#: screens/Login/Login.tsx:333
+#: screens/Login/Login.tsx:346
 msgid "Log In"
 msgstr "登录"
 
@@ -2652,8 +2652,8 @@ msgid "Microsoft Azure Resource Manager"
 msgstr "Microsoft Azure Resource Manager"
 
 #: screens/Job/JobDetail/JobDetail.tsx:688
-#: screens/Job/JobOutput/JobOutput.tsx:1203
-#: screens/Job/JobOutput/JobOutput.tsx:1204
+#: screens/Job/JobOutput/JobOutput.tsx:1506
+#: screens/Job/JobOutput/JobOutput.tsx:1507
 #: screens/Job/WorkflowOutput/WorkflowOutput.tsx:134
 msgid "Job Delete Error"
 msgstr "作业删除错误"
@@ -2726,15 +2726,16 @@ msgstr "没有找到结果"
 
 #: screens/Inventory/shared/Inventory.helptext.tsx:214
 msgid "Allow Jobs While Syncing: If enabled, jobs against this inventory do not wait for a sync of it to finish."
-msgstr ""
+msgstr "同步期间允许作业：如果启用，针对此清单的作业不会等待其同步完成。"
 
 #: components/LaunchPrompt/steps/OtherPromptsStep.tsx:218
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:220
 #: components/PromptDetail/PromptDetail.tsx:432
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:164
 #: components/Schedule/ScheduleDetail/ScheduleDetail.tsx:523
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:236
 #: screens/Inventory/AdvancedInventoryHostDetail/AdvancedInventoryHostDetail.tsx:54
-#: screens/Setting/shared/SettingDetail.tsx:124
+#: screens/Setting/shared/SettingDetail.tsx:147
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:281
 #: screens/Template/shared/JobTemplateForm.tsx:606
 msgid "Off"
@@ -3041,12 +3042,12 @@ msgstr "{0, plural, one {请输入有效的电话号码。} other {请输入有�
 msgid "Facts"
 msgstr "事实"
 
-#: screens/Login/Login.tsx:357
+#: screens/Login/Login.tsx:370
 msgid "or"
 msgstr "或"
 
 #: components/AssociateModal/AssociateModal.tsx:69
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 #: components/PaginatedTable/PaginatedTable.tsx:77
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:59
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:36
@@ -3226,7 +3227,7 @@ msgstr "变量名称的建议格式为小写并\n"
 msgid "This job template is currently being used by other resources. Are you sure you want to delete it?"
 msgstr "其他资源目前正在使用此任务模板。确定要删除它吗？"
 
-#: screens/Credential/Credential.tsx:120
+#: screens/Credential/Credential.tsx:122
 msgid "View all Credentials."
 msgstr "查看所有凭证。"
 
@@ -3519,7 +3520,7 @@ msgstr "编辑顺序"
 msgid "Minimum"
 msgstr "最小值"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:96
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:97
 msgid "Refresh Token Expiration"
 msgstr "刷新令牌过期"
 
@@ -3665,7 +3666,7 @@ msgstr "查看智能清单主机详情"
 msgid "Sign in with Google"
 msgstr "使用 Google 登录"
 
-#: contexts/Config.tsx:200
+#: contexts/Config.tsx:202
 msgid "Failed to retrieve configuration."
 msgstr "获取配置失败。"
 
@@ -3699,9 +3700,9 @@ msgstr "此操作将从所选团队中解除该用户的所有角色。"
 #: components/LaunchButton/WorkflowRelaunchForceSuccessModal.tsx:155
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:133
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:137
-#: components/LaunchPrompt/LaunchPrompt.tsx:181
+#: components/LaunchPrompt/LaunchPrompt.tsx:182
 #: components/Lookup/HostFilterLookup.tsx:407
-#: components/Lookup/Lookup.tsx:260
+#: components/Lookup/Lookup.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:248
 #: components/ResourceAccessList/DeleteRoleConfirmationModal.tsx:47
 #: components/Schedule/shared/ScheduleForm.tsx:624
@@ -4050,7 +4051,7 @@ msgstr "无"
 #: screens/Inventory/shared/ConstructedInventoryForm.tsx:183
 #: screens/Inventory/shared/InventoryForm.tsx:117
 msgid "Allow Jobs While Syncing"
-msgstr ""
+msgstr "同步期间允许作业"
 
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:73
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:74
@@ -4128,7 +4129,7 @@ msgstr "之前"
 msgid "View node details"
 msgstr "查看节点详情"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:130
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:139
 msgid "Custom pod spec"
 msgstr "自定义 pod 规格"
 
@@ -4197,8 +4198,8 @@ msgstr "删除凭证"
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:112
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:85
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:89
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:122
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:126
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:124
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:128
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:85
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:89
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:96
@@ -4209,8 +4210,8 @@ msgstr "删除凭证"
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:105
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:92
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:96
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:115
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:120
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:121
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:126
 #: screens/Team/TeamDetail/TeamDetail.tsx:62
 #: screens/Team/TeamDetail/TeamDetail.tsx:66
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:502
@@ -4511,7 +4512,7 @@ msgid "Smart Inventory not found."
 msgstr "未找到智能清单。"
 
 #: screens/Credential/CredentialDetail/CredentialDetail.tsx:154
-#: screens/Setting/shared/SettingDetail.tsx:113
+#: screens/Setting/shared/SettingDetail.tsx:136
 msgid "Encrypted"
 msgstr "已加密"
 
@@ -4562,8 +4563,8 @@ msgid "RADIUS"
 msgstr "RADIUS"
 
 #: components/JobCancelButton/JobCancelButton.tsx:86
-#: screens/Job/JobOutput/JobOutput.tsx:1171
-#: screens/Job/JobOutput/JobOutput.tsx:1172
+#: screens/Job/JobOutput/JobOutput.tsx:1474
+#: screens/Job/JobOutput/JobOutput.tsx:1475
 msgid "Cancel Job"
 msgstr "取消作业"
 
@@ -4587,7 +4588,7 @@ msgstr "删除同行？"
 msgid "Search text input"
 msgstr "搜索文本输入"
 
-#: components/Lookup/Lookup.tsx:100
+#: components/Lookup/Lookup.tsx:118
 msgid "That value was not found. Please enter or select a valid value."
 msgstr "未找到该值。请输入或选择一个有效值。"
 
@@ -4623,7 +4624,7 @@ msgstr "查看机构详情"
 #: components/JobList/JobList.tsx:335
 #: components/JobList/JobList.tsx:346
 #: components/LaunchButton/LaunchButton.tsx:305
-#: components/LaunchPrompt/LaunchPrompt.tsx:118
+#: components/LaunchPrompt/LaunchPrompt.tsx:119
 #: components/NotificationList/NotificationList.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:172
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:268
@@ -4634,7 +4635,7 @@ msgstr "查看机构详情"
 #: components/Schedule/ScheduleToggle/ScheduleToggle.tsx:86
 #: components/Schedule/shared/SchedulePromptableFields.tsx:90
 #: components/TemplateList/TemplateList.tsx:311
-#: contexts/Config.tsx:196
+#: contexts/Config.tsx:198
 #: screens/Application/ApplicationDetails/ApplicationDetails.tsx:145
 #: screens/Application/ApplicationsList/ApplicationsList.tsx:174
 #: screens/Credential/CredentialDetail/CredentialDetail.tsx:306
@@ -5217,7 +5218,7 @@ msgstr "折叠"
 
 #: components/JobList/JobListItem.tsx:341
 #: components/LabelLists/LabelLists.tsx:56
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:258
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:257
 #: components/PromptDetail/PromptDetail.tsx:393
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:217
 #: components/PromptDetail/PromptWFJobTemplateDetail.tsx:129
@@ -5567,7 +5568,7 @@ msgstr "频率详情"
 #: components/AdHocCommands/useAdHocDetailsStep.tsx:47
 #: components/AdHocCommands/useAdHocExecutionEnvironmentStep.tsx:26
 #: components/AdHocCommands/useAdHocInstanceGroupsStep.tsx:27
-#: components/LaunchPrompt/LaunchPrompt.tsx:182
+#: components/LaunchPrompt/LaunchPrompt.tsx:183
 #: components/Schedule/shared/SchedulePromptableFields.tsx:154
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:73
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:234
@@ -5575,7 +5576,7 @@ msgid "Next"
 msgstr "下一"
 
 #: components/LabelSelect/LabelSelect.tsx:204
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:264
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:263
 #: components/MultiSelect/TagMultiSelect.tsx:134
 #: screens/Credential/shared/CredentialFormFields/BecomeMethodField.tsx:149
 #: screens/Inventory/shared/InventoryForm.tsx:97
@@ -5584,7 +5585,7 @@ msgstr "下一"
 msgid "Create"
 msgstr "创建"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1195
+#: screens/Job/JobOutput/JobOutput.tsx:1498
 msgid "Are you sure you want to submit the request to cancel this job?"
 msgstr "您确定要提交取消此任务的请求吗？"
 
@@ -5668,7 +5669,7 @@ msgstr "自动化"
 msgid "Node Type"
 msgstr "节点类型"
 
-#: screens/Credential/Credential.tsx:171
+#: screens/Credential/Credential.tsx:173
 msgid "View Credential Details"
 msgstr "查看凭证详情"
 
@@ -5732,7 +5733,7 @@ msgstr "过去两周"
 
 #: components/AddRole/AddResourceRole.tsx:300
 #: components/AdHocCommands/AdHocCommandsWizard.tsx:68
-#: components/LaunchPrompt/LaunchPrompt.tsx:180
+#: components/LaunchPrompt/LaunchPrompt.tsx:181
 #: components/Schedule/shared/SchedulePromptableFields.tsx:152
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:97
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:91
@@ -6376,7 +6377,7 @@ msgstr "为您的 {brandName} 应用启用简化的登录"
 msgid "Thursday"
 msgstr "周四"
 
-#: screens/Credential/Credential.tsx:100
+#: screens/Credential/Credential.tsx:102
 #: screens/Credential/Credentials.tsx:33
 #: screens/Inventory/ConstructedInventory.tsx:85
 #: screens/Inventory/FederatedInventory.tsx:81
@@ -6431,8 +6432,8 @@ msgstr "描述此任务模板的可选标签，例如 'dev' 或 'test'。标签�
 msgid "Lookup type"
 msgstr "查找类型"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1179
-#: screens/Job/JobOutput/JobOutput.tsx:1182
+#: screens/Job/JobOutput/JobOutput.tsx:1482
+#: screens/Job/JobOutput/JobOutput.tsx:1485
 msgid "Cancel job"
 msgstr "取消作业"
 
@@ -6615,7 +6616,7 @@ msgstr "重新排序 {label}"
 #: components/PromptDetail/PromptInventorySourceDetail.tsx:109
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:146
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:94
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:82
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:86
 #: screens/Inventory/InventorySourceDetail/InventorySourceDetail.tsx:318
 #: screens/Inventory/shared/InventorySourceSubForms/AzureSubForm.tsx:46
 #: screens/Inventory/shared/InventorySourceSubForms/ControllerSubForm.tsx:47
@@ -6818,7 +6819,7 @@ msgid "Minimum number of instances that will be automatically assigned to this g
 msgstr "新实例上线时将自动分配给此组的最小实例数。"
 
 #. placeholder {0}: resource.name
-#: components/LaunchPrompt/LaunchPrompt.tsx:152
+#: components/LaunchPrompt/LaunchPrompt.tsx:153
 msgid "Launch | {0}"
 msgstr "启动 | {0}"
 
@@ -6854,7 +6855,7 @@ msgstr "{label} 的更多信息"
 
 #: routeConfig.tsx:128
 #: screens/ActivityStream/ActivityStream.tsx:190
-#: screens/Credential/Credential.tsx:90
+#: screens/Credential/Credential.tsx:92
 #: screens/Credential/Credentials.tsx:32
 #: screens/Inventory/ConstructedInventory.tsx:76
 #: screens/Inventory/FederatedInventory.tsx:76
@@ -6999,7 +7000,7 @@ msgstr "请使用上面的过滤器尝试另一个搜索"
 msgid "Are you sure you want to edit login redirect override URL?  Doing so could impact users' ability to log in to the system once local authentication is also disabled."
 msgstr "您确定要编辑登录重定向覆盖 URL? 这样做可能会影响用户在同时禁用本地身份验证后登录系统的能力。"
 
-#: screens/Credential/Credential.tsx:119
+#: screens/Credential/Credential.tsx:121
 msgid "Credential not found."
 msgstr "未找到凭证。"
 
@@ -7289,7 +7290,7 @@ msgstr "要与工件进行比较的值。尽可能解释为 JSON（例如 true�
 msgid "Failed to delete one or more groups."
 msgstr "删除一个或多个组失败。"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:211
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:212
 msgid "Confirm Disable Local Authorization"
 msgstr "确认禁用本地授权"
 
@@ -7722,7 +7723,7 @@ msgstr "当天或之后"
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:63
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:80
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:95
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:99
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:45
 msgid "Max concurrent jobs"
 msgstr "最大并发作业数"
@@ -8085,13 +8086,13 @@ msgstr "{0, plural, one {此实例当前正被其他资源使用。确定要删�
 #: screens/Setting/LDAP/LDAPDetail/LDAPDetail.tsx:105
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:70
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:44
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:84
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:86
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:44
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:45
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:54
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:45
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:54
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:66
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:68
 msgid "Back to Settings"
 msgstr "返回到设置"
 
@@ -8284,8 +8285,8 @@ msgstr "返回到源"
 msgid "Are you sure you want to remove the node below:"
 msgstr "您确定要删除以下节点："
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:116
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:117
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:120
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:121
 msgid "Customize pod specification"
 msgstr "自定义 Pod 规格"
 
@@ -8380,7 +8381,7 @@ msgstr "项目同步失败"
 msgid "Run on"
 msgstr "运行于"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Show description"
 msgstr "显示描述"
@@ -8388,7 +8389,7 @@ msgstr "显示描述"
 #: components/Lookup/MeshNodeLookup.tsx:113
 #: components/Lookup/MeshNodeLookup.tsx:127
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:78
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:75
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:79
 msgid "Mesh node"
 msgstr "网格节点"
 
@@ -8863,7 +8864,7 @@ msgstr "回答变量名称"
 
 #: components/JobList/JobListItem.tsx:114
 #: components/Lookup/HostFilterLookup.tsx:399
-#: components/Lookup/Lookup.tsx:251
+#: components/Lookup/Lookup.tsx:284
 #: components/Pagination/Pagination.tsx:36
 msgid "Select"
 msgstr "选择"
@@ -9044,7 +9045,7 @@ msgstr "其它身份验证"
 msgid "Download bundle"
 msgstr "下载捆绑包"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:175
+#: components/LaunchPrompt/LaunchPrompt.tsx:176
 #: components/Schedule/shared/SchedulePromptableFields.tsx:147
 msgid "Content Loading"
 msgstr "内容加载"
@@ -9234,8 +9235,9 @@ msgstr "未知状态"
 msgid "View all Inventory Hosts."
 msgstr "查看所有清单主机。"
 
-#: screens/Setting/shared/SettingDetail.tsx:92
-#: screens/Setting/shared/SettingDetail.tsx:138
+#: screens/Setting/shared/SettingDetail.tsx:101
+#: screens/Setting/shared/SettingDetail.tsx:115
+#: screens/Setting/shared/SettingDetail.tsx:161
 msgid "Not configured"
 msgstr "没有配置"
 
@@ -9962,8 +9964,8 @@ msgstr "未选中时，将执行合并，将局部变量与外部源上的局部
 
 #: components/JobList/JobListItem.tsx:147
 #: screens/Job/JobDetail/JobDetail.tsx:666
-#: screens/Job/JobOutput/JobOutput.tsx:1214
-#: screens/Job/JobOutput/JobOutput.tsx:1215
+#: screens/Job/JobOutput/JobOutput.tsx:1517
+#: screens/Job/JobOutput/JobOutput.tsx:1518
 #: screens/Job/JobOutput/shared/OutputToolbar.tsx:173
 #: screens/Job/WorkflowOutput/WorkflowOutputToolbar.tsx:168
 msgid "Job Cancel Error"
@@ -10075,7 +10077,7 @@ msgstr "切换工具"
 msgid "Organization"
 msgstr "机构（Organization）"
 
-#: screens/Login/Login.tsx:311
+#: screens/Login/Login.tsx:315
 msgid "Your session has expired. Please log in to continue where you left off."
 msgstr "您的会话已过期。请登录以继续使用会话过期前所在的位置。"
 
@@ -10121,6 +10123,10 @@ msgstr "源控制修订"
 msgid "Search is disabled while the job is running"
 msgstr "作业运行时会禁用搜索"
 
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:135
+msgid "Field for passing a custom Kubernetes or OpenShift Pod specification. Only a system administrator can change it."
+msgstr "用于传递自定义 Kubernetes 或 OpenShift Pod 规格的字段。只有系统管理员可以更改。"
+
 #: components/Schedule/shared/FrequencyDetailSubform.tsx:443
 msgid "Third"
 msgstr "第三"
@@ -10138,7 +10144,7 @@ msgstr "使用 Azure AD Tenant 登录"
 msgid "Case-insensitive version of endswith."
 msgstr "结尾不区分大小写的版本。"
 
-#: components/Lookup/Lookup.tsx:258
+#: components/Lookup/Lookup.tsx:291
 msgid "Cancel lookup"
 msgstr "取消查找"
 
@@ -10147,7 +10153,7 @@ msgstr "取消查找"
 #: components/Schedule/Schedule.tsx:93
 #: screens/Application/Application/Application.tsx:85
 #: screens/Application/Applications.tsx:38
-#: screens/Credential/Credential.tsx:88
+#: screens/Credential/Credential.tsx:90
 #: screens/Credential/Credentials.tsx:31
 #: screens/CredentialType/CredentialType.tsx:70
 #: screens/CredentialType/CredentialTypes.tsx:29
@@ -10186,7 +10192,7 @@ msgstr "取消查找"
 #: screens/Setting/Jobs/JobsDetail/JobsDetail.tsx:65
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:77
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:51
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:91
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:93
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:51
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:52
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:61
@@ -10219,7 +10225,7 @@ msgstr "取消查找"
 #: screens/Setting/Settings.tsx:127
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:52
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:61
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:73
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:75
 #: screens/Team/Team.tsx:67
 #: screens/Team/Teams.tsx:31
 #: screens/Template/Template.tsx:148
@@ -10546,7 +10552,7 @@ msgstr "当前页"
 msgid "The number of parallel or simultaneous processes to use while executing the playbook. An empty value, or a value less than 1 will use the Ansible default which is usually 5. The default number of forks can be overwritten with a change to"
 msgstr "执行 playbook 时要使用的并行或同时进程的数量。空值或小于 1 的值将使用 Ansible 默认值，通常为 5。可以通过更改以下内容来覆盖默认的 forks 数量"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:127
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:134
 msgid "Field for passing a custom Kubernetes or OpenShift Pod specification."
 msgstr "用于传递自定义 Kubernetes 或 OpenShift Pod 规格的字段。"
 
@@ -10579,7 +10585,7 @@ msgstr "根据客户端设备的安全程度设置为 Public 或 Confidential。
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:70
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:87
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:104
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:108
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:54
 msgid "Max forks"
 msgstr "最大分叉数"
@@ -10647,8 +10653,8 @@ msgstr "缺少"
 #: components/JobCancelButton/JobCancelButton.tsx:117
 #: components/JobList/JobListCancelButton.tsx:169
 #: components/JobList/JobListCancelButton.tsx:172
-#: screens/Job/JobOutput/JobOutput.tsx:1188
-#: screens/Job/JobOutput/JobOutput.tsx:1191
+#: screens/Job/JobOutput/JobOutput.tsx:1491
+#: screens/Job/JobOutput/JobOutput.tsx:1494
 msgid "Return"
 msgstr "返回"
 
@@ -10812,7 +10818,7 @@ msgstr "清单 ID"
 
 #: screens/Inventory/shared/Inventory.helptext.tsx:204
 msgid "If enabled, jobs and ad hoc commands against this inventory start while it is being synced, using the hosts it had before the sync. By default they wait for the sync to finish. With update on launch, a job still waits for a sync started for it, and for a running one when that source has never synced successfully."
-msgstr ""
+msgstr "如果启用，针对此清单的作业和临时命令会在其同步期间启动，并使用同步前的主机。默认情况下，它们会等待同步完成。启用启动时更新后，作业仍会等待为其启动的同步；如果该源从未成功同步过，还会等待正在运行的同步。"
 
 #: components/DataListToolbar/DataListToolbar.tsx:158
 #: components/DataListToolbar/DataListToolbar.tsx:162
@@ -10833,7 +10839,7 @@ msgstr "按 {name} 过滤"
 msgid "Fit the graph to the available screen size"
 msgstr "使图像与可用屏幕大小匹配"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1056
+#: screens/Job/JobOutput/JobOutput.tsx:1359
 msgid "Events processing complete."
 msgstr "事件处理完成。"
 
@@ -11306,7 +11312,7 @@ msgstr "如果指定，则在查看工作流时此字段将显示在节点上，
 msgid "Sign in with GitHub"
 msgstr "使用 GitHub 登陆"
 
-#: components/CodeEditor/CodeEditor.tsx:263
+#: components/CodeEditor/CodeEditor.tsx:352
 msgid "Code editor"
 msgstr "代码编辑器"
 
@@ -11492,7 +11498,7 @@ msgstr "成功拒绝"
 msgid "Not configured for inventory sync."
 msgstr "没有为清单同步配置。"
 
-#: components/Lookup/JobTemplateLookup.tsx:124
+#: components/Lookup/JobTemplateLookup.tsx:133
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:201
 #: components/TemplateList/TemplateList.tsx:234
 #: components/UserAndTeamAccessAdd/UserAndTeamAccessAdd.tsx:96
@@ -11700,7 +11706,7 @@ msgstr "将库存同步视为最新的时间（以秒为单位）。在作业运
 #~ msgid "Automation controller version"
 #~ msgstr "Automation Controller 版本"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:90
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:91
 msgid "Access Token Expiration"
 msgstr "访问令牌过期"
 
@@ -11854,7 +11860,7 @@ msgstr "已取消的节点，新变量"
 #~ msgid "Insights system ID"
 #~ msgstr "Insights 系统 ID"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:103
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:104
 msgid "Authorization Code Expiration"
 msgstr "授权代码过期"
 
@@ -11944,7 +11950,7 @@ msgstr "已取消的节点，强制为成功"
 #: components/Schedule/ScheduleToggle/ScheduleToggle.tsx:70
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:236
 #: screens/Inventory/AdvancedInventoryHostDetail/AdvancedInventoryHostDetail.tsx:54
-#: screens/Setting/shared/SettingDetail.tsx:124
+#: screens/Setting/shared/SettingDetail.tsx:147
 #: screens/Setting/shared/SharedFields.tsx:178
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:281
 #: screens/Template/shared/JobTemplateForm.tsx:606
@@ -12028,7 +12034,7 @@ msgstr "启动"
 msgid "Explanation"
 msgstr "解释"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:89
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:93
 msgid "Credential to authenticate with Kubernetes or OpenShift. Must be of type \"Kubernetes/OpenShift API Bearer Token\". If left blank, the underlying Pod's service account will be used."
 msgstr "与 Kubernetes 或 OpenShift 进行身份验证的凭证。必须为“Kubernetes/OpenShift API Bearer Token”类型。如果留空，底层 Pod 的服务帐户会被使用。"
 
@@ -12138,7 +12144,7 @@ msgstr "删除主机失败。"
 #: components/Lookup/CredentialLookup.tsx:225
 #: components/Lookup/InventoryLookup.tsx:191
 #: components/Lookup/InventoryLookup.tsx:254
-#: components/Lookup/JobTemplateLookup.tsx:128
+#: components/Lookup/JobTemplateLookup.tsx:137
 #: components/Lookup/MultiCredentialsLookup.tsx:226
 #: components/Lookup/OrganizationLookup.tsx:156
 #: components/Lookup/ProjectLookup.tsx:177

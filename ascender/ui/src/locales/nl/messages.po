@@ -146,7 +146,7 @@ msgstr "Geweigerd - {0}. Raadpleeg het Activiteitenlogboek voor meer informatie.
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:72
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:89
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:109
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:113
 msgid "Maximum number of forks to allow across all jobs running concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "Maximaal aantal forks dat is toegestaan voor alle taken die gelijktijdig op deze groep worden uitgevoerd.\n"
@@ -190,7 +190,7 @@ msgstr "Projecten"
 msgid "Saturday"
 msgstr "Zaterdag"
 
-#: components/CodeEditor/CodeEditor.tsx:369
+#: components/CodeEditor/CodeEditor.tsx:462
 msgid "Press Enter to edit. Press ESC to stop editing."
 msgstr "Druk op Enter om te bewerken. Druk op ESC om het bewerken te stoppen."
 
@@ -261,7 +261,7 @@ msgstr "Vorige scrollen"
 msgid "Failed to copy project."
 msgstr "Kan project niet kopiëren."
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Hide description"
 msgstr "Omschrijving verbergen"
@@ -422,7 +422,7 @@ msgid "Timed out"
 msgstr "Er is een time-out opgetreden"
 
 #. placeholder {0}: header || t`Items`
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 msgid "Select {0}"
 msgstr "Selecteer {0}"
 
@@ -595,7 +595,7 @@ msgstr "{0, plural, one {You cannot cancel the following job because it is not r
 #: components/NotificationList/NotificationList.tsx:265
 #: components/NotificationList/NotificationListItem.tsx:64
 #: screens/Credential/shared/TypeInputsSubForm.tsx:60
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:112
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:116
 #: screens/Instances/Shared/InstanceForm.tsx:106
 #: screens/Inventory/shared/ConstructedInventoryForm.tsx:177
 #: screens/Inventory/shared/InventoryForm.tsx:100
@@ -883,7 +883,7 @@ msgid "LDAP 5"
 msgstr "LDAP 5"
 
 #: components/Lookup/HostFilterLookup.tsx:386
-#: components/Lookup/Lookup.tsx:238
+#: components/Lookup/Lookup.tsx:271
 msgid "Lookup modal"
 msgstr "Opzoekmodus"
 
@@ -1044,7 +1044,7 @@ msgstr "Kan sjabloon niet kopiëren."
 msgid "Year"
 msgstr "Jaar"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1067
+#: screens/Job/JobOutput/JobOutput.tsx:1370
 msgid "Reload output"
 msgstr "Download output"
 
@@ -1082,7 +1082,7 @@ msgstr "Verwijder de lokale repository volledig voordat u een update uitvoert. A
 msgid "Setting category"
 msgstr "Categorie instellen"
 
-#: screens/Credential/Credential.tsx:81
+#: screens/Credential/Credential.tsx:83
 msgid "Back to Credentials"
 msgstr "Terug naar toegangsgegevens"
 
@@ -1150,7 +1150,7 @@ msgstr "Geef een hostpatroon op om de lijst met hosts die door de workflow worde
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:65
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:82
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:100
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:104
 msgid "Maximum number of jobs to run concurrently on this group.\n"
 "          Zero means no limit will be enforced."
 msgstr "Maximaal aantal taken dat gelijktijdig op deze groep wordt uitgevoerd.\n"
@@ -1160,7 +1160,7 @@ msgstr "Maximaal aantal taken dat gelijktijdig op deze groep wordt uitgevoerd.\n
 msgid "Select a credential Type"
 msgstr "Type toegangsgegevens selecteren"
 
-#: components/CodeEditor/VariablesDetail.tsx:111
+#: components/CodeEditor/VariablesDetail.tsx:113
 msgid "Error:"
 msgstr "Fout:"
 
@@ -1598,7 +1598,7 @@ msgstr "Tokens"
 msgid "Select the source inventories for this federated inventory. When a job is launched, hosts will be routed to each source inventory's instance group automatically."
 msgstr "Selecteer de broninventarissen voor deze gefedereerde inventaris. Wanneer een taak wordt gestart, worden hosts automatisch gerouteerd naar de instantiegroep van elke broninventaris."
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:76
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:80
 msgid "Hop node of the receptor mesh that runs the pods of this group in the cluster it lives in, using its own service account. The work reaches it through the mesh, so this cluster needs no access to that one. Leave blank to run the pods through the API of this cluster."
 msgstr "Hop-knooppunt van het receptor-netwerk dat de pods van deze groep uitvoert in het cluster waarin het zich bevindt, met zijn eigen serviceaccount. Het werk bereikt het via het netwerk, dus dit cluster heeft geen toegang tot dat cluster nodig. Laat leeg om de pods via de API van dit cluster uit te voeren."
 
@@ -1681,8 +1681,8 @@ msgstr "Nieuwe gefedereerde inventaris maken"
 #: components/Lookup/InventoryLookup.tsx:201
 #: components/Lookup/InventoryLookup.tsx:249
 #: components/Lookup/InventoryLookup.tsx:264
-#: components/Lookup/JobTemplateLookup.tsx:122
-#: components/Lookup/JobTemplateLookup.tsx:132
+#: components/Lookup/JobTemplateLookup.tsx:131
+#: components/Lookup/JobTemplateLookup.tsx:141
 #: components/Lookup/MultiCredentialsLookup.tsx:221
 #: components/Lookup/MultiCredentialsLookup.tsx:236
 #: components/Lookup/OrganizationLookup.tsx:151
@@ -1765,7 +1765,7 @@ msgstr "Nieuwe gefedereerde inventaris maken"
 #: screens/InstanceGroup/Instances/InstanceList.tsx:331
 #: screens/InstanceGroup/Instances/InstanceList.tsx:365
 #: screens/InstanceGroup/Instances/InstanceListItem.tsx:138
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:68
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:72
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:19
 #: screens/Instances/InstanceList/InstanceList.tsx:170
 #: screens/Instances/InstanceList/InstanceList.tsx:187
@@ -2045,7 +2045,7 @@ msgstr "Sleutel"
 #: components/AddRole/AddResourceRole.tsx:65
 #: components/ResourceAccessList/ResourceAccessList.tsx:178
 #: components/ResourceAccessList/ResourceAccessList.tsx:231
-#: screens/Login/Login.tsx:350
+#: screens/Login/Login.tsx:363
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:200
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:336
 #: screens/NotificationTemplate/NotificationTemplateDetail/NotificationTemplateDetail.tsx:386
@@ -2158,9 +2158,9 @@ msgid "Parent node outcome required before the condition is evaluated."
 msgstr "Uitkomst van bovenliggend knooppunt vereist voordat de voorwaarde wordt geëvalueerd."
 
 #: components/JobList/JobListItem.tsx:248
-#: components/Lookup/JobTemplateLookup.tsx:103
-#: components/Lookup/JobTemplateLookup.tsx:108
-#: components/Lookup/JobTemplateLookup.tsx:138
+#: components/Lookup/JobTemplateLookup.tsx:111
+#: components/Lookup/JobTemplateLookup.tsx:116
+#: components/Lookup/JobTemplateLookup.tsx:147
 #: components/TemplateList/TemplateList.tsx:229
 #: components/TemplateList/TemplateListItem.tsx:170
 #: components/Workflow/WorkflowLegend.tsx:30
@@ -2226,7 +2226,7 @@ msgstr "Het veld komt overeen met de opgegeven reguliere expressie."
 msgid "{0, plural, one {This credential type is currently being used by some credentials and cannot be deleted.} other {Credential types that are being used by credentials cannot be deleted. Are you sure you want to delete anyway?}}"
 msgstr "{0, plural, one {This credential type is currently being used by some credentials and cannot be deleted.} other {Credential types that are being used by credentials cannot be deleted. Are you sure you want to delete anyway?}}"
 
-#: screens/Login/Login.tsx:348
+#: screens/Login/Login.tsx:361
 #: screens/NotificationTemplate/shared/TypeInputsSubForm.tsx:156
 #: screens/Template/Survey/SurveyQuestionForm.tsx:82
 #: screens/User/shared/UserForm.tsx:127
@@ -2461,7 +2461,7 @@ msgid "Management job launch error"
 msgstr "Fout bij opstarten van beheertaak"
 
 #: components/Lookup/HostFilterLookup.tsx:309
-#: components/Lookup/Lookup.tsx:183
+#: components/Lookup/Lookup.tsx:209
 msgid "Search"
 msgstr "Zoeken"
 
@@ -2536,7 +2536,7 @@ msgstr "{0} (verwijderd)"
 msgid "The inventory that this host belongs to."
 msgstr "Selecteer de inventaris waartoe deze host zal behoren."
 
-#: screens/Login/Login.tsx:333
+#: screens/Login/Login.tsx:346
 msgid "Log In"
 msgstr "Inloggen"
 
@@ -2652,8 +2652,8 @@ msgid "Microsoft Azure Resource Manager"
 msgstr "Microsoft Azure Resource Manager"
 
 #: screens/Job/JobDetail/JobDetail.tsx:688
-#: screens/Job/JobOutput/JobOutput.tsx:1203
-#: screens/Job/JobOutput/JobOutput.tsx:1204
+#: screens/Job/JobOutput/JobOutput.tsx:1506
+#: screens/Job/JobOutput/JobOutput.tsx:1507
 #: screens/Job/WorkflowOutput/WorkflowOutput.tsx:134
 msgid "Job Delete Error"
 msgstr "Fout bij verwijderen taak"
@@ -2726,15 +2726,16 @@ msgstr "Geen resultaten gevonden"
 
 #: screens/Inventory/shared/Inventory.helptext.tsx:214
 msgid "Allow Jobs While Syncing: If enabled, jobs against this inventory do not wait for a sync of it to finish."
-msgstr ""
+msgstr "Taken toestaan tijdens synchronisatie: indien ingeschakeld, wachten taken op deze inventaris niet tot de synchronisatie ervan is voltooid."
 
 #: components/LaunchPrompt/steps/OtherPromptsStep.tsx:218
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:220
 #: components/PromptDetail/PromptDetail.tsx:432
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:164
 #: components/Schedule/ScheduleDetail/ScheduleDetail.tsx:523
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:236
 #: screens/Inventory/AdvancedInventoryHostDetail/AdvancedInventoryHostDetail.tsx:54
-#: screens/Setting/shared/SettingDetail.tsx:124
+#: screens/Setting/shared/SettingDetail.tsx:147
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:281
 #: screens/Template/shared/JobTemplateForm.tsx:606
 msgid "Off"
@@ -3041,12 +3042,12 @@ msgstr "{0, plural, one {Voer een geldig telefoonnummer in.} other {Voer geldige
 msgid "Facts"
 msgstr "Feiten"
 
-#: screens/Login/Login.tsx:357
+#: screens/Login/Login.tsx:370
 msgid "or"
 msgstr "of"
 
 #: components/AssociateModal/AssociateModal.tsx:69
-#: components/Lookup/Lookup.tsx:237
+#: components/Lookup/Lookup.tsx:270
 #: components/PaginatedTable/PaginatedTable.tsx:77
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:59
 #: screens/HostMetrics/HostMetricsDeleteButton.tsx:36
@@ -3226,7 +3227,7 @@ msgstr "De aanbevolen indeling voor variabelenamen is kleine letters en\n"
 msgid "This job template is currently being used by other resources. Are you sure you want to delete it?"
 msgstr "Deze taaksjabloon wordt momenteel door andere bronnen gebruikt. Weet u zeker dat u hem wilt verwijderen?"
 
-#: screens/Credential/Credential.tsx:120
+#: screens/Credential/Credential.tsx:122
 msgid "View all Credentials."
 msgstr "Geef alle toegangsgegevens weer."
 
@@ -3519,7 +3520,7 @@ msgstr "Volgorde bewerken"
 msgid "Minimum"
 msgstr "Minimum"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:96
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:97
 msgid "Refresh Token Expiration"
 msgstr "Vernieuwingstoken vervallen"
 
@@ -3665,7 +3666,7 @@ msgstr "Hostdetails Smart-inventaris weergeven"
 msgid "Sign in with Google"
 msgstr "Aanmelden met Google"
 
-#: contexts/Config.tsx:200
+#: contexts/Config.tsx:202
 msgid "Failed to retrieve configuration."
 msgstr "Kan de configuratie niet ophalen."
 
@@ -3699,9 +3700,9 @@ msgstr "Deze actie ontkoppelt alle rollen voor deze gebruiker van de geselecteer
 #: components/LaunchButton/WorkflowRelaunchForceSuccessModal.tsx:155
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:133
 #: components/LaunchButton/WorkflowRelaunchVariablesModal.tsx:137
-#: components/LaunchPrompt/LaunchPrompt.tsx:181
+#: components/LaunchPrompt/LaunchPrompt.tsx:182
 #: components/Lookup/HostFilterLookup.tsx:407
-#: components/Lookup/Lookup.tsx:260
+#: components/Lookup/Lookup.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:248
 #: components/ResourceAccessList/DeleteRoleConfirmationModal.tsx:47
 #: components/Schedule/shared/ScheduleForm.tsx:624
@@ -4050,7 +4051,7 @@ msgstr "Geen"
 #: screens/Inventory/shared/ConstructedInventoryForm.tsx:183
 #: screens/Inventory/shared/InventoryForm.tsx:117
 msgid "Allow Jobs While Syncing"
-msgstr ""
+msgstr "Taken toestaan tijdens synchronisatie"
 
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:73
 #: screens/Setting/Subscription/SubscriptionEdit/AnalyticsStep.tsx:74
@@ -4128,7 +4129,7 @@ msgstr "Vóór"
 msgid "View node details"
 msgstr "Details knooppunt weergeven"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:130
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:139
 msgid "Custom pod spec"
 msgstr "Aangepaste podspecificatie"
 
@@ -4197,8 +4198,8 @@ msgstr "Toegangsgegevens verwijderen"
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:112
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:85
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:89
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:122
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:126
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:124
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:128
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:85
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:89
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:96
@@ -4209,8 +4210,8 @@ msgstr "Toegangsgegevens verwijderen"
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:105
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:92
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:96
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:115
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:120
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:121
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:126
 #: screens/Team/TeamDetail/TeamDetail.tsx:62
 #: screens/Team/TeamDetail/TeamDetail.tsx:66
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:502
@@ -4511,7 +4512,7 @@ msgid "Smart Inventory not found."
 msgstr "Smart-inventaris niet gevonden."
 
 #: screens/Credential/CredentialDetail/CredentialDetail.tsx:154
-#: screens/Setting/shared/SettingDetail.tsx:113
+#: screens/Setting/shared/SettingDetail.tsx:136
 msgid "Encrypted"
 msgstr "Versleuteld"
 
@@ -4562,8 +4563,8 @@ msgid "RADIUS"
 msgstr "RADIUS"
 
 #: components/JobCancelButton/JobCancelButton.tsx:86
-#: screens/Job/JobOutput/JobOutput.tsx:1171
-#: screens/Job/JobOutput/JobOutput.tsx:1172
+#: screens/Job/JobOutput/JobOutput.tsx:1474
+#: screens/Job/JobOutput/JobOutput.tsx:1475
 msgid "Cancel Job"
 msgstr "Taak annuleren"
 
@@ -4587,7 +4588,7 @@ msgstr "Collega's verwijderen?"
 msgid "Search text input"
 msgstr "Input voor tekst zoeken"
 
-#: components/Lookup/Lookup.tsx:100
+#: components/Lookup/Lookup.tsx:118
 msgid "That value was not found. Please enter or select a valid value."
 msgstr "De waarde is niet gevonden. Voer een geldige waarde in of selecteer er een."
 
@@ -4623,7 +4624,7 @@ msgstr "Organisatiedetails weergeven"
 #: components/JobList/JobList.tsx:335
 #: components/JobList/JobList.tsx:346
 #: components/LaunchButton/LaunchButton.tsx:305
-#: components/LaunchPrompt/LaunchPrompt.tsx:118
+#: components/LaunchPrompt/LaunchPrompt.tsx:119
 #: components/NotificationList/NotificationList.tsx:293
 #: components/PaginatedTable/ToolbarDeleteButton.tsx:172
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:268
@@ -4634,7 +4635,7 @@ msgstr "Organisatiedetails weergeven"
 #: components/Schedule/ScheduleToggle/ScheduleToggle.tsx:86
 #: components/Schedule/shared/SchedulePromptableFields.tsx:90
 #: components/TemplateList/TemplateList.tsx:311
-#: contexts/Config.tsx:196
+#: contexts/Config.tsx:198
 #: screens/Application/ApplicationDetails/ApplicationDetails.tsx:145
 #: screens/Application/ApplicationsList/ApplicationsList.tsx:174
 #: screens/Credential/CredentialDetail/CredentialDetail.tsx:306
@@ -5217,7 +5218,7 @@ msgstr "Samenvouwen"
 
 #: components/JobList/JobListItem.tsx:341
 #: components/LabelLists/LabelLists.tsx:56
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:258
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:257
 #: components/PromptDetail/PromptDetail.tsx:393
 #: components/PromptDetail/PromptJobTemplateDetail.tsx:217
 #: components/PromptDetail/PromptWFJobTemplateDetail.tsx:129
@@ -5567,7 +5568,7 @@ msgstr "Frequentie-informatie"
 #: components/AdHocCommands/useAdHocDetailsStep.tsx:47
 #: components/AdHocCommands/useAdHocExecutionEnvironmentStep.tsx:26
 #: components/AdHocCommands/useAdHocInstanceGroupsStep.tsx:27
-#: components/LaunchPrompt/LaunchPrompt.tsx:182
+#: components/LaunchPrompt/LaunchPrompt.tsx:183
 #: components/Schedule/shared/SchedulePromptableFields.tsx:154
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:73
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:234
@@ -5575,7 +5576,7 @@ msgid "Next"
 msgstr "Volgende"
 
 #: components/LabelSelect/LabelSelect.tsx:204
-#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:264
+#: components/LaunchPrompt/steps/OtherPromptsStep.tsx:263
 #: components/MultiSelect/TagMultiSelect.tsx:134
 #: screens/Credential/shared/CredentialFormFields/BecomeMethodField.tsx:149
 #: screens/Inventory/shared/InventoryForm.tsx:97
@@ -5584,7 +5585,7 @@ msgstr "Volgende"
 msgid "Create"
 msgstr "Maken"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1195
+#: screens/Job/JobOutput/JobOutput.tsx:1498
 msgid "Are you sure you want to submit the request to cancel this job?"
 msgstr "Weet u zeker dat u het verzoek om deze taak te annuleren in wilt dienen?"
 
@@ -5668,7 +5669,7 @@ msgstr "Automatisering"
 msgid "Node Type"
 msgstr "Type knooppunt"
 
-#: screens/Credential/Credential.tsx:171
+#: screens/Credential/Credential.tsx:173
 msgid "View Credential Details"
 msgstr "Details toegangsgegevens weergeven"
 
@@ -5732,7 +5733,7 @@ msgstr "Afgelopen twee weken"
 
 #: components/AddRole/AddResourceRole.tsx:300
 #: components/AdHocCommands/AdHocCommandsWizard.tsx:68
-#: components/LaunchPrompt/LaunchPrompt.tsx:180
+#: components/LaunchPrompt/LaunchPrompt.tsx:181
 #: components/Schedule/shared/SchedulePromptableFields.tsx:152
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:97
 #: screens/Template/WorkflowJobTemplateVisualizer/Modals/NodeModals/NodeModal.tsx:91
@@ -6376,7 +6377,7 @@ msgstr "Eenvoudig inloggen inschakelen voor uw {brandName} toepassingen"
 msgid "Thursday"
 msgstr "Donderdag"
 
-#: screens/Credential/Credential.tsx:100
+#: screens/Credential/Credential.tsx:102
 #: screens/Credential/Credentials.tsx:33
 #: screens/Inventory/ConstructedInventory.tsx:85
 #: screens/Inventory/FederatedInventory.tsx:81
@@ -6431,8 +6432,8 @@ msgstr "Optionele labels die dit taaksjabloon beschrijven, zoals 'dev' of 'test'
 msgid "Lookup type"
 msgstr "Type opzoeken"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1179
-#: screens/Job/JobOutput/JobOutput.tsx:1182
+#: screens/Job/JobOutput/JobOutput.tsx:1482
+#: screens/Job/JobOutput/JobOutput.tsx:1485
 msgid "Cancel job"
 msgstr "Taak annuleren"
 
@@ -6615,7 +6616,7 @@ msgstr "{label} opnieuw ordenen"
 #: components/PromptDetail/PromptInventorySourceDetail.tsx:109
 #: screens/Credential/shared/CredentialPlugins/CredentialPluginPrompt/CredentialPluginPrompt.tsx:146
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:94
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:82
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:86
 #: screens/Inventory/InventorySourceDetail/InventorySourceDetail.tsx:318
 #: screens/Inventory/shared/InventorySourceSubForms/AzureSubForm.tsx:46
 #: screens/Inventory/shared/InventorySourceSubForms/ControllerSubForm.tsx:47
@@ -6818,7 +6819,7 @@ msgid "Minimum number of instances that will be automatically assigned to this g
 msgstr "Minimaal aantal instanties dat automatisch aan deze groep wordt toegewezen wanneer nieuwe instanties online komen."
 
 #. placeholder {0}: resource.name
-#: components/LaunchPrompt/LaunchPrompt.tsx:152
+#: components/LaunchPrompt/LaunchPrompt.tsx:153
 msgid "Launch | {0}"
 msgstr "Starten | {0}"
 
@@ -6854,7 +6855,7 @@ msgstr "Meer informatie voor {label}"
 
 #: routeConfig.tsx:128
 #: screens/ActivityStream/ActivityStream.tsx:190
-#: screens/Credential/Credential.tsx:90
+#: screens/Credential/Credential.tsx:92
 #: screens/Credential/Credentials.tsx:32
 #: screens/Inventory/ConstructedInventory.tsx:76
 #: screens/Inventory/FederatedInventory.tsx:76
@@ -6999,7 +7000,7 @@ msgstr "Probeer een andere zoekopdracht met de bovenstaande filter"
 msgid "Are you sure you want to edit login redirect override URL?  Doing so could impact users' ability to log in to the system once local authentication is also disabled."
 msgstr "Weet u zeker dat u de login redirect override URL wilt bewerken?  Als u dat doet, kan dat invloed hebben op de mogelijkheid van gebruikers om in te loggen op het systeem als de lokale authenticatie ook is uitgeschakeld."
 
-#: screens/Credential/Credential.tsx:119
+#: screens/Credential/Credential.tsx:121
 msgid "Credential not found."
 msgstr "Toegangsgegevens niet gevonden."
 
@@ -7289,7 +7290,7 @@ msgstr "Waarde om het artefact mee te vergelijken. Wordt indien mogelijk als JSO
 msgid "Failed to delete one or more groups."
 msgstr "Een of meer groepen kunnen niet worden verwijderd."
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:211
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:212
 msgid "Confirm Disable Local Authorization"
 msgstr "Lokale autorisatie uitschakelen bevestigen"
 
@@ -7722,7 +7723,7 @@ msgstr "Op of na"
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:63
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:80
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:95
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:99
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:45
 msgid "Max concurrent jobs"
 msgstr "Max. aantal gelijktijdige opdrachten"
@@ -8085,13 +8086,13 @@ msgstr "{0, plural, one {Deze instantie wordt momenteel gebruikt door andere res
 #: screens/Setting/LDAP/LDAPDetail/LDAPDetail.tsx:105
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:70
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:44
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:84
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:86
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:44
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:45
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:54
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:45
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:54
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:66
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:68
 msgid "Back to Settings"
 msgstr "Terug naar instellingen"
 
@@ -8284,8 +8285,8 @@ msgstr "Terug naar bronnen"
 msgid "Are you sure you want to remove the node below:"
 msgstr "Weet u zeker dat u het onderstaande knooppunt wilt verwijderen:"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:116
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:117
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:120
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:121
 msgid "Customize pod specification"
 msgstr "Podspecificatie aanpassen"
 
@@ -8380,7 +8381,7 @@ msgstr "Mislukte projectsynchronisaties"
 msgid "Run on"
 msgstr "Uitvoeren op"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:157
+#: components/LaunchPrompt/LaunchPrompt.tsx:158
 #: components/Schedule/shared/SchedulePromptableFields.tsx:129
 msgid "Show description"
 msgstr "Beschrijving tonen"
@@ -8388,7 +8389,7 @@ msgstr "Beschrijving tonen"
 #: components/Lookup/MeshNodeLookup.tsx:113
 #: components/Lookup/MeshNodeLookup.tsx:127
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:78
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:75
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:79
 msgid "Mesh node"
 msgstr "Netwerkknooppunt"
 
@@ -8863,7 +8864,7 @@ msgstr "Antwoord naam variabele"
 
 #: components/JobList/JobListItem.tsx:114
 #: components/Lookup/HostFilterLookup.tsx:399
-#: components/Lookup/Lookup.tsx:251
+#: components/Lookup/Lookup.tsx:284
 #: components/Pagination/Pagination.tsx:36
 msgid "Select"
 msgstr "Selecteren"
@@ -9044,7 +9045,7 @@ msgstr "Diversen authenticatie"
 msgid "Download bundle"
 msgstr "Bundel downloaden"
 
-#: components/LaunchPrompt/LaunchPrompt.tsx:175
+#: components/LaunchPrompt/LaunchPrompt.tsx:176
 #: components/Schedule/shared/SchedulePromptableFields.tsx:147
 msgid "Content Loading"
 msgstr "Inhoud laden"
@@ -9234,8 +9235,9 @@ msgstr "Onbekende status"
 msgid "View all Inventory Hosts."
 msgstr "Geef alle inventarishosts weer."
 
-#: screens/Setting/shared/SettingDetail.tsx:92
-#: screens/Setting/shared/SettingDetail.tsx:138
+#: screens/Setting/shared/SettingDetail.tsx:101
+#: screens/Setting/shared/SettingDetail.tsx:115
+#: screens/Setting/shared/SettingDetail.tsx:161
 msgid "Not configured"
 msgstr "Niet geconfigureerd"
 
@@ -9962,8 +9964,8 @@ msgstr "Indien niet aangevinkt, wordt een samenvoeging uitgevoerd, waarbij lokal
 
 #: components/JobList/JobListItem.tsx:147
 #: screens/Job/JobDetail/JobDetail.tsx:666
-#: screens/Job/JobOutput/JobOutput.tsx:1214
-#: screens/Job/JobOutput/JobOutput.tsx:1215
+#: screens/Job/JobOutput/JobOutput.tsx:1517
+#: screens/Job/JobOutput/JobOutput.tsx:1518
 #: screens/Job/JobOutput/shared/OutputToolbar.tsx:173
 #: screens/Job/WorkflowOutput/WorkflowOutputToolbar.tsx:168
 msgid "Job Cancel Error"
@@ -10075,7 +10077,7 @@ msgstr "Gereedschap wisselen"
 msgid "Organization"
 msgstr "Organisatie"
 
-#: screens/Login/Login.tsx:311
+#: screens/Login/Login.tsx:315
 msgid "Your session has expired. Please log in to continue where you left off."
 msgstr "Uw sessie is verlopen. Log in om verder te gaan waar u gebleven was."
 
@@ -10121,6 +10123,10 @@ msgstr "Broncodebeheerrevisie"
 msgid "Search is disabled while the job is running"
 msgstr "Zoeken is uitgeschakeld terwijl de taak wordt uitgevoerd"
 
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:135
+msgid "Field for passing a custom Kubernetes or OpenShift Pod specification. Only a system administrator can change it."
+msgstr "Veld voor het opgeven van een aangepaste Kubernetes of OpenShift Pod-specificatie. Alleen een systeembeheerder kan dit wijzigen."
+
 #: components/Schedule/shared/FrequencyDetailSubform.tsx:443
 msgid "Third"
 msgstr "Derde"
@@ -10138,7 +10144,7 @@ msgstr "Aanmelden met Azure AD Tenant"
 msgid "Case-insensitive version of endswith."
 msgstr "Hoofdletterongevoelige versie van endswith."
 
-#: components/Lookup/Lookup.tsx:258
+#: components/Lookup/Lookup.tsx:291
 msgid "Cancel lookup"
 msgstr "Opzoeken annuleren"
 
@@ -10147,7 +10153,7 @@ msgstr "Opzoeken annuleren"
 #: components/Schedule/Schedule.tsx:93
 #: screens/Application/Application/Application.tsx:85
 #: screens/Application/Applications.tsx:38
-#: screens/Credential/Credential.tsx:88
+#: screens/Credential/Credential.tsx:90
 #: screens/Credential/Credentials.tsx:31
 #: screens/CredentialType/CredentialType.tsx:70
 #: screens/CredentialType/CredentialTypes.tsx:29
@@ -10186,7 +10192,7 @@ msgstr "Opzoeken annuleren"
 #: screens/Setting/Jobs/JobsDetail/JobsDetail.tsx:65
 #: screens/Setting/Logging/LoggingDetail/LoggingDetail.tsx:77
 #: screens/Setting/MiscAuthentication/MiscAuthenticationDetail/MiscAuthenticationDetail.tsx:51
-#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:91
+#: screens/Setting/MiscSystem/MiscSystemDetail/MiscSystemDetail.tsx:93
 #: screens/Setting/OIDC/OIDCDetail/OIDCDetail.tsx:51
 #: screens/Setting/RADIUS/RADIUSDetail/RADIUSDetail.tsx:52
 #: screens/Setting/SAML/SAMLDetail/SAMLDetail.tsx:61
@@ -10219,7 +10225,7 @@ msgstr "Opzoeken annuleren"
 #: screens/Setting/Settings.tsx:127
 #: screens/Setting/TACACS/TACACSDetail/TACACSDetail.tsx:52
 #: screens/Setting/Troubleshooting/TroubleshootingDetail/TroubleshootingDetail.tsx:61
-#: screens/Setting/UI/UIDetail/UIDetail.tsx:73
+#: screens/Setting/UI/UIDetail/UIDetail.tsx:75
 #: screens/Team/Team.tsx:67
 #: screens/Team/Teams.tsx:31
 #: screens/Template/Template.tsx:148
@@ -10546,7 +10552,7 @@ msgstr "Huidige pagina"
 msgid "The number of parallel or simultaneous processes to use while executing the playbook. An empty value, or a value less than 1 will use the Ansible default which is usually 5. The default number of forks can be overwritten with a change to"
 msgstr "Het aantal parallelle of gelijktijdige processen dat wordt gebruikt tijdens het uitvoeren van het playbook. Een lege waarde, of een waarde kleiner dan 1, gebruikt de Ansible-standaard, die meestal 5 is. Het standaardaantal forks kan worden overschreven met een wijziging in"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:127
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:134
 msgid "Field for passing a custom Kubernetes or OpenShift Pod specification."
 msgstr "Veld voor het opgeven van een aangepaste Kubernetes of OpenShift Pod-specificatie."
 
@@ -10579,7 +10585,7 @@ msgstr "Stel in op Openbaar of Vertrouwelijk, afhankelijk van hoe veilig het cli
 
 #: screens/InstanceGroup/ContainerGroupDetails/ContainerGroupDetails.tsx:70
 #: screens/InstanceGroup/InstanceGroupDetails/InstanceGroupDetails.tsx:87
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:104
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:108
 #: screens/InstanceGroup/shared/InstanceGroupForm.tsx:54
 msgid "Max forks"
 msgstr "Forks"
@@ -10647,8 +10653,8 @@ msgstr "Ontbrekend"
 #: components/JobCancelButton/JobCancelButton.tsx:117
 #: components/JobList/JobListCancelButton.tsx:169
 #: components/JobList/JobListCancelButton.tsx:172
-#: screens/Job/JobOutput/JobOutput.tsx:1188
-#: screens/Job/JobOutput/JobOutput.tsx:1191
+#: screens/Job/JobOutput/JobOutput.tsx:1491
+#: screens/Job/JobOutput/JobOutput.tsx:1494
 msgid "Return"
 msgstr "Teruggeven"
 
@@ -10812,7 +10818,7 @@ msgstr "Inventaris-id"
 
 #: screens/Inventory/shared/Inventory.helptext.tsx:204
 msgid "If enabled, jobs and ad hoc commands against this inventory start while it is being synced, using the hosts it had before the sync. By default they wait for the sync to finish. With update on launch, a job still waits for a sync started for it, and for a running one when that source has never synced successfully."
-msgstr ""
+msgstr "Indien ingeschakeld, starten taken en ad-hoc-opdrachten op deze inventaris terwijl deze wordt gesynchroniseerd, met de hosts die deze vóór de synchronisatie had. Standaard wachten ze tot de synchronisatie is voltooid. Met update bij opstarten wacht een taak nog steeds op een synchronisatie die ervoor is gestart, en op een lopende synchronisatie als die bron nog nooit met succes is gesynchroniseerd."
 
 #: components/DataListToolbar/DataListToolbar.tsx:158
 #: components/DataListToolbar/DataListToolbar.tsx:162
@@ -10833,7 +10839,7 @@ msgstr "Filteren op {name}"
 msgid "Fit the graph to the available screen size"
 msgstr "Pas de grafiek aan de beschikbare schermgrootte aan"
 
-#: screens/Job/JobOutput/JobOutput.tsx:1056
+#: screens/Job/JobOutput/JobOutput.tsx:1359
 msgid "Events processing complete."
 msgstr "Verwerking van gebeurtenissen voltooid."
 
@@ -11306,7 +11312,7 @@ msgstr "Indien gespecificeerd, zal dit veld worden getoond op het knooppunt in p
 msgid "Sign in with GitHub"
 msgstr "Aanmelden met GitHub"
 
-#: components/CodeEditor/CodeEditor.tsx:263
+#: components/CodeEditor/CodeEditor.tsx:352
 msgid "Code editor"
 msgstr "Code-editor"
 
@@ -11492,7 +11498,7 @@ msgstr "Succesvol geweigerd"
 msgid "Not configured for inventory sync."
 msgstr "Niet geconfigureerd voor inventarissynchronisatie."
 
-#: components/Lookup/JobTemplateLookup.tsx:124
+#: components/Lookup/JobTemplateLookup.tsx:133
 #: components/RelatedTemplateList/RelatedTemplateList.tsx:201
 #: components/TemplateList/TemplateList.tsx:234
 #: components/UserAndTeamAccessAdd/UserAndTeamAccessAdd.tsx:96
@@ -11700,7 +11706,7 @@ msgstr "Tijd in seconden om een voorraadsynchronisatie als actueel te beschouwen
 #~ msgid "Automation controller version"
 #~ msgstr "Versie automatiseringscontroller"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:90
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:91
 msgid "Access Token Expiration"
 msgstr "Toegangstoken vervallen"
 
@@ -11854,7 +11860,7 @@ msgstr "Geannuleerd knooppunt, nieuwe variabelen"
 #~ msgid "Insights system ID"
 #~ msgstr "Systeem-ID Insights"
 
-#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:103
+#: screens/Setting/MiscAuthentication/MiscAuthenticationEdit/MiscAuthenticationEdit.tsx:104
 msgid "Authorization Code Expiration"
 msgstr "Machtigingscode vervallen"
 
@@ -11944,7 +11950,7 @@ msgstr "Geannuleerde node, geforceerd als geslaagd"
 #: components/Schedule/ScheduleToggle/ScheduleToggle.tsx:70
 #: screens/Instances/InstanceDetail/InstanceDetail.tsx:236
 #: screens/Inventory/AdvancedInventoryHostDetail/AdvancedInventoryHostDetail.tsx:54
-#: screens/Setting/shared/SettingDetail.tsx:124
+#: screens/Setting/shared/SettingDetail.tsx:147
 #: screens/Setting/shared/SharedFields.tsx:178
 #: screens/Template/JobTemplateDetail/JobTemplateDetail.tsx:281
 #: screens/Template/shared/JobTemplateForm.tsx:606
@@ -12028,7 +12034,7 @@ msgstr "Starten"
 msgid "Explanation"
 msgstr "Uitleg"
 
-#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:89
+#: screens/InstanceGroup/shared/ContainerGroupForm.tsx:93
 msgid "Credential to authenticate with Kubernetes or OpenShift. Must be of type \"Kubernetes/OpenShift API Bearer Token\". If left blank, the underlying Pod's service account will be used."
 msgstr "Toegangsgegevens voor authenticatie met Kubernetes of OpenShift. Moet van het type 'Kubernetes/OpenShift API Bearer Token' zijn. Indien leeg gelaten, wordt de serviceaccount van de onderliggende Pod gebruikt."
 
@@ -12138,7 +12144,7 @@ msgstr "Kan host niet verwijderen."
 #: components/Lookup/CredentialLookup.tsx:225
 #: components/Lookup/InventoryLookup.tsx:191
 #: components/Lookup/InventoryLookup.tsx:254
-#: components/Lookup/JobTemplateLookup.tsx:128
+#: components/Lookup/JobTemplateLookup.tsx:137
 #: components/Lookup/MultiCredentialsLookup.tsx:226
 #: components/Lookup/OrganizationLookup.tsx:156
 #: components/Lookup/ProjectLookup.tsx:177
