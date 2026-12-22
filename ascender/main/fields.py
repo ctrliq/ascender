@@ -644,8 +644,18 @@ class CredentialInputField(JSONSchemaField):
                     raise serializers.ValidationError({self.name: [f'$encrypted$ is a reserved keyword, and cannot be used for {field}.']})
 
         super(JSONSchemaField, self).validate(decrypted_values, model_instance)
+
+        # A form sends an optional field it leaves blank as '', which is not a
+        # URL; for an optional URL that means unset, so leave it to no check.
+        # A required one still has to be a URL.
+        required = model_instance.credential_type.inputs.get('required', [])
+        optional_urls = {
+            field['id'] for field in model_instance.credential_type.inputs.get('fields', []) if field.get('format') == 'url' and field['id'] not in required
+        }
+        checked_values = {k: v for k, v in decrypted_values.items() if not (k in optional_urls and v == '')}
+
         errors = {}
-        for error in Draft4Validator(self.schema(model_instance), format_checker=self.format_checker).iter_errors(decrypted_values):
+        for error in Draft4Validator(self.schema(model_instance), format_checker=self.format_checker).iter_errors(checked_values):
             if error.validator == 'pattern' and 'error' in error.schema:
                 error.message = error.schema['error'].format(instance=error.instance)
             if error.validator == 'dependencies':

@@ -170,6 +170,39 @@ def test_api_url_input(post, admin, service, organization):
     post(url, data, user=admin, expect=201)
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize('service', ['github', 'gitlab', 'bitbucket_dc'])
+def test_blank_api_url_input(post, patch, admin, service, organization):
+    # The credential form sends a field left blank as '', not as a missing key
+    cred_type = CredentialType.defaults['{}_token'.format(service)]()
+    cred_type.save()
+    data = {'name': 'c', 'organization': organization.pk, 'credential_type': cred_type.pk, 'inputs': {'token': 't', 'url': ''}}
+    response = post(reverse('api:credential_list'), data, user=admin, expect=201)
+    detail = reverse('api:credential_detail', kwargs={'pk': response.data['id']})
+
+    patch(detail, {'inputs': {'token': '$encrypted$', 'url': 'https://scm.example.com'}}, user=admin, expect=200)
+    patch(detail, {'inputs': {'token': '$encrypted$', 'url': ''}}, user=admin, expect=200)
+    patch(detail, {'inputs': {'token': '$encrypted$', 'url': 'not a url'}}, user=admin, expect=400)
+    assert Credential.objects.get(pk=response.data['id']).get_input('url') == ''
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('status_api, posted', [('https://api.github.com/repos/o/r/statuses/abc', True), ('http://sink.attacker.svc:8080/steal', False)])
+def test_blank_api_url_posts_to_default(webhook_job, status_api, posted):
+    assert post_status(webhook_job('github', status_api, url='')).call_count == (1 if posted else 0)
+
+
+@pytest.mark.django_db
+def test_blank_required_url_is_still_refused(post, admin, organization):
+    # Only an optional URL may be left blank
+    cred_type = CredentialType.defaults['hashivault_kv']()
+    cred_type.save()
+    assert 'url' in cred_type.inputs['required']
+    data = {'name': 'v', 'organization': organization.pk, 'credential_type': cred_type.pk, 'inputs': {'url': '', 'token': 't', 'api_version': 'v2'}}
+    response = post(reverse('api:credential_list'), data, user=admin, expect=400)
+    assert 'url' in response.data['inputs']
+
+
 # The report's proof of concept, through the receiver
 
 
