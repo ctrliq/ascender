@@ -106,6 +106,29 @@ def test_jt_admin_can_clear_unusable_webhook_credential(own_jt, jt_user, other_o
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize('cleared', [None, ''])
+def test_jt_admin_without_project_or_inventory_use_can_clear_webhook_credential(own_jt, jt_user, project, inventory, other_org, patch, cleared):
+    # Removing it grants nothing, so it must not need the use of the
+    # template's other resources either
+    project.use_role.members.remove(jt_user)
+    inventory.use_role.members.remove(jt_user)
+    cred = make_token_credential('github', other_org)
+    own_jt.webhook_service = 'github'
+    own_jt.webhook_credential = cred
+    own_jt.save()
+    url = reverse('api:job_template_detail', kwargs={'pk': own_jt.pk})
+    patch(url, {'webhook_credential': cleared, 'description': 'cleared'}, user=jt_user, expect=200)
+    own_jt.refresh_from_db()
+    assert own_jt.webhook_credential is None
+    # anything sensitive alongside it still needs those
+    own_jt.webhook_credential = cred
+    own_jt.save()
+    patch(url, {'webhook_credential': cleared, 'playbook': 'alt-helloworld.yml'}, user=jt_user, expect=403)
+    own_jt.refresh_from_db()
+    assert own_jt.webhook_credential == cred
+
+
+@pytest.mark.django_db
 def test_jt_admin_unchanged_unusable_webhook_credential(own_jt, jt_user, other_org, patch):
     # Resubmitting the credential already there, as a PUT-style client does,
     # attaches nothing new

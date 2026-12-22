@@ -1750,6 +1750,10 @@ class JobTemplateAccess(NotificationAttachMixin, UnifiedCredentialsMixin, BaseAc
         for field_name, new_value in data.items():
             if field_name not in [x.name for x in obj._meta.concrete_fields]:
                 continue
+            # removing the webhook credential grants nothing, and must stay open to
+            # an admin who cannot use the template's inventory or project
+            if field_name == 'webhook_credential' and new_value in (None, ''):
+                continue
             if hasattr(obj, field_name) and getattr(obj, field_name) != new_value:
                 if field_name not in allowed_fields and field_name not in ask_field_names and not self._fk_value_unchanged(obj, field_name, new_value):
                     return False
