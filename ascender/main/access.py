@@ -681,9 +681,17 @@ class InstanceGroupAccess(BaseAccess):
         Whether new_value is a different pod spec from the group's. The pods are
         built from the parsed spec, so a client sending the stored one back
         reformatted, as YAML for JSON or pretty-printed, changes nothing. A spec
-        that does not parse is compared as text, which the serializer trims.
+        that does not parse is compared as text.
+
+        The value is trimmed first, as the serializer trims it before saving:
+        what is compared has to be what gets stored. Uniformly indented YAML
+        parses the same as the stored spec, but trimmed it loses the indent of
+        its first line only and no longer parses, which the pods would take
+        for no override at all.
         """
         current = obj.pod_spec_override or ''
+        if isinstance(new_value, str):
+            new_value = new_value.strip()
         try:
             return parse_yaml_or_json(new_value or '', silent_failure=False) != parse_yaml_or_json(current, silent_failure=False)
         except Exception:

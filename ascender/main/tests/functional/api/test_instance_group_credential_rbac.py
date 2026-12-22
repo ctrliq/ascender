@@ -201,6 +201,23 @@ def test_ig_admin_cannot_change_parsed_pod_spec(container_group, ig_admin, patch
     assert container_group.pod_spec_override == COMPACT_JSON_SPEC
 
 
+YAML_SPEC = 'apiVersion: v1\nkind: Pod\nspec:\n  serviceAccountName: restricted\n'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('indent', ['  ', '\t', ' '])
+def test_ig_admin_cannot_resend_indented_yaml_pod_spec(container_group, ig_admin, patch, indent):
+    # Indented throughout, it parses the same as the stored spec; trimmed for
+    # saving, it would not parse, and the pods would run with no override
+    container_group.pod_spec_override = YAML_SPEC.strip()
+    container_group.save()
+    indented = ''.join(indent + line + '\n' for line in YAML_SPEC.splitlines())
+    patch(ig_url(container_group), {'pod_spec_override': indented, 'max_forks': 6}, user=ig_admin, expect=403)
+    container_group.refresh_from_db()
+    assert container_group.pod_spec_override == YAML_SPEC.strip()
+    assert container_group.max_forks != 6
+
+
 @pytest.mark.django_db
 def test_ig_admin_non_string_pod_spec(container_group, ig_admin, patch):
     patch(ig_url(container_group), {'pod_spec_override': {'spec': {}}}, user=ig_admin, expect=403)
