@@ -145,6 +145,26 @@ def test_jt_copy_capability_with_unusable_webhook_credential(own_jt, jt_user, ot
     assert get(url, user=jt_user, expect=200).data['summary_fields']['user_capabilities']['copy'] is False
 
 
+@pytest.mark.django_db
+def test_jt_list_copy_capability_with_unusable_webhook_credential(own_jt, jt_user, organization, project, inventory, other_org, get):
+    # The list works its capabilities out for the whole page at once, apart
+    # from the detail view's can_copy, and has to agree with it
+    plain = JobTemplate.objects.create(name='plain-jt', organization=organization, project=project, inventory=inventory, playbook='helloworld.yml')
+    plain.admin_role.members.add(jt_user)
+    cred = make_token_credential('github', other_org)
+    own_jt.webhook_service = 'github'
+    own_jt.webhook_credential = cred
+    own_jt.save()
+
+    def copy_capabilities():
+        results = get(reverse('api:job_template_list'), user=jt_user, expect=200).data['results']
+        return {r['name']: r['summary_fields']['user_capabilities']['copy'] for r in results}
+
+    assert copy_capabilities() == {'own-jt': False, 'plain-jt': True}
+    cred.use_role.members.add(jt_user)
+    assert copy_capabilities() == {'own-jt': True, 'plain-jt': True}
+
+
 # Workflow job templates
 
 
