@@ -218,6 +218,43 @@ def test_ig_admin_cannot_resend_indented_yaml_pod_spec(container_group, ig_admin
     assert container_group.max_forks != 6
 
 
+TYPED_SPEC = 'spec:\n  securityContext:\n    runAsNonRoot: true\n    runAsUser: 1000\n'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    'changed',
+    [
+        # equal to Python, not to Kubernetes, which gets them as written
+        'spec:\n  securityContext:\n    runAsNonRoot: 1\n    runAsUser: 1000\n',
+        'spec:\n  securityContext:\n    runAsNonRoot: true\n    runAsUser: 1000.0\n',
+        'spec:\n  securityContext:\n    runAsNonRoot: true\n    runAsUser: true\n',
+        '{"spec": {"securityContext": {"runAsNonRoot": 1.0, "runAsUser": 1000}}}',
+    ],
+)
+def test_ig_admin_cannot_change_pod_spec_value_types(container_group, ig_admin, patch, changed):
+    container_group.pod_spec_override = TYPED_SPEC.strip()
+    container_group.save()
+    patch(ig_url(container_group), {'pod_spec_override': changed}, user=ig_admin, expect=403)
+    container_group.refresh_from_db()
+    assert container_group.pod_spec_override == TYPED_SPEC.strip()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    'resent',
+    [
+        '{"spec": {"securityContext": {"runAsUser": 1000, "runAsNonRoot": true}}}',
+        # the same value in YAML 1.1, which is what the pods are built from
+        'spec:\n  securityContext:\n    runAsNonRoot: yes\n    runAsUser: 1000\n',
+    ],
+)
+def test_ig_admin_can_resend_same_typed_pod_spec(container_group, ig_admin, patch, resent):
+    container_group.pod_spec_override = TYPED_SPEC.strip()
+    container_group.save()
+    patch(ig_url(container_group), {'pod_spec_override': resent, 'max_forks': 8}, user=ig_admin, expect=200)
+
+
 @pytest.mark.django_db
 def test_ig_admin_non_string_pod_spec(container_group, ig_admin, patch):
     patch(ig_url(container_group), {'pod_spec_override': {'spec': {}}}, user=ig_admin, expect=403)

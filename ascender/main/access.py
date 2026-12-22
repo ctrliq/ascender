@@ -105,6 +105,20 @@ def get_reference_obj(data):
     return reference_obj if isinstance(reference_obj, Model) else None
 
 
+def _strict_canonical(value):
+    """
+    A form of a parsed YAML or JSON value that compares equal only for the
+    same types as well as values. Python's == takes True, 1 and 1.0 for the
+    same, which the YAML dumped from them is not: true and 1 are different
+    things to Kubernetes.
+    """
+    if isinstance(value, dict):
+        return ('dict', tuple(sorted(((_strict_canonical(k), _strict_canonical(v)) for k, v in value.items()), key=repr)))
+    if isinstance(value, (list, tuple)):
+        return ('list', tuple(_strict_canonical(v) for v in value))
+    return (type(value).__name__, value)
+
+
 def get_object_from_data(field, Model, data, obj=None):
     """
     Utility method to obtain related object in data according to fallbacks:
@@ -693,7 +707,9 @@ class InstanceGroupAccess(BaseAccess):
         if isinstance(new_value, str):
             new_value = new_value.strip()
         try:
-            return parse_yaml_or_json(new_value or '', silent_failure=False) != parse_yaml_or_json(current, silent_failure=False)
+            return _strict_canonical(parse_yaml_or_json(new_value or '', silent_failure=False)) != _strict_canonical(
+                parse_yaml_or_json(current, silent_failure=False)
+            )
         except Exception:
             return str(new_value or '').strip() != current.strip()
 
