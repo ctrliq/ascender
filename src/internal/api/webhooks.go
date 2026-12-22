@@ -507,7 +507,8 @@ var webhookStatuses = map[string]map[string]string{
 
 // SendWebhookStatus is update_webhook_status: a job or workflow job launched
 // by a webhook, with a credential to post with, reports its status to the
-// status API the delivery named.
+// status API the delivery named, when that is on the origin of the
+// credential's API URL (webhookStatusAPIURL); no redirect is followed.
 func (s *Server) SendWebhookStatus(ctx context.Context, jobID int64, status string) {
 	var service, extra, segment string
 	var credID *int64
@@ -530,7 +531,26 @@ func (s *Server) SendWebhookStatus(ctx context.Context, jobID int64, status stri
 	if err != nil {
 		return
 	}
-	token, _ := cr.InputsMap()["token"].(string)
+	// The status API comes from the webhook payload, which anyone holding
+	// the template's webhook key can write, so the token only goes to the
+	// host the credential says it belongs to.
+	inputs := cr.InputsMap()
+	credURL, _ := inputs["url"].(string)
+	logName := fmt.Sprintf("%s %d (%s)", map[string]string{"playbook": "job", "workflow": "workflow_job"}[segment], jobID, status)
+	apiURL := webhookStatusAPIURL(service, credURL)
+	if apiURL == "" {
+		s.Log.WarnContext(ctx, fmt.Sprintf("Not posting webhook status for %s: credential '%s' has no API URL set.", logName, cr.Name))
+		return
+	}
+	if !webhookStatusOriginOK(statusAPI, apiURL) {
+		var host string
+		if u, err := url.Parse(statusAPI); err == nil {
+			host = u.Host
+		}
+		s.Log.WarnContext(ctx, fmt.Sprintf("Not posting webhook status for %s: the status API host from the webhook event (%s) does not match the API URL of credential '%s' (%s).", logName, host, cr.Name, apiURL))
+		return
+	}
+	token, _ := inputs["token"].(string)
 	if crypto.IsEncrypted(token) {
 		pk := cr.ID
 		if token, err = crypto.DecryptField(s.Cfg.SecretKey, "token", &pk, token); err != nil {
@@ -561,18 +581,77 @@ func (s *Server) SendWebhookStatus(ctx context.Context, jobID int64, status stri
 	tr.DialContext = netguard.Dialer(30 * time.Second).DialContext
 	tr.DisableKeepAlives = true
 	tr.Proxy = webhookStatusProxy(tr.Proxy)
-	resp, err := (&http.Client{Timeout: 30 * time.Second, Transport: tr}).Do(req)
+	// A redirect could carry the token on to another host (Go drops
+	// Authorization across hosts, but not GitLab's PRIVATE-TOKEN), so none
+	// is followed, and a 3xx is not success.
+	client := &http.Client{Timeout: 30 * time.Second, Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
 	if err != nil {
 		s.Log.ErrorContext(ctx, "Posting webhook status caused an error.", "err", err)
 		return
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode < 400 {
+	if resp.StatusCode < 300 {
 		s.Log.DebugContext(ctx, "Webhook status update sent.")
 		return
 	}
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	s.Log.ErrorContext(ctx, "Posting webhook status failed", "code", resp.StatusCode, "body", string(b))
+}
+
+// webhookStatusDefaultAPIURLs are where statuses go when the webhook
+// credential has no API URL. Bitbucket Data Center is always self-hosted,
+// so it has none and posts nothing until one is set.
+var webhookStatusDefaultAPIURLs = map[string]string{
+	"github": "https://api.github.com",
+	"gitlab": "https://gitlab.com",
+}
+
+// webhookStatusAPIURL is the API URL a service's status posts are held to:
+// the credential's, else the service's default, else "" (post nothing).
+func webhookStatusAPIURL(service, credURL string) string {
+	if credURL != "" {
+		return credURL
+	}
+	return webhookStatusDefaultAPIURLs[service]
+}
+
+// webhookURLOrigin is the scheme, host and port an http(s) URL points at,
+// the port filled in from the scheme, so https://example.com and
+// https://example.com:443 are the same origin. ok is false for anything
+// else, or a port of 0 or out of range.
+func webhookURLOrigin(raw string) (origin string, ok bool) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	host := strings.ToLower(u.Hostname())
+	if (scheme != "http" && scheme != "https") || host == "" {
+		return "", false
+	}
+	port := map[string]int{"http": 80, "https": 443}[scheme]
+	if p := u.Port(); p != "" {
+		// An explicit port 0 is refused, not read as the default: the
+		// transport dials the port the URL names.
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 1 || n > 65535 {
+			return "", false
+		}
+		port = n
+	}
+	return fmt.Sprintf("%s://[%s]:%d", scheme, host, port), true
+}
+
+// webhookStatusOriginOK reports whether a status API URL from a webhook
+// payload is on the same origin as the credential's API URL.
+func webhookStatusOriginOK(statusAPI, apiURL string) bool {
+	got, ok := webhookURLOrigin(statusAPI)
+	if !ok {
+		return false
+	}
+	want, ok := webhookURLOrigin(apiURL)
+	return ok && got == want
 }
 
 // webhookBodyCache remembers, per template, the signed bodies this

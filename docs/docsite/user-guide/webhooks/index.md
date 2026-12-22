@@ -12,6 +12,14 @@ The webhook post-status-back functionality is designed to work only under certai
 Webhook event did not have a status API endpoint associated, skipping.
 ```
 
+Statuses are posted with the token of the webhook credential, and only to the host named by that credential's **API URL**. When it is blank, GitHub credentials post to `https://api.github.com` and GitLab credentials to `https://gitlab.com`; Bitbucket Data Center credentials post nothing until it is set. If you use GitHub Enterprise Server, a self-managed GitLab or Bitbucket Data Center, set the **API URL** on the credential to your server's URL, such as `https://git.example.com`. A status that would go to another host is not posted, and the log says why:
+
+```text
+Not posting webhook status for job 42 (successful): the status API host from the webhook event (git.example.com) does not match the API URL of credential 'my-token' (https://api.github.com).
+```
+
+Redirects from the status API are not followed, so the token never goes on to another host; a redirect response counts as a failed post.
+
 ## GitHub webhook setup
 
 Ascender has the ability to run jobs based on a triggered webhook event coming in. Job status information (pending, error, success) can be sent back only for pull request events. If you determine you do not want Ascender to post job statuses back to the webhook service, skip steps 1-2, and go directly to step 3.
@@ -33,7 +41,7 @@ Ascender has the ability to run jobs based on a triggered webhook event coming i
 
 2. Use the PAT to optionally create a GitHub credential:
 
-   1. Go to your instance, and [create a new credential for the GitHub PAT](../credentials#github-personal-access-token) using the above generated token.
+   1. Go to your instance, and [create a new credential for the GitHub PAT](../credentials#github-personal-access-token) using the above generated token. If you use GitHub Enterprise Server, also set the credential's **API URL** to your server's URL; statuses are only posted to that host (`https://api.github.com` when it is blank).
    2. Make note of the name of this credential, as it will be used in the job template that posts back to GitHub.
 
       ![Ascender credential form with the generated PAT entered in the Token field](/assets/images/webhooks-create-credential-github-pat-token.webp)
@@ -100,7 +108,7 @@ Ascender has the ability to run jobs based on a triggered webhook event coming i
 
 2. Use the PAT to optionally create a GitLab credential:
 
-   1. Go to your instance, and [create a new credential for the GitLab PAT](../credentials#gitlab-personal-access-token) using the above generated token.
+   1. Go to your instance, and [create a new credential for the GitLab PAT](../credentials#gitlab-personal-access-token) using the above generated token. If you use a self-managed GitLab, also set the credential's **API URL** to your server's URL; statuses are only posted to that host (`https://gitlab.com` when it is blank).
    2. Make note of the name of this credential, as it will be used in the job template that posts back to GitLab.
 
       ![Ascender Create New Credential page for a GitLab personal access token](/assets/images/webhooks-create-credential-gitlab-pat-token.webp)
@@ -138,7 +146,7 @@ Ascender can run jobs when a Bitbucket Data Center repository sends a webhook. I
 1. Optionally, create an HTTP access token in your Bitbucket user settings, and copy it, as it will be used in the next step.
 2. Use the token to optionally create a Bitbucket Data Center credential:
 
-   1. Go to your instance, and [create a new credential for the Bitbucket Data Center HTTP access token](../credentials#bitbucket-data-center-http-access-token).
+   1. Go to your instance, and [create a new credential for the Bitbucket Data Center HTTP access token](../credentials#bitbucket-data-center-http-access-token). Set its **API URL** to your Bitbucket server's URL, such as `https://bitbucket.example.com`: build statuses are only posted to that host, and none are posted until it is set.
    2. Go to the job template with which you want to enable webhooks, select **Bitbucket Data Center** as the webhook service, and select the credential you created as the webhook credential.
    3. Click **Save**.
 

@@ -34,7 +34,10 @@ A container group reaches its cluster in one of three ways:
   credential type of kind `kubernetes`. It holds the API endpoint, a bearer
   token, whether to verify the API's certificate, and optionally the
   certificate authority to verify it with. Associating a credential requires
-  `is_container_group: true` in the same request.
+  `is_container_group: true` in the same request, and, for anyone but a
+  superuser, the `use` role on the credential: one the user may not use
+  reads as one that does not exist. A credential already on the group stays
+  through other changes and can be removed.
 - **Without a credential.** `ascender-task` uses the service account of the
   pod it runs in (in-cluster configuration), so this works only when
   `ascender-task` runs in a Kubernetes pod.
@@ -91,6 +94,9 @@ of it: mappings are merged key by key, and anything else, lists included,
 replaces what the default has. A full list of options is in the Kubernetes
 documentation
 [here](https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/).
+Only a superuser can change `pod_spec_override`: it decides the namespace,
+volumes, service account and privileges of every job pod the group starts.
+An admin of the group who is not a superuser gets a 403.
 
 ```bash
 cat > api_request.json <<EOF

@@ -115,8 +115,9 @@ The webhook key is not copied: a copy with a webhook service gets a new key
 of its own, as a new template does. The webhook credential is copied only
 when the user may use it (or is a superuser). This is stricter than the old
 application, which copied it in every case: the copier administers the copy,
-can read its webhook key and so sign a delivery naming any status URL, and
-the credential's token is posted to that URL.
+can read its webhook key and so sign a delivery naming a status URL, and
+the credential's token is posted to that URL when it is on the credential's
+API URL origin.
 
 Permission: a superuser, or a user with `use` on the project and on the
 inventory (when there is one) and read access to the execution environment
