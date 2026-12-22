@@ -26,6 +26,7 @@ from ascender.main.fields import AskForField
 from ascender.main.utils import (
     get_object_or_400,
     get_pk_from_dict,
+    parse_yaml_or_json,
 )
 from ascender.main.models import (
     ActivityStream,
@@ -663,9 +664,8 @@ class InstanceGroupAccess(BaseAccess):
         # namespace, volumes (Secrets included), service account, host access and privilege.
         # Without a credential the pods are created with Ascender's own service account in
         # Ascender's own namespace, next to its secret key and database secrets, so the spec
-        # is the system administrator's to change, as creating the group is. The serializer
-        # trims the value, so a client resending what is stored is not a change.
-        if data and 'pod_spec_override' in data and str(data['pod_spec_override'] or '').strip() != (obj.pod_spec_override or '').strip():
+        # is the system administrator's to change, as creating the group is.
+        if data and 'pod_spec_override' in data and self.pod_spec_changed(obj, data['pod_spec_override']):
             return False
         # So does the credential: its host and token are what the pods are
         # created with, so pointing a group at one needs use of it
@@ -674,6 +674,20 @@ class InstanceGroupAccess(BaseAccess):
     @check_superuser
     def can_admin(self, obj):
         return self.user in obj.admin_role
+
+    @staticmethod
+    def pod_spec_changed(obj, new_value):
+        """
+        Whether new_value is a different pod spec from the group's. The pods are
+        built from the parsed spec, so a client sending the stored one back
+        reformatted, as YAML for JSON or pretty-printed, changes nothing. A spec
+        that does not parse is compared as text, which the serializer trims.
+        """
+        current = obj.pod_spec_override or ''
+        try:
+            return parse_yaml_or_json(new_value or '', silent_failure=False) != parse_yaml_or_json(current, silent_failure=False)
+        except Exception:
+            return str(new_value or '').strip() != current.strip()
 
     def can_delete(self, obj):
         if obj.name in [settings.DEFAULT_EXECUTION_QUEUE_NAME, settings.DEFAULT_CONTROL_PLANE_QUEUE_NAME]:

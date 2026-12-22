@@ -158,6 +158,49 @@ def test_ig_admin_can_resend_pod_spec(container_group, ig_admin, patch, resent):
     assert container_group.pod_spec_override == POD_SPEC.strip()
 
 
+COMPACT_JSON_SPEC = '{"apiVersion":"v1","kind":"Pod","metadata":{"namespace":"jobs"}}'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    'resent',
+    [
+        # what the UI's editor makes of it: pretty-printed, or toggled to YAML
+        '{\n  "apiVersion": "v1",\n  "kind": "Pod",\n  "metadata": {\n    "namespace": "jobs"\n  }\n}',
+        'apiVersion: v1\nkind: Pod\nmetadata:\n  namespace: jobs\n',
+        '{"kind":"Pod","apiVersion":"v1","metadata":{"namespace":"jobs"}}',
+    ],
+)
+def test_ig_admin_can_resend_reformatted_pod_spec(container_group, ig_admin, patch, resent):
+    # The pods are built from the parsed spec, so the same spec written out
+    # differently is no change
+    container_group.pod_spec_override = COMPACT_JSON_SPEC
+    container_group.save()
+    patch(ig_url(container_group), {'pod_spec_override': resent, 'max_forks': 5}, user=ig_admin, expect=200)
+    container_group.refresh_from_db()
+    assert container_group.max_forks == 5
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    'changed',
+    [
+        '{"apiVersion":"v1","kind":"Pod","metadata":{"namespace":"other"}}',
+        'apiVersion: v1\nkind: Pod\nmetadata:\n  namespace: other\n',
+        '{"apiVersion":"v1","kind":"Pod","metadata":{"namespace":"jobs"},"spec":{"serviceAccountName":"ascender"}}',
+        'not: [valid',
+        '[]',
+        '',
+    ],
+)
+def test_ig_admin_cannot_change_parsed_pod_spec(container_group, ig_admin, patch, changed):
+    container_group.pod_spec_override = COMPACT_JSON_SPEC
+    container_group.save()
+    patch(ig_url(container_group), {'pod_spec_override': changed}, user=ig_admin, expect=403)
+    container_group.refresh_from_db()
+    assert container_group.pod_spec_override == COMPACT_JSON_SPEC
+
+
 @pytest.mark.django_db
 def test_ig_admin_non_string_pod_spec(container_group, ig_admin, patch):
     patch(ig_url(container_group), {'pod_spec_override': {'spec': {}}}, user=ig_admin, expect=403)
