@@ -81,6 +81,10 @@ func TestWebhookStatusOriginOK(t *testing.T) {
 		{"api.github.com/repos/o/r/statuses/abc", "https://api.github.com", false},
 		{"ftp://api.github.com/x", "ftp://api.github.com", false},
 		{"https://api.github.com:99999/x", "https://api.github.com:99999", false},
+		// An explicit port 0 is dialed as 0, so it is no origin at all.
+		{"https://api.github.com:0/x", "https://api.github.com", false},
+		{"https://api.github.com/x", "https://api.github.com:0", false},
+		{"http://api.github.com:0/x", "http://api.github.com:0", false},
 		{"https:///x", "https:///x", false},
 		{"https://api.github.com/x", "", false},
 	} {

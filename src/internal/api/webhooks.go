@@ -619,7 +619,7 @@ func webhookStatusAPIURL(service, credURL string) string {
 // webhookURLOrigin is the scheme, host and port an http(s) URL points at,
 // the port filled in from the scheme, so https://example.com and
 // https://example.com:443 are the same origin. ok is false for anything
-// else, or a port out of range.
+// else, or a port of 0 or out of range.
 func webhookURLOrigin(raw string) (origin string, ok bool) {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -632,13 +632,13 @@ func webhookURLOrigin(raw string) (origin string, ok bool) {
 	}
 	port := map[string]int{"http": 80, "https": 443}[scheme]
 	if p := u.Port(); p != "" {
+		// An explicit port 0 is refused, not read as the default: the
+		// transport dials the port the URL names.
 		n, err := strconv.Atoi(p)
-		if err != nil || n < 0 || n > 65535 {
+		if err != nil || n < 1 || n > 65535 {
 			return "", false
 		}
-		if n != 0 {
-			port = n
-		}
+		port = n
 	}
 	return fmt.Sprintf("%s://[%s]:%d", scheme, host, port), true
 }
