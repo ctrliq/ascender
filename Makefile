@@ -200,7 +200,7 @@ uvicorn: collectstatic
 		. $(VENV_BASE)/ascender/bin/activate; \
 	fi; \
 	root_path="$${AWX_MOUNT_PATH%/}"; \
-	uvicorn --host 127.0.0.1 --port 8051 --workers $(UVICORN_WORKERS) --ws auto --no-server-header \
+	uvicorn --host 127.0.0.1 --port 8051 --workers $(UVICORN_WORKERS) --ws auto --no-server-header --lifespan off \
 		$${root_path:+--root-path "$$root_path"} ascender.asgi:channel_layer
 
 ascender-autoreload:
