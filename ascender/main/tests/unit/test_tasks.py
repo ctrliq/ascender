@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
@@ -1708,6 +1709,92 @@ class TestProjectUpdateCredentials(TestJobExecution):
         env = task.build_env(project_update, private_data_dir)
 
         assert env['FOO'] == 'BAR'
+
+    @staticmethod
+    def git_config(env):
+        return {env[f'GIT_CONFIG_KEY_{i}']: env[f'GIT_CONFIG_VALUE_{i}'] for i in range(int(env.get('GIT_CONFIG_COUNT', 0)))}
+
+    def build_git_env(self, project_update, execution_environment, private_data_dir, scm_url, **inputs):
+        project_update.execution_environment = execution_environment
+        project_update.scm_type = 'git'
+        project_update.scm_url = scm_url
+        if inputs:
+            project_update.credential = Credential(pk=1, credential_type=CredentialType.defaults['scm'](), inputs=inputs)
+            for field in ('password', 'ssh_key_data'):
+                if field in inputs:
+                    project_update.credential.inputs[field] = encrypt_field(project_update.credential, field)
+        task = jobs.RunProjectUpdate()
+        task.instance = project_update
+        return task.build_env(project_update, private_data_dir)
+
+    @pytest.mark.parametrize(
+        'scm_url, origin, username, password',
+        [
+            ('https://git.example.com/org/repo.git', 'https://git.example.com', 'bob', 'secret'),
+            ('http://git.example.com:8080/org/repo.git', 'http://git.example.com:8080', 'bob', 'secret'),
+            ('https://[fd00::11]:8443/repo.git', 'https://[fd00::11]:8443', 'bob', 'secret'),
+            ('https://al%40ice:p%40ss@git.example.com/repo.git', 'https://git.example.com', 'al@ice', 'p@ss'),
+        ],
+    )
+    def test_git_credential_for_requirements(self, project_update, execution_environment, private_data_dir, mock_me, scm_url, origin, username, password):
+        env = self.build_git_env(project_update, execution_environment, private_data_dir, scm_url, username='bob', password='secret')
+
+        config = self.git_config(env)
+        assert set(config) == {f'credential.{origin}.username', f'credential.{origin}.helper'}
+        assert config[f'credential.{origin}.username'] == username
+        assert env['ASCENDER_SCM_PASSWORD'] == password
+        assert password not in config[f'credential.{origin}.helper']
+
+        # some services take a token as the username, so neither may be shown on the job
+        safe_env = jobs.build_safe_env(env)
+        assert safe_env['ASCENDER_SCM_PASSWORD'] == HIDDEN_PASSWORD
+        assert username not in safe_env.values()
+
+    @pytest.mark.parametrize(
+        'scm_url, inputs',
+        [
+            ('https://git.example.com/repo.git', {}),
+            ('https://git.example.com/repo.git', {'password': 'secret'}),
+            ('git@git.example.com:org/repo.git', {'username': 'bob', 'password': 'secret'}),
+            ('ssh://git@git.example.com/repo.git', {'username': 'bob', 'password': 'secret'}),
+        ],
+    )
+    def test_no_git_credential_for_requirements(self, project_update, execution_environment, private_data_dir, mock_me, scm_url, inputs):
+        env = self.build_git_env(project_update, execution_environment, private_data_dir, scm_url, **inputs)
+
+        assert not [key for key in env if key.startswith('GIT_CONFIG')]
+        assert 'ASCENDER_SCM_PASSWORD' not in env
+
+    def test_git_credential_keeps_configured_git_config(self, project_update, execution_environment, private_data_dir, settings, mock_me):
+        settings.ASCENDER_TASK_ENV = {'GIT_CONFIG_COUNT': 1, 'GIT_CONFIG_KEY_0': 'http.sslVerify', 'GIT_CONFIG_VALUE_0': 'false'}
+        env = self.build_git_env(project_update, execution_environment, private_data_dir, 'https://git.example.com/r.git', username='bob', password='secret')
+
+        config = self.git_config(env)
+        assert len(config) == 3
+        assert config['http.sslVerify'] == 'false'
+
+    def test_git_accepts_the_credential_helper(self, project_update, execution_environment, private_data_dir, mock_me):
+        password = 'p@s\'"$HOME %s\\n`x` w'
+        env = self.build_git_env(project_update, execution_environment, private_data_dir, 'https://git.example.com/r.git', username='bob', password=password)
+
+        def fill(url):
+            git_env = {'PATH': os.environ['PATH'], 'HOME': private_data_dir, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_TERMINAL_PROMPT': '0'}
+            git_env.update({k: v for k, v in env.items() if k.startswith('GIT_CONFIG_') or k == 'ASCENDER_SCM_PASSWORD'})
+            return subprocess.run(['git', 'credential', 'fill'], input=f'url={url}\n\n', env=git_env, capture_output=True, text=True)
+
+        lines = fill('https://git.example.com/other/role.git').stdout.splitlines()
+        assert 'username=bob' in lines
+        assert f'password={password}' in lines
+        assert 'username=deploy' in fill('https://deploy@git.example.com/other/role.git').stdout.splitlines()
+        for other in (
+            'https://git.example.org/r.git',
+            'http://git.example.com/r.git',
+            'https://git.example.com:8443/r.git',
+            'https://git.example.com.evil.test/r.git',
+        ):
+            result = fill(other)
+            assert result.returncode != 0
+            assert 'password=' not in result.stdout
 
 
 class TestInventoryUpdateCredentials(TestJobExecution):
