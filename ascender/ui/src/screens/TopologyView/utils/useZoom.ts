@@ -1,4 +1,8 @@
 import * as d3 from 'd3';
+// d3 7.9.2 and later are marked side-effect free, so the bundler drops the
+// module that adds transition() and interrupt() to selections unless it is
+// imported by name.
+import 'd3-transition';
 import { getWidth, getHeight } from './helpers';
 
 /** The zoom behaviour and the controls the topology header drives. */

@@ -1,5 +1,9 @@
 import React, { useEffect, useCallback } from 'react';
 import * as d3 from 'd3';
+// d3 7.9.2 and later are marked side-effect free, so the bundler drops the
+// module that adds transition() and interrupt() to selections unless it is
+// imported by name.
+import 'd3-transition';
 import { useLingui } from '@lingui/react/macro';
 import { PageContextConsumer } from '@patternfly/react-core';
 import ChartTooltip from './ChartTooltip';

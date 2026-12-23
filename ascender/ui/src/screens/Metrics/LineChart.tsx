@@ -1,6 +1,10 @@
 import React, { useEffect, useCallback } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import * as d3 from 'd3';
+// d3 7.9.2 and later are marked side-effect free, so the bundler drops the
+// module that adds transition() and interrupt() to selections unless it is
+// imported by name.
+import 'd3-transition';
 
 /** One reading of a metric on one instance, as the chart plots it. */
 export interface MetricPoint {
