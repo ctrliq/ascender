@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import shutil
 import re
+import shlex
 import stat
 import tarfile
 import yaml
@@ -1737,18 +1738,22 @@ class RunProjectUpdate(BaseTask):
             return
 
         origin = f"{url_parts.scheme}://{url_parts.netloc.rpartition('@')[2]}"
-        # The username is a default: one given in the requirement's URL is kept, as it was with the prompts.
-        git_config = {
-            f'credential.{origin}.username': username,
-            f'credential.{origin}.helper': '!f() { if [ "$1" = get ]; then printf "password=%s\\n" "$ASCENDER_SCM_PASSWORD"; fi; }; f',
-        }
+        # Helpers configured by the user are asked first, and may hold another credential for this server. So the
+        # username is only given in this helper's answer: as credential.<url>.username it would limit their lookup.
+        # A username in the requirement's URL is kept, as it was with the prompts.
+        helper = (
+            '!f() { [ "$1" = get ] || return 0; '
+            f'user={shlex.quote(username)}; '
+            'while read -r line; do case "$line" in username=?*) user= ;; esac; done; '
+            '[ -z "$user" ] || printf "username=%s\\n" "$user"; '
+            'printf "password=%s\\n" "$ASCENDER_SCM_PASSWORD"; }; f'
+        )
         env['ASCENDER_SCM_PASSWORD'] = password
         # ASCENDER_TASK_ENV may already hold git configuration, so add to it
         count = str(env.get('GIT_CONFIG_COUNT', ''))
         index = int(count) if count.isdecimal() else 0
-        for index, (key, value) in enumerate(git_config.items(), start=index):
-            env[f'GIT_CONFIG_KEY_{index}'] = key
-            env[f'GIT_CONFIG_VALUE_{index}'] = value
+        env[f'GIT_CONFIG_KEY_{index}'] = f'credential.{origin}.helper'
+        env[f'GIT_CONFIG_VALUE_{index}'] = helper
         env['GIT_CONFIG_COUNT'] = str(index + 1)
 
     def _build_scm_url_extra_vars(self, project_update):

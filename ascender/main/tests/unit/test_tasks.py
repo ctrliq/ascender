@@ -1740,15 +1740,15 @@ class TestProjectUpdateCredentials(TestJobExecution):
         env = self.build_git_env(project_update, execution_environment, private_data_dir, scm_url, username='bob', password='secret')
 
         config = self.git_config(env)
-        assert set(config) == {f'credential.{origin}.username', f'credential.{origin}.helper'}
-        assert config[f'credential.{origin}.username'] == username
+        assert set(config) == {f'credential.{origin}.helper'}
+        assert username in config[f'credential.{origin}.helper']
         assert env['ASCENDER_SCM_PASSWORD'] == password
         assert password not in config[f'credential.{origin}.helper']
 
         # some services take a token as the username, so neither may be shown on the job
         safe_env = jobs.build_safe_env(env)
         assert safe_env['ASCENDER_SCM_PASSWORD'] == HIDDEN_PASSWORD
-        assert username not in safe_env.values()
+        assert not [value for value in safe_env.values() if username in str(value)]
 
     @pytest.mark.parametrize(
         'scm_url, inputs',
@@ -1770,7 +1770,7 @@ class TestProjectUpdateCredentials(TestJobExecution):
         env = self.build_git_env(project_update, execution_environment, private_data_dir, 'https://git.example.com/r.git', username='bob', password='secret')
 
         config = self.git_config(env)
-        assert len(config) == 3
+        assert len(config) == 2
         assert config['http.sslVerify'] == 'false'
 
     def test_git_accepts_the_credential_helper(self, project_update, execution_environment, private_data_dir, mock_me):
@@ -1795,6 +1795,21 @@ class TestProjectUpdateCredentials(TestJobExecution):
             result = fill(other)
             assert result.returncode != 0
             assert 'password=' not in result.stdout
+
+    def test_git_credential_helper_of_the_user_comes_first(self, project_update, execution_environment, private_data_dir, settings, mock_me):
+        store = os.path.join(private_data_dir, 'store')
+        with open(store, 'w') as f:
+            f.write('https://deploy:token@git.example.com\n')
+        settings.ASCENDER_TASK_ENV = {'GIT_CONFIG_COUNT': 1, 'GIT_CONFIG_KEY_0': 'credential.helper', 'GIT_CONFIG_VALUE_0': f'store --file={store}'}
+        env = self.build_git_env(project_update, execution_environment, private_data_dir, 'https://git.example.com/r.git', username='bob', password='secret')
+
+        git_env = {'PATH': os.environ['PATH'], 'HOME': private_data_dir, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_TERMINAL_PROMPT': '0'}
+        git_env.update({k: v for k, v in env.items() if k.startswith('GIT_CONFIG_') or k == 'ASCENDER_SCM_PASSWORD'})
+        result = subprocess.run(
+            ['git', 'credential', 'fill'], input='url=https://git.example.com/role.git\n\n', env=git_env, capture_output=True, text=True, check=True
+        )
+        assert 'username=deploy' in result.stdout.splitlines()
+        assert 'password=token' in result.stdout.splitlines()
 
 
 class TestInventoryUpdateCredentials(TestJobExecution):
