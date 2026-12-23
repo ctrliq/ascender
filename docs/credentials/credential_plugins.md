@@ -42,6 +42,8 @@ of that type holds what is needed to reach and log in to the secret store; the
 | 1Password Connect Server Lookup | `onepassword_connect` | `vault`, `item`, `field`, `section` |
 | Doppler Secrets Lookup | `doppler` | `project`, `config`, `secret` |
 | Doppler Short-Lived Service Token Lookup | `doppler_service_token` | `project`, `config`, `ttl` |
+| Infisical Secrets Lookup | `infisical` | `project_id`, `environment`, `secret_path`, `secret_name`, `secret_version` |
+| Infisical Secrets Lookup (OIDC) | `infisical_oidc` | the same |
 | GitHub App Installation Access Token Lookup | `github_app_lookup` | `description` (see [github_app.md](github_app.md)) |
 
 `GET /api/v2/credential_types/<id>/` shows a type's input fields under
@@ -243,13 +245,18 @@ When Vault refuses the login, the error keeps Vault's reasons: `Vault turned
 down the workload identity login with role <role>: HTTP <status>, <errors>`.
 A test of such a credential shows that message rather than only the status.
 
+**Infisical Secrets Lookup (OIDC)** logs in as the job in the same way, to
+the JWT Auth method of the machine identity the credential names
+(`identity_id`), with the credential's `url`, exactly as it is written
+there, as the token's audience; see [Infisical](#infisical).
+
 A test has no running job, so it signs the token for a job template the user
 picks, given as `job_template_id` in the test's `metadata`, with either test
 endpoint. The user must be able to launch that template (`You cannot launch
 job template <id>.`), and without one the test answers `Pick the job template
 to test this credential as.`. The answer carries the claims the token was
 signed with, under `details.sent_jwt_payload`, to compare with what the Vault
-role expects.
+role, or the Infisical identity, expects.
 
 ## Notes on the plugins
 
@@ -492,6 +499,93 @@ is not what they need.
 
 `tools/doppler` runs an emulator of these endpoints (see
 `tools/doppler/README.md`).
+
+### Infisical
+
+The old application had no Infisical plugin. This one reads a secret through
+[Infisical's API](https://infisical.com/docs/api-reference/overview/introduction)
+as a machine identity (`src/internal/credplugins/infisical.go`).
+
+A lookup logs in, reads the secret and revokes its access token:
+
+1. It logs the identity in. **Infisical Secrets Lookup** sends the
+   credential's `client_id` and `client_secret`, from the identity's
+   Universal Auth method, to `POST <url>/api/v1/auth/universal-auth/login`.
+   **Infisical Secrets Lookup (OIDC)** stores no secret: it sends the
+   credential's `identity_id` and a workload identity token Ascender signs
+   for the job to `POST <url>/api/v1/auth/jwt-auth/login`, the identity's JWT
+   Auth method (see [Logging in as the job](#logging-in-as-the-job)). With an
+   `organization_slug`, either login is to that sub-organization (a feature
+   of Infisical Enterprise).
+2. It reads the secret with the access token that comes back,
+   `GET <url>/api/v4/secrets/<secret_name>?projectId=&environment=&secretPath=&version=`,
+   and returns its `secretValue` as it is.
+3. It revokes the access token (`POST <url>/api/v1/auth/token/revoke`),
+   whether or not the read worked. A revocation that fails does not fail the
+   lookup; the token then lasts as long as the identity's access token TTL,
+   30 days by default. A TTL of a few minutes is enough for a lookup.
+
+The credential's `url` is the address Infisical's web interface answers at:
+`https://app.infisical.com` for Infisical Cloud. It has no default, in the
+credential form or in the lookup. A trailing `/`, or a path of `/api`, is
+dropped. A `url` with a user name, a query or a fragment fails with
+`ValueError`. `http://` is accepted; outside a trusted network, give an
+`https://` address.
+
+`project_id` is the project's ID (a UUID, on the project's settings page),
+not its name or slug. `environment` is the environment's slug (`dev`, `prod`).
+`secret_path` is the folder, `/` when empty; `secret_version` a version
+number, the latest when empty. Names are sent as given, and Infisical's are
+case-sensitive. The value comes with references to other secrets
+(`${OTHER}`, `${env.folder.OTHER}`) resolved, and a secret the folder imports
+from another one is found there too.
+
+Infisical before September 2025 has no `/api/v4/secrets`. When Infisical
+answers `404` with a message that begins `Route GET:`, its answer for a route
+it does not have, the lookup reads
+`GET <url>/api/v3/secrets/raw/<secret_name>` in its place, with the project as
+`workspaceId` and with `expandSecretReferences` and `include_imports` on.
+
+Before anything is sent, the backend refuses with `ValueError` a `url`,
+`project_id`, `environment`, `secret_name`, `client_id`, `client_secret` or
+`identity_id` that is empty, null or not text, an `organization_slug` that is
+not text, and a `secret_name` of `.` or `..`; a missing one of the first seven
+is a `KeyError`. A null `secret_path`, `secret_version` or `organization_slug`
+counts as empty. The client ID, the client secret and the identity ID are sent
+without the spaces or line breaks around them.
+
+Each lookup logs in once, which with Universal Auth is one use of the client
+secret. No request is retried, a login included: a login or a read Infisical
+refuses for the rate (`429`) fails the lookup, and Infisical locks an
+identity's Universal Auth for a while after a few failed logins (five minutes
+after three, by default).
+
+Infisical says why it turned a request down in its answer, `{"message":
+...}`. The lookups keep that message, and only it (at most 500 bytes): the
+error is `Infisical turned down the request to <log in | read the secret>:
+HTTP <status>, <message>`, and a credential test shows it whole rather than
+only the status. It tells apart a secret, a folder or environment and a
+project that do not exist (`404`), an identity that is not a member of the
+project or may not read its secrets or their values (`403`), wrong
+credentials (`401` `Invalid credentials`) and, for the OIDC type, a token
+whose audience or issuer the identity does not accept. An answer without a
+message keeps the usual error. Three more failures are spelled out in the
+same way:
+
+- An answer that is not the API's, such as the web page Infisical serves
+  outside `/api` or a login answer without a token: `<url> did not answer as
+  the Infisical API does: check the URL`.
+- A redirect. None is followed.
+- A value Infisical marks as hidden (`secretValueHidden`), with a placeholder
+  in its place. The lookup fails; the placeholder is not returned.
+
+`cacert` replaces the trusted roots for an Infisical with a private CA.
+
+For the OIDC type, setting up the identity's JWT Auth method is on the
+Workload Identity page of the administration guide.
+
+`tools/infisical` runs a real Infisical with a project, secrets and an
+identity for each of the two types (see `tools/infisical/README.md`).
 
 ### CyberArk
 

@@ -7,7 +7,7 @@ inventory sources.
 
 * [Credential Plugins](credential_plugins.md): looking secrets up in
   HashiCorp Vault, CyberArk, AWS Secrets Manager, Azure Key Vault and other
-  secret stores, testing a lookup, and logging in to Vault as the job.
+  secret stores, testing a lookup, and logging in as the job.
 * [GitHub App Installation Access Token Lookup](github_app.md): syncing
   private GitHub repositories with a GitHub App token.
 * [Custom Credential Types](custom_credential_types.md): defining a type's

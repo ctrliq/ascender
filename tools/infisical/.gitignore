@@ -1,0 +1,4 @@
+# The development instance's admin token, kept by seed.py (make infisical-seed).
+.bootstrap.json
+# What Python leaves behind when seed.py is imported.
+__pycache__/

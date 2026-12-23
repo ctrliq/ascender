@@ -14,7 +14,9 @@
   var form = $('form[data-credential-form]');
   if (!form) return;
 
-  var WORKLOAD_IDENTITY_LOOKUPS = ['hashivault_kv_oidc', 'hashivault_ssh_oidc'];
+  var WORKLOAD_IDENTITY_LOOKUPS = ['hashivault_kv_oidc', 'hashivault_ssh_oidc', 'infisical_oidc'];
+  // The hint under a test's job template: the Vault types keep their Vault wording.
+  function asJobHint(ns, vault, other) { return ns.indexOf('hashivault') === 0 ? vault : other; }
   var TEST_TIP = t('Click this button to verify connection to the secret management system using the selected credential and specified inputs.');
 
   // ---------------------------------------------------------------- form pieces
@@ -222,7 +224,7 @@
         if (step !== 1) return;
         if (!r.ok) { body.innerHTML = '<div class="pf-v6-c-empty-state"><div class="pf-v6-c-empty-state__content"><div class="pf-v6-c-empty-state__title"><h4 class="pf-v6-c-empty-state__title-text">' + esc(t('Something went wrong...')) + '</h4></div></div></div>'; return; }
         var inputs = r.data.inputs || {};
-        meta = { fields: inputs.metadata || [], required: inputs.required || [], asJob: WORKLOAD_IDENTITY_LOOKUPS.indexOf(r.data.namespace) >= 0 };
+        meta = { fields: inputs.metadata || [], required: inputs.required || [], asJob: WORKLOAD_IDENTITY_LOOKUPS.indexOf(r.data.namespace) >= 0, namespace: r.data.namespace };
         metaFor = typeID;
         meta.fields.forEach(function (f) {
           if (v.inputs[f.id]) return;
@@ -237,7 +239,7 @@
       var f = el('<form novalidate="" autocomplete="off" class="pf-v6-c-form"><div class="ascender-form-full-width-layout">' + metadataFields(meta.fields, meta.required, v.inputs, function (id) { return 'inputs.' + id; }, function (id) { return errs[id]; }) + '</div></form>');
       f.addEventListener('submit', function (e) { e.preventDefault(); });
       liveRequired(f, meta.required, errs);
-      if (meta.asJob) $('.ascender-form-full-width-layout', f).appendChild(jobTemplateLookup(v, false, t('Only used by the test, which logs in to Vault as a job from this template would. Jobs log in as themselves.'), function () {}));
+      if (meta.asJob) $('.ascender-form-full-width-layout', f).appendChild(jobTemplateLookup(v, false, asJobHint(meta.namespace, t('Only used by the test, which logs in to Vault as a job from this template would. Jobs log in as themselves.'), t('Only used by the test, which logs in as a job from this template would. Jobs log in as themselves.')), function () {}));
       body.appendChild(f);
     }
     function runTest() {
@@ -285,7 +287,7 @@
       var f = el('<form novalidate="" autocomplete="off" class="pf-v6-c-form"><div class="ascender-form-full-width-layout">' + metadataFields(fields, required, values, function (id) { return id; }, function (id) { return errs[id]; }) + '</div></form>');
       f.addEventListener('submit', function (e) { e.preventDefault(); });
       liveRequired(f, required, errs);
-      if (asJob) $('.ascender-form-full-width-layout', f).appendChild(jobTemplateLookup(state, true, t('The test logs in to Vault as a job from this template would, with a token carrying its claims.'), runState));
+      if (asJob) $('.ascender-form-full-width-layout', f).appendChild(jobTemplateLookup(state, true, asJobHint(spec.namespace, t('The test logs in to Vault as a job from this template would, with a token carrying its claims.'), t('The test logs in as a job from this template would, with a token carrying its claims.')), runState));
       body.innerHTML = ''; body.appendChild(f); runState();
     }
     run.addEventListener('click', function () {

@@ -1,15 +1,16 @@
 ---
 title: Workload Identity
-description: Let jobs log in to HashiCorp Vault and cloud providers as themselves, with short-lived tokens Ascender signs as an OpenID Connect issuer.
+description: Let jobs log in to HashiCorp Vault, Infisical and cloud providers as themselves, with short-lived tokens Ascender signs as an OpenID Connect issuer.
 weight: 23
 ---
 
 With workload identity, Ascender acts as an OpenID Connect issuer for its own jobs. Every job that needs it gets a short-lived JSON Web Token, signed by Ascender, that says which job it is: its organization, job template, project, inventory, who launched it, and so on. A system that trusts Ascender as an issuer, such as the JWT auth method of HashiCorp Vault or the workload identity federation of a cloud provider, checks the signature and the claims and lets the job in. Nothing is stored in Ascender to do it: no Vault token, no AppRole secret, no cloud access key.
 
-Four credential types use it:
+Five credential types use it:
 
 - **HashiCorp Vault Secret Lookup (OIDC)** reads a secret from Vault, logging in as the job. See [HashiCorp Vault Secret Lookup (OIDC)](/user-guide/secret-management#hashicorp-vault-secret-lookup-oidc).
 - **HashiCorp Vault Signed SSH (OIDC)** has Vault sign an SSH key, logging in as the job. See [HashiCorp Vault Signed SSH (OIDC)](/user-guide/secret-management#hashicorp-vault-signed-ssh-oidc).
+- **Infisical Secrets Lookup (OIDC)** reads a secret from Infisical, logging in as the job. See [Infisical Secrets Lookup (OIDC)](/user-guide/secret-management#infisical-secrets-lookup-oidc).
 - **Google Cloud Workload Identity Federation** hands the token to the playbook with the configuration Google's tools need to trade it, so `gcloud`, the `google.cloud` collection, and Terraform work as the job. See [Google Cloud Workload Identity Federation](/user-guide/credentials#google-cloud-workload-identity-federation).
 - **OIDC Workload Identity Token** hands the token to the playbook, so it can trade it with any system that accepts it. See [OIDC Workload Identity Token](/user-guide/credentials#oidc-workload-identity-token).
 
@@ -34,7 +35,7 @@ While the feature is off, or the base URL is not set, both answer `404`, and a j
 
 The form of a workload identity credential shows the issuer as the server sees it, ready to copy.
 
-**Workload Identity Token Lifetime** (`WORKLOAD_IDENTITY_DEFAULT_TTL`, 300 seconds by default) is how long the token of a Vault lookup lasts: the lookup uses it straight away, while the job is being prepared. The token handed to a playbook by **OIDC Workload Identity Token** or **Google Cloud Workload Identity Federation** lasts as long as the timeout of the job instead, since the playbook may need it near the end, and falls back to this setting when the job has no timeout. A minute is always added to allow for clock drift, and no token lasts more than a day, that minute included.
+**Workload Identity Token Lifetime** (`WORKLOAD_IDENTITY_DEFAULT_TTL`, 300 seconds by default) is how long the token of a Vault or Infisical lookup lasts: the lookup uses it straight away, while the job is being prepared. The token handed to a playbook by **OIDC Workload Identity Token** or **Google Cloud Workload Identity Federation** lasts as long as the timeout of the job instead, since the playbook may need it near the end, and falls back to this setting when the job has no timeout. A minute is always added to allow for clock drift, and no token lasts more than a day, that minute included.
 
 ## Setting up HashiCorp Vault
 
@@ -145,6 +146,19 @@ Grant each template only what it needs. With roles granted straight to the feder
 
 The **Workload Identity Provider** of the credential is the provider's resource name, which `gcloud iam workload-identity-pools providers describe ascender --location=global --workload-identity-pool=ascender --format='value(name)'` prints. The provider's default audience is that name, and the credential uses it unless given another; if the provider has allowed audiences, set one of them as the **Audience** of the credential.
 
+## Setting up Infisical
+
+In Infisical, set up the machine identity the jobs log in as:
+
+1. In the project that holds the secrets, go to **Access control** > **Machine identities** and add a machine identity with a role that reads secrets, such as **Viewer**.
+2. On the identity's page, click **Add auth method** and select **JWT Auth** (not **OIDC Auth**), with:
+   - **Configuration type**: **JWKS**.
+   - **JWKS URL**: `https://ascender.example.com/api/o/.well-known/jwks.json`. If Ascender uses a certificate from a private CA, give it in **JWKS CA certificate**. If Infisical cannot reach Ascender, select **Static** and give it the public keys in PEM form instead; they then have to be replaced by hand when Ascender's signing key is rotated (see [Rotating keys a relying party was given](#rotating-keys-a-relying-party-was-given)). An Infisical you host yourself refuses a JWKS URL on a private network address unless it runs with `ALLOW_INTERNAL_IP_CONNECTIONS=true`.
+   - **Issuer**: `https://ascender.example.com/api/o`.
+   - **Audiences**: the **Infisical URL** of the Ascender credential, exactly as it is written there, for example `https://app.infisical.com`.
+   - **Subject** or **Claims**: which jobs may log in. A claim is a name and the values it may have, for example `ascender_job_template_id` and `42`. Bind templates and organizations by ID rather than by name. With neither a subject nor a claim, every job of this Ascender may log in.
+3. Create an **Infisical Secrets Lookup (OIDC)** credential with the identity's **ID**, shown under **Details** on its page. See [Infisical Secrets Lookup (OIDC)](/user-guide/secret-management#infisical-secrets-lookup-oidc).
+
 ## Claims
 
 Every token carries the registered claims `iss`, `sub`, `aud`, `iat`, `nbf`, `exp`, and `jti`, and the claims below for whatever the job has. A claim with no value is left out. They are read from the database when the job starts; nothing the user or the playbook supplies can change them.
@@ -177,7 +191,7 @@ Project syncs, inventory syncs, and ad hoc commands get tokens too, when one of 
 
 ## Testing a credential
 
-The **Test** button of a Vault OIDC credential, and the one in the metadata step of the key icon, ask for a job template. The test logs in to Vault with a token carrying the claims a manual launch of that template by you would have, so a role bound to the template can be tried out without launching it. Only templates you can launch can be picked. The result shows the claims that were sent, which makes it easy to see why a role turned the token down. A real job carries a few more claims the test cannot know (its id, its instance group, how it was launched), so a role bound to those can pass the test and still turn a job down, or the other way round.
+The **Test** button of a Vault or Infisical OIDC credential, and the one in the metadata step of the key icon, ask for a job template. The test logs in with a token carrying the claims a manual launch of that template by you would have, so a role bound to the template can be tried out without launching it. Only templates you can launch can be picked. The result shows the claims that were sent, which makes it easy to see why a role turned the token down. A real job carries a few more claims the test cannot know (its id, its instance group, how it was launched), so a role bound to those can pass the test and still turn a job down, or the other way round.
 
 ## Signing keys
 
@@ -214,9 +228,9 @@ Stage keys only once every node runs a version of Ascender that knows staged key
 ## Security notes
 
 - A token says which job it is; what the job may do is decided by the external system. Bind the Vault roles as tightly as the job needs, by organization, template, or project.
-- The lookups use the Vault address as the audience, and the token never reaches the playbook. With **OIDC Workload Identity Token** and **Google Cloud Workload Identity Federation**, on the other hand, the playbook holds the token and can send it anywhere. A role bound to such a template trusts the content of its project, so only bind it to templates whose project you trust.
+- The lookups use the address of Vault, or of Infisical, as the audience, and the token never reaches the playbook. With **OIDC Workload Identity Token** and **Google Cloud Workload Identity Federation**, on the other hand, the playbook holds the token and can send it anywhere. A role bound to such a template trusts the content of its project, so only bind it to templates whose project you trust.
 - Tokens are signed by Ascender itself, for a job: the one running, or the one whose status is posted back to a webhook. There is no API that issues a token for arbitrary claims. The credential test signs for a template the user can launch, with the audience the user gives, and sends the token only to that address.
-- Anyone who can launch a template can get a token with its claims and an audience of their choosing, through the credential test or an **OIDC Workload Identity Token** credential of their own. Always bind the audience in the relying party (`bound_audiences` in Vault); a token meant for one system is then useless against another.
+- Anyone who can launch a template can get a token with its claims and an audience of their choosing, through the credential test or an **OIDC Workload Identity Token** credential of their own. Always bind the audience in the relying party (`bound_audiences` in Vault, the audiences of the identity's JWT Auth in Infisical); a token meant for one system is then useless against another.
 - The audience is compared as an exact string: `https://vault.example.com:8200` and `https://vault.example.com:8200/` are different audiences.
 - The token handed to a playbook is in a file, and only its path is in the environment: the environment of a play against `localhost` ends up in `ansible_env`, which is stored with the facts of the job.
 

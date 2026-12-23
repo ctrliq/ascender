@@ -1,0 +1,65 @@
+# An Infisical for developing and testing the infisical and infisical_oidc
+# credential plugins, beside the development stack. Driven from tools/
+# (README.md in this directory):
+#
+#   make infisical-start   # after make start at the top level
+#   make infisical-seed    # an admin, a project with secrets, an identity
+#   make infisical-stop
+#
+# It is a compose project of its own (ascender-infisical), so starting and
+# stopping it never touches the development stack, but its containers join
+# that stack's network (ascender; ASCENDER_NETWORK overrides it), which must
+# therefore exist first. Infisical answers on http://infisical:8080 from the
+# web and task containers, which is the URL that goes in the credential, and
+# on localhost:${INFISICAL_PORT:-8089} from the host.
+#
+# The keys below are fixed development values, as is the login seed.py makes
+# (admin@example.com / ascender-dev-infisical); the instance holds nothing
+# worth protecting. ALLOW_INTERNAL_IP_CONNECTIONS lets Infisical fetch
+# Ascender's signing keys from the web container for the OIDC variant: without
+# it Infisical refuses a JWKS URL on a private address.
+name: ascender-infisical
+
+services:
+  infisical:
+    image: docker.io/infisical/infisical:v0.167.29
+    container_name: ascender_infisical
+    hostname: infisical
+    depends_on:
+      - infisical-postgres
+      - infisical-redis
+    environment:
+      NODE_ENV: production
+      ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef
+      AUTH_SECRET: ZGV2LW9ubHktaW5maXNpY2FsLWF1dGgtc2VjcmV0ISE=
+      DB_CONNECTION_URI: postgres://infisical:infisical@infisical-postgres:5432/infisical
+      REDIS_URL: redis://infisical-redis:6379
+      SITE_URL: http://localhost:${INFISICAL_PORT:-8089}
+      HTTPS_ENABLED: "false"
+      TELEMETRY_ENABLED: "false"
+      ALLOW_INTERNAL_IP_CONNECTIONS: "true"
+    ports:
+      - "${INFISICAL_BIND:-127.0.0.1}:${INFISICAL_PORT:-8089}:8080"
+    restart: unless-stopped
+  infisical-postgres:
+    image: quay.io/sclorg/postgresql-15-c9s:latest
+    container_name: ascender_infisical_postgres
+    environment:
+      POSTGRESQL_USER: infisical
+      POSTGRESQL_DATABASE: infisical
+      POSTGRESQL_PASSWORD: infisical
+    volumes:
+      - infisical_data:/var/lib/pgsql/data
+    restart: unless-stopped
+  infisical-redis:
+    image: ghcr.io/valkey-io/valkey:9-alpine
+    container_name: ascender_infisical_redis
+    restart: unless-stopped
+
+networks:
+  default:
+    name: ${ASCENDER_NETWORK:-ascender}
+    external: true
+
+volumes:
+  infisical_data:

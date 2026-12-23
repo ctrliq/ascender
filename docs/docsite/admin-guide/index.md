@@ -18,7 +18,7 @@ These guides cover configuring, securing, scaling, and maintaining Ascender. For
 - [Authentication](authentication): overview of the supported authentication methods, including social, enterprise (SAML, OIDC, Azure AD), LDAP, Kerberos, OAuth 2 tokens, and session settings.
 - [Secret Handling and Connection Security](secret-handling): how Ascender protects secrets and connections.
 - [Security Best Practices](security-best-practices): hardening recommendations.
-- [Workload Identity](workload-identity): short-lived tokens that let jobs log in to HashiCorp Vault and cloud providers as themselves.
+- [Workload Identity](workload-identity): short-lived tokens that let jobs log in to HashiCorp Vault, Infisical and cloud providers as themselves.
 - [Policy Enforcement](policy-enforcement): check every job against your rules before it runs, with policies defined in Ascender or an Open Policy Agent server.
 
 ## Capacity and Execution
