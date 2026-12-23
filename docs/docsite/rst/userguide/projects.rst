@@ -385,6 +385,8 @@ Requirements that come from Galaxy or Automation Hub are installed once and reus
 
 The update happens much earlier in the process than the sync, so this surfaces errors and details faster and in a more logic place.
 
+If the project uses an HTTP or HTTPS Source Control URL and a credential with a username and password (or token), that credential is also used for private Git repositories in the requirements files, for both roles and collections, when they are on the same server as the project. The scheme, host name and port must all match those of the project's Source Control URL, and the credential must have access to those repositories. Write the plain URL, such as ``https://git.example.com/my-org/my-role.git``, in the requirements file; do not put a password or token in it.
+
 For more information and examples on the syntax of the ``requirements.yml`` file, refer to the `role requirements section`_ in the Ansible documentation.
 
 .. _role requirements section: https://docs.ansible.com/ansible/latest/galaxy/user_guide.html#installing-multiple-roles-from-a-file

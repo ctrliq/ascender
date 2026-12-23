@@ -99,7 +99,7 @@ def build_safe_env(env):
     Build environment dictionary, hiding potentially sensitive information
     such as passwords or keys.
     """
-    hidden_re = re.compile(r'API|TOKEN|KEY|SECRET|PASS', re.I)
+    hidden_re = re.compile(r'API|TOKEN|KEY|SECRET|PASS|GIT_CONFIG_VALUE', re.I)
     urlpass_re = re.compile(r'^.*?://[^:]+:(.*?)@.*?$')
     safe_env = dict(env)
     for k, v in safe_env.items():

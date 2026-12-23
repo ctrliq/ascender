@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import shutil
 import re
+import shlex
 import stat
 import tarfile
 import yaml
@@ -1711,7 +1712,50 @@ class RunProjectUpdate(BaseTask):
         if galaxy_server_list:
             env['ANSIBLE_GALAXY_SERVER_LIST'] = ','.join(galaxy_server_list)
 
+        self._add_git_credential_env(project_update, env)
+
         return env
+
+    @staticmethod
+    def _add_git_credential_env(project_update, env):
+        """
+        Let git authenticate to the project's own server with the project's credential, for
+        the roles and collections ansible-galaxy clones from there.
+
+        ansible-core 2.19 and later run tasks without a controlling terminal, so git cannot
+        ask for a username and password and get_password_prompts never sees the question.
+        The credential is only offered to the scheme, host and port of the project URL.
+        """
+        if not project_update.credential:
+            return
+        url_parts = urlparse.urlsplit(project_update.scm_url)
+        if url_parts.scheme not in ('http', 'https') or not url_parts.hostname:
+            return
+        # Prefer the username/password in the URL, as _build_scm_url_extra_vars does.
+        username = urlparse.unquote(url_parts.username or '') or project_update.credential.get_input('username', default='')
+        password = urlparse.unquote(url_parts.password or '') or project_update.credential.get_input('password', default='')
+        if not username:
+            return
+
+        origin = f"{url_parts.scheme}://{url_parts.netloc.rpartition('@')[2]}"
+        # Helpers configured by the user are asked first, and may hold another credential for this server. So the
+        # username is only given in this helper's answer: as credential.<url>.username it would limit their lookup.
+        # A username in the requirement's URL is kept, as it was with the prompts, and so is a password from an
+        # earlier helper that gave no username.
+        helper = (
+            '!f() { [ "$1" = get ] || return 0; '
+            f'user={shlex.quote(username)}; pass=1; '
+            'while read -r line; do case "$line" in username=?*) user= ;; password=?*) pass= ;; esac; done; '
+            '[ -z "$user" ] || printf "username=%s\\n" "$user"; '
+            '[ -z "$pass" ] || printf "password=%s\\n" "$ASCENDER_SCM_PASSWORD"; }; f'
+        )
+        env['ASCENDER_SCM_PASSWORD'] = password
+        # ASCENDER_TASK_ENV may already hold git configuration, so add to it
+        count = str(env.get('GIT_CONFIG_COUNT', ''))
+        index = int(count) if count.isdecimal() else 0
+        env[f'GIT_CONFIG_KEY_{index}'] = f'credential.{origin}.helper'
+        env[f'GIT_CONFIG_VALUE_{index}'] = helper
+        env['GIT_CONFIG_COUNT'] = str(index + 1)
 
     def _build_scm_url_extra_vars(self, project_update):
         """
