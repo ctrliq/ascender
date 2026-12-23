@@ -50,7 +50,7 @@ pyyaml>=6.0.1
 receptorctl
 social-auth-core>=5.1.0 # CVE-2026-32597; 5.x also validates Azure AD ID token signatures, OIDC sub claims and SAML AuthnRequests
 social-auth-app-django
-sqlparse>=0.6.0   # CVE-2026-59893 CVE-2026-54284 CVE-2026-71491 CVE-2026-59894; required by django
+sqlparse>=0.6.1   # CVE-2026-112307; required by django
 requests>=2.33.0 # CVE-2026-25645
 slack-sdk
 tacacs-plus
