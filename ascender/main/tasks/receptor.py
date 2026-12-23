@@ -163,9 +163,10 @@ class RemoteJobError(RuntimeError):
     pass
 
 
-def run_until_complete(node, timing_data=None, **kwargs):
+def run_until_complete(node, timing_data=None, timeout=20.0, **kwargs):
     """
     Runs an ansible-runner work_type on remote node, waits until it completes, then returns stdout.
+    Raises RemoteJobError if the work is still active after timeout seconds.
     """
     config_data = read_receptor_config()
     receptor_ctl = get_receptor_ctl(config_data)
@@ -190,7 +191,7 @@ def run_until_complete(node, timing_data=None, **kwargs):
     try:
         resultfile = receptor_ctl.get_work_results(unit_id)
 
-        while run_timing < 20.0:
+        while run_timing < timeout:
             status = receptor_ctl.simple_command(f'work status {unit_id}')
             state_name = status.get('StateName')
             if state_name not in RECEPTOR_ACTIVE_STATES:
@@ -291,7 +292,8 @@ def worker_cleanup(node_name, vargs, timeout=300.0):
     remote_command = ' '.join(args)
     logger.debug(f'Running command over receptor mesh on {node_name}: ansible-runner worker {remote_command}')
 
-    stdout = run_until_complete(node=node_name, params={"params": remote_command})
+    # Pruning a large backlog of images takes far longer than a health check does
+    stdout = run_until_complete(node=node_name, timeout=timeout, params={"params": remote_command})
 
     return stdout
 

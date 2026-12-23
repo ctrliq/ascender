@@ -369,10 +369,7 @@ def purge_old_stdout_files():
             logger.debug("Removing {}".format(os.path.join(settings.JOBOUTPUT_ROOT, f)))
 
 
-def _cleanup_images_and_files(**kwargs):
-    if settings.IS_K8S:
-        return
-    this_inst = Instance.objects.me()
+def _cleanup_local_images_and_files(this_inst, **kwargs):
     # One pass per folder prefix. glob cannot spell both in a single pattern
     # without matching far more than these folders, and a job folder left by a
     # release that used the old name still has to be swept.
@@ -386,6 +383,14 @@ def _cleanup_images_and_files(**kwargs):
                     stdout = buffer.getvalue()
             if '(changed: True)' in stdout:
                 logger.info(f'Performed local cleanup with kwargs {kwargs}, output:\n{stdout}')
+
+
+def _cleanup_images_and_files(**kwargs):
+    this_inst = Instance.objects.me()
+    # A control pod has no podman store or job folders of its own to clean, but
+    # a Kubernetes install can still have execution nodes in its mesh that do.
+    if not settings.IS_K8S:
+        _cleanup_local_images_and_files(this_inst, **kwargs)
 
     # if we are the first instance alphabetically, then run cleanup on execution nodes
     checker_instance = (
