@@ -244,7 +244,7 @@
       b.addEventListener("blur", function () { setHelp(null); });
       b.addEventListener("click", function (e) {
         e.stopPropagation();
-        if (!onButtons) return;
+        if (!onButtons && e.detail) return; // a key press has no detail
         setHelp(null); a.onClick();
       });
     });
@@ -398,7 +398,7 @@
     });
     // One finger pans and two zoom about the point between them, as d3-zoom
     // did. The mouse keeps the handlers above.
-    var fingers = {}, grip = null;
+    var fingers = {}, grip = null, panned = false;
     // The point between the fingers, and how far apart they are.
     function touch() {
       var f = Object.keys(fingers).map(function (id) { return fingers[id]; }), a = f[0], b = f[1] || a, r = self.svg.getBoundingClientRect();
@@ -406,6 +406,7 @@
     }
     function regrip() { var p = touch(); grip = p ? { x: p.x, y: p.y, d: p.d, t: self.t, moved: !!grip && grip.moved } : null; }
     this.svg.addEventListener("pointerdown", function (e) {
+      if (e.isPrimary) panned = false;
       if (e.pointerType !== "touch" || U.desktop.matches || e.target.closest("button, input, [data-wf-action-tooltip]")) return;
       // The first finger down: none can be left from before.
       if (e.isPrimary) { fingers = {}; grip = null; }
@@ -418,10 +419,12 @@
       fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
       var p = touch(), from = grip.t;
       if (!grip.moved && !grip.d && Math.abs(p.x - grip.x) + Math.abs(p.y - grip.y) < 8) return;
-      grip.moved = true;
+      grip.moved = panned = true;
       var k = grip.d ? Math.min(2, Math.max(0.1, from.k * p.d / grip.d)) : from.k;
       self.set(p.x - (grip.x - from.x) * k / from.k, p.y - (grip.y - from.y) * k / from.k, k);
     });
+    // As for the mouse, a drag is not a click on whatever it ended over.
+    this.svg.addEventListener("click", function (e) { if (panned && e.detail) e.stopPropagation(); }, true);
     ["pointerup", "pointercancel"].forEach(function (n) {
       window.addEventListener(n, function (e) { if (fingers[e.pointerId]) { delete fingers[e.pointerId]; regrip(); } });
     });
