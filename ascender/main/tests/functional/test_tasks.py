@@ -8,7 +8,13 @@ from datetime import timedelta
 from django.utils.timezone import now
 
 from ascender.main.tasks.jobs import RunJob, RunInventoryUpdate
-from ascender.main.tasks.system import execution_node_health_check, _batched_delete_inventory, _cleanup_images_and_files
+from ascender.main.tasks.system import (
+    execution_node_health_check,
+    _batched_delete_inventory,
+    _cleanup_images_and_files,
+    cleanup_images_and_files,
+    handle_removed_image,
+)
 from ascender.main.models import Host, Instance, Inventory, InventoryUpdate, Job, Project
 
 
@@ -63,6 +69,61 @@ def test_folder_cleanup_running_job(mock_job_folder, mock_me):
         job.save(update_fields=['status'])
         _cleanup_images_and_files(grace_period=0)
         assert not os.path.exists(mock_job_folder)  # job is finished and no grace period, should delete
+
+
+@pytest.mark.django_db
+class TestCleanupExecutionNodes:
+    """The pass over execution nodes, which a Kubernetes install needs as much as any other"""
+
+    @pytest.fixture
+    def control_nodes(self):
+        return [Instance.objects.create(hostname=f'control-{i}', node_type='control', node_state='ready', capacity=100) for i in (1, 2)]
+
+    @pytest.fixture
+    def execution_node(self, control_nodes):
+        return Instance.objects.create(hostname='vm-execution', node_type='execution', node_state='ready', capacity=100)
+
+    @pytest.fixture
+    def run_cleanup(self, mocker):
+        return mocker.patch('ascender.main.tasks.system.ansible_runner.cleanup.run_cleanup')
+
+    @pytest.fixture
+    def worker_cleanup(self, mocker):
+        return mocker.patch('ascender.main.tasks.system.worker_cleanup', return_value='')
+
+    @pytest.mark.parametrize('is_k8s', (True, False))
+    def test_images_are_pruned_on_execution_nodes(self, settings, control_nodes, execution_node, run_cleanup, worker_cleanup, is_k8s):
+        settings.IS_K8S = is_k8s
+        with mock.patch.object(Instance.objects, 'me', return_value=control_nodes[-1]):
+            cleanup_images_and_files()
+
+        assert worker_cleanup.call_count == 2  # one pass per job folder prefix
+        for call in worker_cleanup.call_args_list:
+            hostname, vargs = call.args
+            assert hostname == execution_node.hostname
+            assert vargs['image_prune'] is True
+        # only the local pass is pointless in a control pod
+        assert run_cleanup.called is not is_k8s
+
+    def test_removed_image_is_removed_from_execution_nodes_on_k8s(self, settings, control_nodes, execution_node, run_cleanup, worker_cleanup):
+        settings.IS_K8S = True
+        with mock.patch.object(Instance.objects, 'me', return_value=control_nodes[-1]):
+            handle_removed_image(remove_images=['quay.invalid/foo/bar'])
+
+        assert worker_cleanup.called
+        for call in worker_cleanup.call_args_list:
+            hostname, vargs = call.args
+            assert hostname == execution_node.hostname
+            assert vargs['remove_images'] == ['quay.invalid/foo/bar']
+        run_cleanup.assert_not_called()
+
+    def test_only_one_control_pod_cleans_execution_nodes(self, settings, control_nodes, execution_node, run_cleanup, worker_cleanup):
+        settings.IS_K8S = True
+        with mock.patch.object(Instance.objects, 'me', return_value=control_nodes[0]):
+            cleanup_images_and_files()
+
+        worker_cleanup.assert_not_called()
+        run_cleanup.assert_not_called()
 
 
 @pytest.mark.django_db
