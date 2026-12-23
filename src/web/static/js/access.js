@@ -223,7 +223,7 @@
             + results.map(function (it, i) {
               var on = selected.some(function (s) { return s.id === it.id; });
               return '<tr class="pf-v6-c-table__tr ascender-checkbox-list-item__cursor-default" id="list-item-' + it.id + '"><td tabindex="-1" data-label="' + esc(t('Selected')) + '" class="pf-v6-c-table__td pf-v6-c-table__check" id="check-action-item-' + it.id + '" name="' + esc(it[conf.display]) + '"><div class="pf-v6-c-check pf-m-standalone"><input id="select-' + i + '" class="pf-v6-c-check__input" aria-invalid="false" aria-label="Select row ' + i + '" type="checkbox"' + (on ? ' checked' : '') + ' data-res-row="' + i + '"></div></td>'
-                + conf.columns.map(function (c) { return '<td tabindex="-1" data-label="' + esc(c.key) + '" class="pf-v6-c-table__td" aria-label="' + esc(c.name) + '" data-cy="item-' + it.id + '-' + esc(c.name) + '">' + esc(it[c.key] === undefined || it[c.key] === null ? '' : it[c.key]) + '</td>'; }).join('') + '</tr>';
+                + conf.columns.map(function (c) { return '<td tabindex="-1" data-label="' + esc(c.name) + '" class="pf-v6-c-table__td" aria-label="' + esc(c.name) + '" data-cy="item-' + it.id + '-' + esc(c.name) + '">' + esc(it[c.key] === undefined || it[c.key] === null ? '' : it[c.key]) + '</td>'; }).join('') + '</tr>';
             }).join('') + '</tbody></table></div>';
           if (count > 5) {
             html += '<div class="pf-v6-c-pagination pf-m-bottom ascender-pagination--no-page-sizes" id="options-menu-bottom-pagination" style="--pf-v6-c-pagination__nav-page-select--c-form-control--width-chars: 2;"><nav class="pf-v6-c-pagination__nav" aria-label="' + esc(t('Pagination')) + '">'

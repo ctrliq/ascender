@@ -393,12 +393,12 @@
         g.attr('opacity', 0).transition().duration(500).attr('opacity', 1);
         return g;
       })
-      .on('mouseenter', function (e, d) { showTip(e, tipFor(d)); highlight(d); })
+      .on('mouseenter', function (e, d) { showTip(e, tipFor(d)); highlight(d); noteTap(d); })
       .on('mousemove', moveTip)
       .on('mouseleave', function () { hideTip(); highlight(null); })
       .on('click', function (e, d) {
-        if (e.defaultPrevented) return;
-        if (d.kind === 'group' && !e.shiftKey) {
+        if (e.defaultPrevented || firstTap(e, d)) return;
+        if (d.kind === 'group' && !e.shiftKey && !tapOpens(d)) {
           if (expanded[d.data.id]) delete expanded[d.data.id]; else expanded[d.data.id] = true;
           hideTip(); highlight(null);
           if (snapshot) build(snapshot);
@@ -589,9 +589,26 @@
     var b = root.getBoundingClientRect(), x = e.clientX - b.left + 14, y = e.clientY - b.top + 14;
     if (x + tooltip.offsetWidth > b.width) x = e.clientX - b.left - tooltip.offsetWidth - 14;
     if (y + tooltip.offsetHeight > b.height) y = e.clientY - b.top - tooltip.offsetHeight - 14;
-    tooltip.style.left = x + 'px'; tooltip.style.top = y + 'px';
+    var min = desktop.matches ? -Infinity : 0;
+    tooltip.style.left = Math.max(min, x) + 'px'; tooltip.style.top = Math.max(min, y) + 'px';
   }
-  function hideTip() { tooltip.hidden = true; }
+  function hideTip() { tooltip.hidden = true; tapped = null; }
+  // A finger has no hover: the first tap on a node shows its details, and
+  // a second one does what a click does. iOS may keep the first tap's click
+  // back once the details show, so the tap is noted as it enters the node.
+  var byTouch = false, tapped = null, tappedAt = 0;
+  var desktop = window.ASCENDER.ui.desktop;
+  root.addEventListener('pointerdown', function (e) { byTouch = e.pointerType === 'touch' && !desktop.matches; }, true);
+  function noteTap(d) { var k = d.kind + ':' + d.data.id; if (byTouch && tapped !== k) { tapped = k; tappedAt = Date.now(); } }
+  function firstTap(e, d) {
+    if (!byTouch) return false;
+    noteTap(d);
+    if (Date.now() - tappedAt > 300) return false;
+    showTip(e, tipFor(d)); highlight(d);
+    return true;
+  }
+  // A group with nothing to expand opens its details on the second tap.
+  function tapOpens(d) { return byTouch && (d.data.is_container_group || !(d.data.instances || []).length); }
   function jobList(jobs) {
     var sorted = jobs.slice().sort(function (a, b) { return (RUNNING[b.status] ? 1 : 0) - (RUNNING[a.status] ? 1 : 0) || b.id - a.id; });
     var shown = sorted.slice(0, 8).map(function (j) {
@@ -708,6 +725,8 @@
     if (snapshot) { build(snapshot); setTimeout(function () { fit(true); }, 900); }
   });
   $('[data-radar-legend-toggle]').addEventListener('change', function (e) { $('[data-radar-legend]', root).hidden = !e.target.checked; });
+  // On a phone the legend would cover the radar: it starts off, a tap away.
+  if (window.ASCENDER.ui.phone.matches) $('[data-radar-legend-toggle]').click();
   $('[data-radar-fit]').addEventListener('click', function () { fit(true); });
   if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(root); else window.addEventListener('resize', resize);
   setInterval(function () { if (!document.hidden) load(); }, 20000);

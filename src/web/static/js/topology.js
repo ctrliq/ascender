@@ -90,6 +90,8 @@
   legendToggle.addEventListener('change', function () {
     if (legendToggle.checked) chart.insertBefore(legend, chart.firstChild); else legend.parentNode.removeChild(legend);
   });
+  // On a phone the legend would cover the graph: it starts off, a tap away.
+  if (U.phone.matches && legendToggle.checked) legendToggle.click();
 
   // ---------------------------------------------------------------- progress
   function setProgress(pct) {
@@ -224,6 +226,12 @@
     draw();
   }
   var resizeTimer = null;
-  window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(reset, 500); });
+  // A phone's address bar sliding away resizes only the height: no redraw.
+  var drawnWidth = window.innerWidth, narrow = window.matchMedia('(max-width: 47.99rem), (hover: none)');
+  window.addEventListener('resize', function () {
+    if (narrow.matches && window.innerWidth === drawnWidth) return;
+    drawnWidth = window.innerWidth;
+    clearTimeout(resizeTimer); resizeTimer = setTimeout(reset, 500);
+  });
   reset();
 })();

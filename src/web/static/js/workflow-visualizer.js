@@ -229,15 +229,24 @@
     return '<foreignObject x="' + x + '" y="' + (Number(y) - h / 2) + '" width="52" height="' + h + '" data-wf-action-tooltip><div class="ascender-workflow-action-tooltip__contents"><div class="ascender-workflow-action-tooltip__arrow"><div class="ascender-workflow-action-tooltip__arrow-outer"></div><div class="ascender-workflow-action-tooltip__arrow-inner"></div></div><div class="ascender-workflow-action-tooltip__actions">' +
       actions.map(function (a) { return '<button type="button" class="ascender-workflow-action-tooltip-item__item" id="' + a.id + '" data-cy="' + a.id + '" aria-label="' + esc(a.label) + '" data-help="' + esc(a.help || a.label) + '">' + (IC[a.icon] || "") + "</button>"; }).join("") + "</div></div></foreignObject>";
   }
+  // Whether the last finger down was on the buttons: the tap that opens them
+  // must not press one.
+  var onButtons = true;
+  document.addEventListener("pointerdown", function (e) { onButtons = e.pointerType !== "touch" || !!(e.target.closest && e.target.closest("[data-wf-action-tooltip]")); }, true);
   function bindTooltip(fo, actions, setHelp) {
     actions.forEach(function (a) {
       var b = $("#" + a.id, fo);
       if (!b) return;
-      b.addEventListener("mouseenter", function () { setHelp(a.help || a.label); });
+      // Help appearing on a tap would make iOS hold back the click.
+      if (!TOUCH) b.addEventListener("mouseenter", function () { setHelp(a.help || a.label); });
       b.addEventListener("mouseleave", function () { setHelp(null); });
       b.addEventListener("focus", function () { setHelp(a.help || a.label); });
       b.addEventListener("blur", function () { setHelp(null); });
-      b.addEventListener("click", function (e) { e.stopPropagation(); setHelp(null); a.onClick(); });
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (!onButtons) return;
+        setHelp(null); a.onClick();
+      });
     });
   }
 
@@ -297,6 +306,46 @@
       b("caret-right", "ascender-workflow-tools__margin-left-10", t("Pan Right"), "right", "right") + "</div></div></div>";
   }
 
+  // Touch has no hover: the first tap on a node or link stands for it.
+  var TOUCH = window.matchMedia("(hover: none)").matches;
+  // Below the desktop layout the graph opens fitted to the screen, but no
+  // smaller than its names can be read; a drag shows the rest.
+  var NARROW = window.matchMedia("(max-width: 74.99rem)").matches, NARROW_MIN_SCALE = 0.55;
+  // The action buttons are drawn in the graph's own scale. For a finger they
+  // keep one size on the screen, whatever the zoom.
+  function sizeTooltip(fo, view) {
+    if (!TOUCH) return;
+    var x = Number(fo.getAttribute("x")), y = Number(fo.getAttribute("y")) + Number(fo.getAttribute("height")) / 2, s = 1.5 / view.t.k;
+    fo.setAttribute("transform", "translate(" + x + "," + y + ") scale(" + s + ") translate(" + -x + "," + -y + ")");
+  }
+  // The buttons open beside their node: the graph moves until all of them
+  // show, once the tap is over, or its click would land on one of them.
+  function placeTooltip(fo, view) {
+    if (!TOUCH) return;
+    dropTooltips(view, fo.parentNode);
+    sizeTooltip(fo, view);
+    setTimeout(function () {
+      if (!fo.isConnected) return;
+      var r = fo.getBoundingClientRect(), s = view.svg.getBoundingClientRect();
+      var dx = Math.max(s.left + 8 - r.left, Math.min(0, s.right - 8 - r.right)), dy = r.top < s.top + 8 ? s.top + 8 - r.top : Math.min(0, s.bottom - 8 - r.bottom);
+      if (dx || dy) { view.movedAt = Date.now(); view.set(view.t.x + dx, view.t.y + dy, view.t.k); }
+    }, 100);
+  }
+  function dropTooltips(view, keep) {
+    $$("[data-wf-action-tooltip]", view.g).forEach(function (fo) { if (fo.parentNode !== keep) fo.remove(); });
+  }
+  function openTooltip(gEl, view, actions, x, y, setHelp) {
+    // On touch they stay until another tap, which may enter the node again.
+    if (TOUCH && $("[data-wf-action-tooltip]", gEl)) return;
+    gEl.insertAdjacentHTML("beforeend", tooltipHTML(actions, x, y));
+    placeTooltip(gEl.lastChild, view);
+    bindTooltip(gEl.lastChild, actions, setHelp);
+  }
+  // The graph moving out from under a finger is not the finger leaving.
+  function closeTooltip(gEl, view) {
+    if (view.movedAt && Date.now() - view.movedAt < 300) return;
+    var tt = $("[data-wf-action-tooltip]", gEl); if (tt) tt.remove();
+  }
   // GraphView owns the svg, the help box and the legend/tools panel, and
   // implements d3-zoom's pan and zoom (scale extent 0.1 to 2) by hand.
   function GraphView(container, opts) {
@@ -347,6 +396,35 @@
       }
       drag = null;
     });
+    // One finger pans and two zoom about the point between them, as d3-zoom
+    // did. The mouse keeps the handlers above.
+    var fingers = {}, grip = null;
+    // The point between the fingers, and how far apart they are.
+    function touch() {
+      var f = Object.keys(fingers).map(function (id) { return fingers[id]; }), a = f[0], b = f[1] || a, r = self.svg.getBoundingClientRect();
+      return a && { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top, d: Math.hypot(a.x - b.x, a.y - b.y) };
+    }
+    function regrip() { var p = touch(); grip = p ? { x: p.x, y: p.y, d: p.d, t: self.t, moved: !!grip && grip.moved } : null; }
+    this.svg.addEventListener("pointerdown", function (e) {
+      if (e.pointerType !== "touch" || U.desktop.matches || e.target.closest("button, input, [data-wf-action-tooltip]")) return;
+      // The first finger down: none can be left from before.
+      if (e.isPrimary) { fingers = {}; grip = null; }
+      dropTooltips(self, e.target.closest('[id^="node-"], [id^="link-"]'));
+      fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      regrip();
+    });
+    window.addEventListener("pointermove", function (e) {
+      if (!fingers[e.pointerId] || !grip) return;
+      fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var p = touch(), from = grip.t;
+      if (!grip.moved && !grip.d && Math.abs(p.x - grip.x) + Math.abs(p.y - grip.y) < 8) return;
+      grip.moved = true;
+      var k = grip.d ? Math.min(2, Math.max(0.1, from.k * p.d / grip.d)) : from.k;
+      self.set(p.x - (grip.x - from.x) * k / from.k, p.y - (grip.y - from.y) * k / from.k, k);
+    });
+    ["pointerup", "pointercancel"].forEach(function (n) {
+      window.addEventListener(n, function (e) { if (fingers[e.pointerId]) { delete fingers[e.pointerId]; regrip(); } });
+    });
     this.panel.addEventListener("click", function (e) {
       var b = e.target.closest("[data-wf-tool]");
       if (b) { self.tool(b.getAttribute("data-wf-tool")); return; }
@@ -361,6 +439,7 @@
     this.g.setAttribute("transform", "translate(" + this.t.x + "," + this.t.y + ") scale(" + this.t.k + ")");
     var s = $("#zoom-slider", this.panel);
     if (s) s.value = this.t.k * 100;
+    $$("[data-wf-action-tooltip]", this.g).forEach(function (fo) { sizeTooltip(fo, this); }, this);
   };
   GraphView.prototype.set = function (x, y, k) { this.t = { x: x, y: y, k: k }; this.apply(); };
   GraphView.prototype.zoomAbout = function (px, py, k) {
@@ -370,14 +449,14 @@
   };
   GraphView.prototype.rect = function () { var r = this.svg.getBoundingClientRect(); return { width: r.width, height: r.height }; };
   // getScaleAndOffsetToFit
-  GraphView.prototype.fit = function () {
+  GraphView.prototype.fit = function (minScale) {
     var k0 = this.t.k, gr = this.g.getBoundingClientRect(), bb = this.g.getBBox(), sr = this.rect();
     var gh = gr.height / k0, gw = gr.width / k0 + C.rootW;
     var lower = Math.min(sr.height / gh, sr.width / gw), k, y;
     if (!isFinite(lower)) lower = 1;
     if (lower < 0.1 || lower > 2) { k = lower < 0.1 ? 0.1 : 2; y = sr.height / 2 - (C.nodeH * k) / 2; }
     else { k = Math.floor(lower * 1000) / 1000; y = (sr.height - gh * k) / 2 - (bb.y / k0) * k; }
-    this.set(0, y, k);
+    if (k < minScale) this.set(8, (sr.height - C.nodeH * minScale) / 2, minScale); else this.set(0, y, k);
   };
   // getTranslatePointsForZoom
   GraphView.prototype.zoomTo = function (k) {
@@ -478,9 +557,10 @@
       }
       // VisualizerGraph fitted on mount, before the node positions existed,
       // so it measured an empty group and opened at the 2x zoom limit.
-      if (mounting) view.fit();
+      if (mounting && !NARROW) view.fit();
       pos = layoutGraph(S.nodes.filter(function (n) { return !n.isDeleted; }), S.links);
       drawGraph();
+      if (mounting && NARROW) view.fit(NARROW_MIN_SCALE);
       view.showLegend = S.showLegend; view.showTools = S.showTools; view.renderPanel();
     }
 
@@ -535,13 +615,12 @@
         var actions = link.source.id === 1 ? [add] : [add,
           { id: "link-edit", label: t("Edit this link"), icon: "pencil-alt", onClick: function () { linkModal(t("Edit Link"), link, function (type, cond) { updateLink(link, type, cond); }); } },
           { id: "link-delete", label: t("Delete this link"), icon: "trash-alt", onClick: function () { linkDeleteModal(link); } }];
-        gEl.insertAdjacentHTML("beforeend", tooltipHTML(actions, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2));
-        bindTooltip(gEl.lastChild, actions, setHelp);
+        openTooltip(gEl, view, actions, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2, setHelp);
       });
       gEl.addEventListener("mouseleave", function () {
         gEl.parentNode.insertBefore(gEl, gEl.parentNode.firstChild);
         bgPoly.setAttribute("opacity", "0");
-        var tt = $("[data-wf-action-tooltip]", gEl); if (tt) tt.remove();
+        closeTooltip(gEl, view);
       });
       overlay.addEventListener("mouseenter", function () { setHelp(linkHelpHTML(link)); });
       overlay.addEventListener("mouseleave", function () { setHelp(null); });
@@ -574,13 +653,12 @@
           { id: "node-edit", label: t("Edit this node"), icon: "pencil-alt", onClick: function () { withNodeDetails(node, function (n) { nodeWizard({ title: t("Edit Node"), askLinkType: false, node: n }); }); } },
           { id: "node-link", label: t("Link to an available node"), icon: "link", onClick: function () { selectSourceForLinking(node); } },
           { id: "node-delete", label: t("Delete this node"), icon: "trash-alt", onClick: function () { nodeDeleteModal(node); } }];
-        gEl.insertAdjacentHTML("beforeend", tooltipHTML(actions, C.nodeW, C.nodeH / 2));
-        bindTooltip(gEl.lastChild, actions, setHelp);
+        openTooltip(gEl, view, actions, C.nodeW, C.nodeH / 2, setHelp);
       });
       gEl.addEventListener("mouseleave", function () {
         hoverStroke(false);
         if (S.addingLink) setHelp(null);
-        var tt = $("[data-wf-action-tooltip]", gEl); if (tt) tt.remove();
+        closeTooltip(gEl, view);
       });
       body.addEventListener("mouseenter", function () { if (!S.addingLink) setHelp(nodeHelpHTML(node)); });
       body.addEventListener("mouseleave", function () { if (!S.addingLink) setHelp(null); });
@@ -599,10 +677,9 @@
         if (readOnly || S.addingLink) return;
         var d = $(".ascender-workflow-start-node__div", gEl);
         var actions = [{ id: "node-add", label: t("Add a new node"), icon: "plus", onClick: function () { startAddNode(1); } }];
-        gEl.insertAdjacentHTML("beforeend", tooltipHTML(actions, d.offsetWidth, d.offsetHeight / 2 + 10));
-        bindTooltip(gEl.lastChild, actions, setHelp);
+        openTooltip(gEl, view, actions, d.offsetWidth, d.offsetHeight / 2 + 10, setHelp);
       });
-      gEl.addEventListener("mouseleave", function () { var tt = $("[data-wf-action-tooltip]", gEl); if (tt) tt.remove(); });
+      gEl.addEventListener("mouseleave", function () { closeTooltip(gEl, view); });
     }
 
     // ------------------------------------------------------------ reducer
@@ -986,7 +1063,7 @@
       }
       var title = o.title;
       function wizTitle() { return v.nodeResource ? title + " | " + v.nodeResource.name : title; }
-      var m = el('<div class="pf-v6-c-backdrop" data-wf-modal><div class="pf-v6-l-bullseye"><div role="dialog" aria-label="' + esc(title) + '" aria-modal="true" class="pf-v6-c-modal-box pf-m-lg"><div class="pf-v6-c-wizard ascender-wizard ascender-node-modal__overflow-scroll"><div class="pf-v6-c-wizard__header"><div class="pf-v6-c-wizard__close"><button aria-label="Close" class="pf-v6-c-button pf-m-plain" type="button" data-wf-close><span class="pf-v6-c-button__icon">' + ((IC.close || IC.times) || "") + '</span></button></div><div class="pf-v6-c-wizard__title"><h2 class="pf-v6-c-wizard__title-text" data-wf-title></h2></div></div><div class="pf-v6-c-wizard__outer-wrap"><div class="pf-v6-c-wizard__inner-wrap"><nav class="pf-v6-c-wizard__nav" aria-label="Wizard steps"><ol class="pf-v6-c-wizard__nav-list" role="list" data-wf-nav></ol></nav><div tabindex="-1" class="pf-v6-c-wizard__main"><div class="pf-v6-c-wizard__main-body" data-wf-step></div></div></div><footer class="pf-v6-c-wizard__footer" data-wf-footer></footer></div></div></div></div></div>');
+      var m = el('<div class="pf-v6-c-backdrop" data-wf-modal><div class="pf-v6-l-bullseye"><div role="dialog" aria-label="' + esc(title) + '" aria-modal="true" class="pf-v6-c-modal-box pf-m-lg"><div class="pf-v6-c-wizard ascender-wizard ascender-node-modal__overflow-scroll"><div class="pf-v6-c-wizard__header"><div class="pf-v6-c-wizard__close"><button aria-label="Close" class="pf-v6-c-button pf-m-plain" type="button" data-wf-close><span class="pf-v6-c-button__icon">' + ((IC.close || IC.times) || "") + '</span></button></div><div class="pf-v6-c-wizard__title"><h2 class="pf-v6-c-wizard__title-text" data-wf-title></h2></div></div><button class="pf-v6-c-wizard__toggle" aria-expanded="false" type="button"><span class="pf-v6-c-wizard__toggle-list" data-wf-wizard-toggle></span><span class="pf-v6-c-wizard__toggle-icon">' + (window.ASCENDER.icons.angleRight || "") + '</span></button><div class="pf-v6-c-wizard__outer-wrap"><div class="pf-v6-c-wizard__inner-wrap"><nav class="pf-v6-c-wizard__nav" aria-label="Wizard steps"><ol class="pf-v6-c-wizard__nav-list" role="list" data-wf-nav></ol></nav><div tabindex="-1" class="pf-v6-c-wizard__main"><div class="pf-v6-c-wizard__main-body" data-wf-step></div></div></div><footer class="pf-v6-c-wizard__footer" data-wf-footer></footer></div></div></div></div></div>');
       var root2 = $("#ascender-modal-root") || document.body;
       root2.appendChild(m); openModals.push(m); document.body.classList.add("pf-v6-c-backdrop__open");
       $("[data-wf-close]", m).focus();
@@ -999,6 +1076,7 @@
         if (current >= s.length) current = s.length - 1;
         $("[data-wf-title]", m).textContent = wizTitle();
         var blocked = false;
+        $("[data-wf-wizard-toggle]", m).innerHTML = '<span class="pf-v6-c-wizard__toggle-list-item"><span class="pf-v6-c-wizard__toggle-num">' + (current + 1) + "</span> " + esc(s[current].name) + "</span>";
         $("[data-wf-nav]", m).innerHTML = s.map(function (st, i) {
           var dis = blocked && i !== current;
           if (st.enableNext === false) blocked = true;
@@ -1531,6 +1609,9 @@
       h += "</div></foreignObject>" + (nodeTemplate(n) || job || prior ? typeLetterHTML(n) : "") + "</g>";
       return h;
     }
+    // The node whose help a tap brought up, and when: the page redraws while
+    // the job runs, and the node under the finger is entered again.
+    var helped = null, entered = 0;
     function draw() {
       var h = "";
       S.links.forEach(function (l) {
@@ -1551,9 +1632,11 @@
       S.nodes.forEach(function (n) {
         var gEl = n.id > 1 && $("#node-" + n.id, view.g);
         if (!gEl) return;
-        gEl.addEventListener("mouseenter", function () { view.setHelp(nodeHelpHTML(n)); });
-        gEl.addEventListener("mouseleave", function () { view.setHelp(null); });
+        gEl.addEventListener("mouseenter", function () { if (helped !== n.id) { helped = n.id; entered = Date.now(); } view.setHelp(nodeHelpHTML(n)); });
+        gEl.addEventListener("mouseleave", function () { helped = null; view.setHelp(null); });
         gEl.addEventListener("click", function () {
+          // The tap that brings up the help is not the one that opens the job.
+          if (TOUCH && Date.now() - entered < 300) return;
           var job = nodeJob(n), o = n.originalNodeObject || {};
           var fj = o.summary_fields && o.summary_fields.forced_success_job;
           if (job) location.href = job.type === "workflow_approval" ? "/workflow_approvals/" + job.id + "/details" : "/jobs/" + (SEG[job.type] || "playbook") + "/" + job.id + "/details";
@@ -1579,7 +1662,7 @@
         else if (S.nodes.some(function (n) { return n.id > 1 && n.originalNodeObject && n.originalNodeObject.prior_run_succeeded; })) {
           focus = S.nodes.filter(function (n) { return n.id > 1 && pos[n.id] && !(n.originalNodeObject && n.originalNodeObject.prior_run_succeeded); })[0] || null;
         }
-        if (focus) focusOn(focus); else view.fit();
+        if (focus) focusOn(focus); else view.fit(NARROW ? NARROW_MIN_SCALE : 0);
         positioned = true;
         view.g.style.opacity = "1";
         toggles();

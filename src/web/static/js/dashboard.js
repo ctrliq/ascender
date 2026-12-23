@@ -170,9 +170,9 @@
     svg.selectAll('.y-axis .tick text').attr('x', -5).style('fill', textColor).style('font-size', '0.875rem');
     svg.append('text').attr('transform', 'rotate(-90)').attr('y', 0 - margin.left).attr('x', 0 - height / 2).attr('dy', '1em')
       .style('text-anchor', 'middle').style('fill', textColor).style('font-size', '0.9375rem').text(t('Job Runs'));
-    var maxTicks = Math.round(formatted.length / (formatted.length / 2));
-    var ticks = formatted.map(function (d) { return d.DATE; });
-    if (formatted.length === 31) ticks = formatted.map(function (d, i) { return i % maxTicks === 0 ? d.DATE : undefined; }).filter(Boolean);
+    // On a phone, only as many dates as have room beside each other.
+    var every = width < 500 ? Math.ceil(formatted.length / Math.max(1, Math.floor(width / 48))) : formatted.length === 31 ? 2 : 1;
+    var ticks = formatted.map(function (d) { return d.DATE; }).filter(function (_d, i) { return i % every === 0; });
     svg.select('.domain').attr('stroke', gridColor);
     svg.append('g').attr('class', 'x-axis').attr('transform', 'translate(0, ' + height + ')')
       .call(d3.axisBottom(x).tickValues(ticks).tickSize(-height).tickFormat(d3.timeFormat('%-m/%-d')))

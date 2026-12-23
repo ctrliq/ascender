@@ -80,6 +80,21 @@ drives everything (`make help`); binaries go to `bin/`.
 - Template whitespace follows JSX: a line break between tags or actions
   renders as nothing, so a space that must render goes on the same line
   (`</b> <i>`). See `review-docs/ARCHITECTURE.md`, "Template layout".
+- Every UI change must also work on a phone. Pages built from the shared
+  partials (`search_toolbar`, `sort_th`, `pagination_bottom`, `detail`,
+  `form_field`, `form_actions`) mostly do already; a new kind of screen needs
+  its own phone layout.
+  - Tables are `pf-m-grid-md`, and each data cell has a `data-label` with
+    the translated column name (not the field's key), in rows built by
+    scripts too: on a phone it is the value's only label.
+  - Rows of controls wrap. No fixed widths, and nothing that only hover shows.
+  - Phone and tablet rules go in `web/static/css/mobile.css`, inside a media
+    query (below 48rem for phones, below 75rem for tablets too), so the
+    desktop layout does not change. Scripts use `ASCENDER.ui.phone.matches`
+    and `ASCENDER.ui.desktop.matches` (75rem and a mouse, so a tablet is
+    neither). A renamed class or `data-` attribute is renamed there too.
+  - Look at the page at 320, 390, 768 and 1440 pixels wide, with its menus and
+    dialogs open. After a PatternFly upgrade, look at every kind of page.
 - Never write to the old application's database; develop against `ascender`
   in the `ascender_postgres` container.
 - A change in behaviour updates the doc in `docs/` that describes it. The
