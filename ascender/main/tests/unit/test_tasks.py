@@ -1796,11 +1796,19 @@ class TestProjectUpdateCredentials(TestJobExecution):
             assert result.returncode != 0
             assert 'password=' not in result.stdout
 
-    def test_git_credential_helper_of_the_user_comes_first(self, project_update, execution_environment, private_data_dir, settings, mock_me):
+    @pytest.mark.parametrize(
+        'helper, username',
+        [
+            ('store --file={store}', 'deploy'),
+            # gives no username, so the project's is used with it
+            ('!f() {{ echo password=token; }}; f', 'bob'),
+        ],
+    )
+    def test_git_credential_helper_of_the_user_comes_first(self, project_update, execution_environment, private_data_dir, settings, mock_me, helper, username):
         store = os.path.join(private_data_dir, 'store')
         with open(store, 'w') as f:
             f.write('https://deploy:token@git.example.com\n')
-        settings.ASCENDER_TASK_ENV = {'GIT_CONFIG_COUNT': 1, 'GIT_CONFIG_KEY_0': 'credential.helper', 'GIT_CONFIG_VALUE_0': f'store --file={store}'}
+        settings.ASCENDER_TASK_ENV = {'GIT_CONFIG_COUNT': 1, 'GIT_CONFIG_KEY_0': 'credential.helper', 'GIT_CONFIG_VALUE_0': helper.format(store=store)}
         env = self.build_git_env(project_update, execution_environment, private_data_dir, 'https://git.example.com/r.git', username='bob', password='secret')
 
         git_env = {'PATH': os.environ['PATH'], 'HOME': private_data_dir, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_TERMINAL_PROMPT': '0'}
@@ -1808,7 +1816,7 @@ class TestProjectUpdateCredentials(TestJobExecution):
         result = subprocess.run(
             ['git', 'credential', 'fill'], input='url=https://git.example.com/role.git\n\n', env=git_env, capture_output=True, text=True, check=True
         )
-        assert 'username=deploy' in result.stdout.splitlines()
+        assert f'username={username}' in result.stdout.splitlines()
         assert 'password=token' in result.stdout.splitlines()
 
 

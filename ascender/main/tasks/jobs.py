@@ -1740,13 +1740,14 @@ class RunProjectUpdate(BaseTask):
         origin = f"{url_parts.scheme}://{url_parts.netloc.rpartition('@')[2]}"
         # Helpers configured by the user are asked first, and may hold another credential for this server. So the
         # username is only given in this helper's answer: as credential.<url>.username it would limit their lookup.
-        # A username in the requirement's URL is kept, as it was with the prompts.
+        # A username in the requirement's URL is kept, as it was with the prompts, and so is a password from an
+        # earlier helper that gave no username.
         helper = (
             '!f() { [ "$1" = get ] || return 0; '
-            f'user={shlex.quote(username)}; '
-            'while read -r line; do case "$line" in username=?*) user= ;; esac; done; '
+            f'user={shlex.quote(username)}; pass=1; '
+            'while read -r line; do case "$line" in username=?*) user= ;; password=?*) pass= ;; esac; done; '
             '[ -z "$user" ] || printf "username=%s\\n" "$user"; '
-            'printf "password=%s\\n" "$ASCENDER_SCM_PASSWORD"; }; f'
+            '[ -z "$pass" ] || printf "password=%s\\n" "$ASCENDER_SCM_PASSWORD"; }; f'
         )
         env['ASCENDER_SCM_PASSWORD'] = password
         # ASCENDER_TASK_ENV may already hold git configuration, so add to it
