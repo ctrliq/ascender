@@ -81,7 +81,8 @@ job runs. It will populate the cache id set by the last "check" type update.
 Installed roles and collections are also kept for reuse across project revisions in
 a folder keyed by a SHA256 of the requirements files, the project's `ansible.cfg`,
 the organization's Galaxy credentials (URL, auth URL and token, the latter two only as
-a fingerprint), the `GALAXY_TASK_ENV`, `ASCENDER_TASK_ENV` and `GALAXY_IGNORE_CERTS` settings and the latest
+a fingerprint), the `GALAXY_TASK_ENV`, `ASCENDER_TASK_ENV` and `GALAXY_IGNORE_CERTS` settings, the
+execution environment's collections when they are used (see below) and the latest
 refresh (see below):
 
 ```
@@ -116,6 +117,41 @@ is published there after a successful update.
 - Up to 10 requirements caches are kept per project. The least recently used are evicted,
   except one that a kept revision still relies on. A revision whose requirements cache is
   gone is treated as uncached, so the next job sync installs again.
+
+### Collections from the Execution Environment
+
+Project updates always run in the control plane execution environment, whatever
+execution environment a job uses. By default `ansible-galaxy` looks only at the
+project's cache folder, so every collection in the requirements is installed there,
+even one the execution environment already ships. That keeps the cache complete for
+jobs in any execution environment.
+
+The **Use Collections from the Execution Environment** setting
+(`ASCENDER_COLLECTIONS_FROM_EE`, off by default) adds the control plane execution
+environment's `/usr/share/ansible/collections` to the path `ansible-galaxy` reads.
+A requirement that a collection there satisfies is skipped, and only the rest are
+installed into the cache. When the execution environment ships everything, the
+install step reports "Nothing to do". When the requirements list a collection from
+git, a URL, a file or a directory, the setting does not apply to that project and all
+its collections are installed.
+
+Turn it on only when this holds:
+
+- Every execution environment that runs jobs or SCM inventory updates from these
+  projects ships the collections the control plane execution environment ships, in
+  versions that satisfy the requirements. The cache no longer holds them, so a job in
+  an execution environment without one fails, and a job in one with an older version
+  runs with that version.
+- An unpinned requirement stays at the version the control plane execution
+  environment ships, even on a refresh. A requirement pinned to another version is
+  still installed from Galaxy.
+
+The collections installed in that folder (their `MANIFEST.json` or `galaxy.yml`)
+are part of the requirements cache key while the setting is on, so a new control
+plane execution environment with other collections or versions installs afresh. That,
+and a change of the setting itself, takes effect at the next project update. Start an
+update yourself after either change, so that every node installs afresh and not only
+the one that runs the update.
 
 ### Galaxy Server Selection
 
