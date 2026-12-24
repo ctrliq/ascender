@@ -48,6 +48,7 @@ function MiscSystemEdit() {
         'ORG_ADMINS_CAN_SEE_ALL_USERS',
         'ASCENDER_HIDE_SYSTEM_ROLES_FROM_ACCESS',
         'AWS_SECRETS_MANAGER_ALLOW_DEFAULT_CREDENTIALS',
+        'AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY',
         'REMOTE_HOST_HEADERS',
         'ASCENDER_URL_BASE',
         'WORKLOAD_IDENTITY_ENABLED',
@@ -220,6 +221,10 @@ function MiscSystemEdit() {
                 <BooleanField
                   name="AWS_SECRETS_MANAGER_ALLOW_DEFAULT_CREDENTIALS"
                   config={system.AWS_SECRETS_MANAGER_ALLOW_DEFAULT_CREDENTIALS}
+                />
+                <BooleanField
+                  name="AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY"
+                  config={system.AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY}
                 />
                 <ObjectField
                   name="REMOTE_HOST_HEADERS"

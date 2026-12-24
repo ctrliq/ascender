@@ -184,6 +184,49 @@ def test_keyless_aws_secretsmanager_input_source(post, alice, credentialtype_ssh
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize('allow_managed_identity', [False, True], ids=['off', 'on'])
+def test_secretless_azure_kv_input_source(post, alice, credentialtype_ssh, allow_managed_identity):
+    """The path a job takes. A user with no other rights links an Azure Key Vault lookup without a Client Secret to a
+    credential of their own; resolving it may use the controller's Azure identity only when the setting allows it."""
+    from ascender.main.credential_plugins.azure_kv import ManagedIdentityNotAllowed
+
+    akv = CredentialType.defaults['azure_kv']()
+    akv.save()
+    credential_list = reverse('api:credential_list')
+    lookup = post(
+        credential_list,
+        {'credential_type': akv.pk, 'name': 'lookup', 'user': alice.pk, 'inputs': {'url': 'https://example.vault.azure.net'}},
+        alice,
+        expect=201,
+    )
+    target = post(
+        credential_list, {'credential_type': credentialtype_ssh.pk, 'name': 'machine', 'user': alice.pk, 'inputs': {'username': 'alice'}}, alice, expect=201
+    )
+    params = {
+        'target_credential': target.data['id'],
+        'source_credential': lookup.data['id'],
+        'input_field_name': 'password',
+        'metadata': {'secret_field': 'foo'},
+    }
+    post(reverse('api:credential_input_source_list'), params, alice, expect=201)
+
+    # see test_keyless_aws_secretsmanager_input_source for why _get_dynamic_input is called directly
+    machine = Credential.objects.get(pk=target.data['id'])
+    with (
+        override_settings(AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY=allow_managed_identity),
+        mock.patch('azure.identity.ManagedIdentityCredential') as mic,
+        mock.patch('azure.keyvault.secrets.SecretClient') as sc,
+    ):
+        sc.return_value.get_secret.return_value.value = 'sentinel'
+        if allow_managed_identity:
+            assert machine._get_dynamic_input('password') == 'sentinel'
+        else:
+            with pytest.raises(ManagedIdentityNotAllowed):
+                machine._get_dynamic_input('password')
+    assert mic.called is allow_managed_identity
+
+
+@pytest.mark.django_db
 def test_input_source_detail_rbac(get, post, patch, delete, admin, alice, vault_credential, external_credential, other_external_credential):
     sublist_url = reverse('api:credential_input_source_sublist', kwargs={'pk': vault_credential.pk})
     params = {
