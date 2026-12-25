@@ -102,7 +102,7 @@ a JSON object with a `type` and an `id`:
 | `job`, `project_update`, `inventory_update`, `ad_hoc_command`, `workflow_job` | a task was created | runs its main loop now |
 | `cancel` | a running task was canceled | cancels the task if it runs it |
 | `health_check` | a health check of an instance was requested | runs the execution node health check |
-| `remove_images` | no execution environment uses an image any more | removes the image from this node and, on the node chosen to clean them, from the execution nodes |
+| `remove_images` | no execution environment uses an image any more | removes the image from this node (except on Kubernetes) and, on the node chosen to clean them, from the execution nodes |
 
 Every task process listens on the channel, so every notification reaches
 every task process: there are no per-node queues, and no distinction between
@@ -298,7 +298,7 @@ Periodic tasks
 | Cancel flag poll | every 5 seconds | every task process, for the tasks it runs | `runCancelPoll` in `dispatcher.go` |
 | Job monitor sweep | every 30 seconds | every task process | `runMonitorSweep` in `monitor.go` |
 | Removal of deprovisioned instances | every minute | every task process | `runDeprovisionReaper` in `dispatcher.go` |
-| Cleanup of job folders and images | 2 minutes after start, then every 3 hours; not on Kubernetes | every task process for its node; one for the execution nodes | `runCleanupPaths` in `cleanup_paths.go`, `cleanup_images.go`, `cleanup_remote.go` |
+| Cleanup of job folders and images | 2 minutes after start, then every 3 hours | every task process for its node, except on Kubernetes; one for the execution nodes | `runCleanupPaths` in `cleanup_paths.go`, `cleanup_images.go`, `cleanup_remote.go` |
 | Host metric cleanup and monthly summary | offered a minute after start, then every 3.5 and 4 hours | every task process | `runHostMetricTasks` in `host_metrics.go` |
 | Policy decision pruning (`POLICY_DECISION_RETENTION_DAYS`) | 2 minutes after start, then every 6 hours | every task process | `runPolicyPrune` in `policy.go` |
 | Receptor configuration | every 60 seconds, on Kubernetes only | every task process | `runReceptorConfig` in `receptor_config.go` |
@@ -381,12 +381,15 @@ crash or a kill stays until the periodic cleanup (`cleanupImagesAndFiles` in
 are removed, except those of tasks this node still runs. Dangling images are
 pruned with the container runtime. One control node also has each execution
 node run the same cleanup with `ansible-runner worker cleanup` over the mesh.
-No folders are removed when `ASCENDER_CLEANUP_PATHS` is off, and nothing is
-cleaned on Kubernetes.
+Nodes are cleaned one after another, and a command still running after 300
+seconds is given up on. No folders are removed when `ASCENDER_CLEANUP_PATHS`
+is off. On Kubernetes a control pod has nothing of its own to clean, so only
+the execution nodes are cleaned.
 
 When no execution environment uses an image any more, the API sends a
 `remove_images` notification and every task process removes the image from
-its node; the execution nodes are told to remove it too.
+its node (except on Kubernetes); the execution nodes are told to remove it
+too.
 
 ### Host metrics
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -18,7 +19,13 @@ import (
 // worker cleanup` over the mesh (worker_cleanup): one per folder prefix,
 // each pruning dangling images too, with the arguments
 // get_cleanup_task_kwargs gave that node. The same nodes are told to untag
-// the image of a deleted execution environment (handle_removed_image).
+// the image of a deleted execution environment (handle_removed_image). This
+// half runs on Kubernetes too, whose mesh can have execution nodes outside
+// the cluster.
+
+// workerCleanupTimeout is worker_cleanup's timeout: pruning a large backlog
+// of images takes far longer than a health check does.
+const workerCleanupTimeout = 300 * time.Second
 
 // workerCleanupArgs is the vargs get_cleanup_task_kwargs returns, in the
 // order _convert_args_to_cli writes them.
@@ -139,7 +146,7 @@ func (d *Dispatcher) cleanupExecutionNodes(ctx context.Context, cmds func(ctx co
 		for _, a := range list {
 			params := a.params()
 			d.Log.DebugContext(ctx, fmt.Sprintf("Running command over receptor mesh on %s: ansible-runner worker %s", node, params))
-			stdout, err := rc.RunUntilComplete(ctx, node, map[string]string{"params": params}, release, nil)
+			stdout, err := rc.RunUntilComplete(ctx, node, map[string]string{"params": params}, workerCleanupTimeout, release, nil)
 			if err != nil {
 				if ctx.Err() != nil {
 					return
