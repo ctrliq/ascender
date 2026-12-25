@@ -139,55 +139,56 @@ type playbookStart int
 
 const (
 	startOther playbookStart = iota // neither of the below, or nothing
-	startList                       // a block list, as a playbook is
+	startList                       // a list, as a playbook is
 	startVault                      // a vault-encrypted file
 )
 
 // readPlaybookStart reads what the file starts as: vault-encrypted when its
-// first line starts with "$ANSIBLE_VAULT;", else a list when the first line
-// that says anything (not blank, a comment, a % directive or the "---" that
-// starts a document) starts with a dash and whitespace, or is a dash. A
-// byte order mark before the first line is passed over.
+// first line starts with "$ANSIBLE_VAULT;", else a list when the first word
+// that says anything is a dash or starts with "[" (a flow list). Blank
+// lines, comments, % directives, the "---" that starts a document, and the
+// tag ("!!seq") and anchor ("&plays") a list may have before it are passed
+// over, as is a byte order mark before the first line.
 func readPlaybookStart(t *pyTextReader) playbookStart {
-	for first := true; ; first = false {
-		r, ok := t.next()
-		// The vault header is only one at the very start of the file.
-		atStart := first
-		if first && r == '\ufeff' {
+	r, ok := t.next()
+	// The vault header is only one at the very start of the file.
+	atStart := true
+	if r == '\ufeff' {
+		atStart = false
+		r, ok = t.next()
+	}
+	for lineStart := true; ok; {
+		if r == '\n' || pystr.IsSpace(r) {
+			lineStart = lineStart || r == '\n'
 			atStart = false
 			r, ok = t.next()
+			continue
 		}
-		for ok && r != '\n' && pystr.IsSpace(r) {
-			atStart = false
-			r, ok = t.next()
+		// The word, or as much of its start as tells what it is.
+		var buf []rune
+		for ; ok && !pystr.IsSpace(r); r, ok = t.next() {
+			if len(buf) < len(vaultHeader) {
+				buf = append(buf, r)
+			}
 		}
-		var start []rune
-		for ok && r != '\n' && len(start) < len(vaultHeader) {
-			start = append(start, r)
-			r, ok = t.next()
-		}
-		dashes := 0
-		for dashes < len(start) && start[dashes] == '-' {
-			dashes++
-		}
-		dashesOnly := dashes == len(start) || pystr.IsSpace(start[dashes])
+		word := string(buf)
 		switch {
-		case atStart && string(start) == vaultHeader:
+		case atStart && word == vaultHeader:
 			return startVault
-		case dashes == 1 && dashesOnly:
+		case word == "-", word[0] == '[':
 			return startList
-		case len(start) == 0, start[0] == '#', start[0] == '%', dashes == 3 && dashesOnly:
-			// Says nothing yet: on to the next line.
+		case word[0] == '!', word[0] == '&':
+			// What it belongs to follows, on this line or a later one.
+		case word[0] == '#', lineStart && (word[0] == '%' || word == "---"):
+			for ok && r != '\n' {
+				r, ok = t.next()
+			}
 		default:
 			return startOther
 		}
-		for ok && r != '\n' {
-			r, ok = t.next()
-		}
-		if !ok {
-			return startOther
-		}
+		lineStart, atStart = false, false
 	}
+	return startOther
 }
 
 // playbookKeyPrefix reports whether s is one of playbookKeys, and whether
