@@ -52,8 +52,14 @@
     if (!placed) out.push(op + name);
     return join(out);
   }
-  // A name with a comma, or that starts with an operator, has no exact pattern.
-  function writable(name) { return !/^[!&~@]|,/.test(name) && name === name.trim(); }
+  // writable says whether a pattern can target exactly this name. One with a
+  // comma, or that starts with an operator, has none. One with wildcard or
+  // subscript characters (web*, web[0]) would match other names as well,
+  // except a host's without an operator, which Ansible looks up by name first.
+  function writable(name, op, isHost) {
+    if (/^[!&~@]|,/.test(name) || name !== name.trim()) return false;
+    return !/[*?[]/.test(name) || (isHost && op === '');
+  }
 
   // ------------------------------------------------------------ field
   // The inventory is the one the field names (a prompt's), else its form's.
@@ -149,7 +155,7 @@
         else if (!count) message(t('No results found'));
         else rows.innerHTML = r.data.results.map(function (item) {
           return '<tr class="pf-v6-c-table__tr"><td class="pf-v6-c-table__td" data-label="' + esc(t('Name')) + '"><b>' + esc(item.name) + '</b></td><td class="pf-v6-c-table__td pf-v6-c-table__action"><div class="pf-v6-c-toggle-group pf-m-compact" role="group" aria-label="' + esc(item.name) + '">' +
-            OPS.map(function (o) { return '<div class="pf-v6-c-toggle-group__item"><button type="button" class="pf-v6-c-toggle-group__button" data-limit-op="' + esc(o[0]) + '" data-limit-name="' + esc(item.name) + '"' + (writable(item.name) ? '' : ' disabled') + '><span class="pf-v6-c-toggle-group__text">' + esc(o[1]) + '</span></button></div>'; }).join('') + '</div></td></tr>';
+            OPS.map(function (o) { return '<div class="pf-v6-c-toggle-group__item"><button type="button" class="pf-v6-c-toggle-group__button" data-limit-op="' + esc(o[0]) + '" data-limit-name="' + esc(item.name) + '"' + (writable(item.name, o[0], tab === 'hosts') ? '' : ' disabled') + '><span class="pf-v6-c-toggle-group__text">' + esc(o[1]) + '</span></button></div>'; }).join('') + '</div></td></tr>';
         }).join('');
         $('[data-limit-count]', m).innerHTML = '<b>' + (count ? (page - 1) * PAGE_SIZE + 1 : 0) + ' - ' + Math.min(page * PAGE_SIZE, count) + '</b> ' + esc(t('of')) + ' <b>' + count + '</b>';
         $('[data-limit-prev]', m).disabled = page <= 1; $('[data-limit-next]', m).disabled = page * PAGE_SIZE >= count;
