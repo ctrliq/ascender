@@ -91,9 +91,21 @@ func buildPlaybookGolden(t *testing.T) (string, playbookGolden) {
 // line 0, the file read whole as UTF-8 with errors ignored and universal
 // newlines, skip_directory's roles, tasks, group_vars, host_vars and dot
 // directories only, links to directories followed only with
-// ASCENDER_SHOW_PLAYBOOK_LINKS, no cap, sorted case-insensitively.
+// ASCENDER_SHOW_PLAYBOOK_LINKS, no cap, sorted case-insensitively. The
+// golden lists are the old application's; the files in notLists are those
+// it listed that are no longer, their top level not being a list.
 func TestProjectPlaybooksMatchOldPlaybooks(t *testing.T) {
 	root, g := buildPlaybookGolden(t)
+	notLists := []string{"colon_eof.yml", "dashnospace.yml", "deep.yml", "longline.yml", "nodash.yml"}
+	for _, l := range []*[]string{&g.Playbooks, &g.FollowLinks} {
+		for _, name := range notLists {
+			i := slices.Index(*l, name)
+			if i < 0 {
+				t.Fatalf("%s is not in the golden list", name)
+			}
+			*l = slices.Delete(*l, i, i+1)
+		}
+	}
 	for _, c := range []struct {
 		follow bool
 		want   []string
@@ -104,6 +116,65 @@ func TestProjectPlaybooksMatchOldPlaybooks(t *testing.T) {
 	}
 	if got := ProjectPlaybooks(root, false); !slices.Equal(got, g.Playbooks) {
 		t.Errorf("Playbooks: %q", got)
+	}
+}
+
+// A playbook's top level is a list: a mapping with a playbook's keys in it,
+// such as a YAML inventory or a GitLab CI file, is not listed.
+func TestProjectPlaybooksTopLevelList(t *testing.T) {
+	long := strings.Repeat("x", 200000)
+	for _, c := range []struct {
+		name, content string
+		want          bool
+	}{
+		{"play", "- hosts: all\n  gather_facts: false\n  tasks: []\n", true},
+		{"hosts on the next lines", "- hosts:\n    - web\n    - db\n", true},
+		{"hosts after other keys", "---\n- name: x\n  become: true\n  hosts: all\n", true},
+		{"dash on its own line", "-\n  hosts: all\n", true},
+		{"dash at the end", "# hosts: all\n-", false},
+		{"indented list", "  - name: x\n    hosts: all\n", true},
+		{"import", "- import_playbook: a.yml\n", true},
+		{"comments and blank lines first", "#!/usr/bin/env ansible-playbook\n\n  # x: 1\n---\n\n- hosts: all\n", true},
+		{"long comment first", "# " + long + "\n- hosts: all\n", true},
+		{"directive", "%YAML 1.2\n---\n- hosts: all\n", true},
+		{"comment after the marker", "--- # plays\n- hosts: all\n", true},
+		{"list after the marker", "--- !!seq\n- hosts: all\n", true},
+		{"flow list after the marker", "--- [{\n  hosts: all}]\n", true},
+		{"literal string after the marker", "--- |\n  - hosts: all\n", false},
+		{"folded string after the marker", "--- >-\n  - hosts: all\n", false},
+		{"mapping after the marker", "--- {\n  hosts: all}\n", false},
+		{"byte order mark", "\ufeff- name: x\n  hosts: all\n", true},
+		{"CRLF", "---\r\n\r\n- name: x\r\n  hosts: all\r\n", true},
+		{"far down", "- name: x\n" + strings.Repeat("  # x\n", 20000) + "  hosts: all\n", true},
+		{"invalid YAML further down", "- hosts: all\n  tasks: [\n bad: : x\n", true},
+		{"flow list", "[{\n  hosts: all,\n  tasks: []\n}]\n", true},
+		{"flow list on its own line", "---\n[\n  {\n    hosts: all\n  }\n]\n", true},
+		{"invalid YAML in a flow list", "[{\n  hosts: all,\n  tasks: [\n bad: : x\n", true},
+		{"tag", "!!seq\n- hosts: all\n", true},
+		{"long tag", "!<tag:yaml.org,2002:seq> # x\n- hosts: all\n", true},
+		{"anchor", "---\n&plays\n- hosts: all\n", true},
+		{"tag, anchor and flow list", "!!seq &plays [{\n  hosts: all}]\n", true},
+		{"invalid YAML after a tag", "!!seq\n- hosts: all\n  tasks: [\n bad: : x\n", true},
+		{"tagged mapping", "!!map\nall:\n  hosts:\n    demo:\n", false},
+		{"anchored key", "&a all:\n  hosts:\n    demo:\n", false},
+		{"tag alone", "!!seq\n# hosts: all\n", false},
+		{"vault", "$ANSIBLE_VAULT;1.1;AES256\n6162\n", true},
+		{"vault after a comment", "# x\n$ANSIBLE_VAULT;1.1;AES256\n6162\n", false},
+		{"inventory", "all:\n  hosts:\n    demo:\n      ansible_connection: local\n", false},
+		{"inventory after a marker", "---\n# x\nall:\n  hosts:\n    demo:\n", false},
+		{"GitLab CI", "include:\n  - template: Jobs/SAST.gitlab-ci.yml\n", false},
+		{"list inside a mapping", "plays:\n- hosts: all\n", false},
+		{"four dashes", "----\n- hosts: all\n", false},
+		{"list without a key", "- name: x\n  tasks: []\n", false},
+		{"comments only", "---\n# hosts: all\n", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeInvFixture(t, root, []invFixture{{path: "f.yml", content: c.content, mode: 0o644}})
+			if got := len(ProjectPlaybooks(root, false)) == 1; got != c.want {
+				t.Errorf("listed %v, want %v", got, c.want)
+			}
+		})
 	}
 }
 
