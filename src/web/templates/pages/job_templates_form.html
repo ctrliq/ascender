@@ -288,9 +288,20 @@
 							</div>
 							<div class="pf-v6-c-form__group" data-cy="template-limit-form-group">
 								{{template "prompt_header" (dict "id" "template-ask-limit-on-launch" "label" (t "Limit") "help" (t "Provide a host pattern to further constrain the list of hosts that will be managed or affected by the playbook. Multiple patterns are allowed. Refer to Ansible documentation for more information and examples on patterns.") "askName" "ask_limit_on_launch" "asked" $v.ask_limit_on_launch "for" "template-limit")}}
-								<span class="pf-v6-c-form-control{{if index $e "limit"}} pf-m-error{{end}}">
-									<input id="template-limit" aria-invalid="false" type="text" value="{{$v.limit}}" name="limit">
-								</span>
+								<div class="pf-v6-c-input-group" data-limit-field>
+									<div class="pf-v6-c-input-group__item pf-m-fill">
+										<span class="pf-v6-c-form-control{{if index $e "limit"}} pf-m-error{{end}}">
+											<input id="template-limit" aria-invalid="false" type="text" value="{{$v.limit}}" name="limit">
+										</span>
+									</div>
+									<div class="pf-v6-c-input-group__item">
+										<button class="pf-v6-c-button pf-m-control" type="button" aria-label="{{t "Select hosts and groups"}}" data-limit-pick>
+											<span class="pf-v6-c-button__icon">
+												{{icon "search"}}
+											</span>
+										</button>
+									</div>
+								</div>
 								{{template "field_error" (index $e "limit")}}
 							</div>
 							<div class="pf-v6-c-form__group" data-cy="template-verbosity-form-group">

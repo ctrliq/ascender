@@ -17,8 +17,8 @@ func TestScriptsFor(t *testing.T) {
 		{`<div class="x">nothing</div>`, nil},
 		{`<form data-search-form data-ns="x">`, []string{"advanced-search"}},
 		{`<div data-host-filter="1">`, []string{"advanced-search", "host-filter"}},
-		{`<div data-wf-output>`, []string{"templates", "workflow-visualizer"}},
-		{`<button data-schedule-prompt>`, []string{"templates"}},
+		{`<div data-wf-output>`, []string{"limit-picker", "templates", "workflow-visualizer"}},
+		{`<button data-schedule-prompt>`, []string{"limit-picker", "templates"}},
 		// A longer attribute that merely starts with a marker is not it.
 		{`<button data-launch-go data-search-formx>`, nil},
 		{`<button data-instance-remove-selected>`, []string{"instances-k8s"}},

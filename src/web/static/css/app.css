@@ -20,6 +20,9 @@
 .pf-v6-c-backdrop[hidden] { display: none; }
 .ascender-popover { position: absolute; z-index: 500; max-width: 24rem; }
 .ascender-lookup-table .pf-v6-c-table__td, .ascender-lookup-table .pf-v6-c-table__th { padding-block: 0.5rem; }
+.ascender-limit-picker__tabs { margin-block-start: 1rem; }
+[data-limit-rows] .pf-v6-c-toggle-group { flex-wrap: nowrap; justify-content: flex-end; }
+[data-limit-rows] .pf-v6-c-toggle-group__button { white-space: nowrap; }
 .pf-v6-c-table__sort .pf-v6-c-table__button { text-decoration: none; }
 .ascender-credential-chip { margin-right: 0.25rem; }
 .pf-v6-c-alert-group.pf-m-toast { position: fixed; top: 1rem; right: 1rem; z-index: 600; }

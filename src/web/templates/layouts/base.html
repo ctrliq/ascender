@@ -57,6 +57,7 @@
 			<script src="{{static "js/credential-plugins.js"}}"></script>
 		{{end}}
 		{{if .Loads "instances-k8s"}}<script src="{{static "js/instances-k8s.js"}}"></script>{{end}}
+		{{if .Loads "limit-picker"}}<script src="{{static "js/limit-picker.js"}}"></script>{{end}}
 		{{if .Loads "templates"}}<script src="{{static "js/templates.js"}}"></script>{{end}}
 		{{if .Loads "schedules"}}<script src="{{static "js/schedules.js"}}"></script>{{end}}
 		{{if .Data.dagre}}<script src="{{static "js/vendor/dagre.min.js"}}"></script>{{end}}
