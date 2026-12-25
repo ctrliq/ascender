@@ -213,3 +213,28 @@ gets it too, and the UI's new organization form starts with it selected.
 
 Even when Galaxy servers are configured, a requirement can name its own
 server with the `source:` option, as described in the Ansible documentation.
+
+### Private git requirements
+
+A requirement can be a private git repository on the project's own server.
+When the project's URL is HTTP or HTTPS and its credential has a username,
+the update gives git a credential helper through `GIT_CONFIG_COUNT`,
+`GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_VALUE_<n>`, with the password in
+`ASCENDER_SCM_PASSWORD` (`addGitCredentialEnv`). ansible-core 2.19 and later
+run tasks without a terminal, so git cannot ask for the username and password
+there.
+
+- git offers the credential only to the scheme, host and port of the
+  project's URL. With ansible-core 2.19 and later, a private requirement on
+  another server needs git configuration of its own.
+- A username or password in the project's URL is used ahead of the
+  credential's, and a username in the requirement's URL is kept.
+- `GIT_CONFIG_*` values in `ASCENDER_TASK_ENV` are kept, and a credential
+  helper set there is asked first.
+- `GIT_CONFIG_VALUE_<n>` and `ASCENDER_SCM_PASSWORD` are hidden in the
+  update's `job_env`.
+- A username or password with a line break gets no helper, since neither the
+  container's environment nor git's credential protocol can carry one.
+- The control plane execution environment needs git 2.31 or later.
+- Up to ansible-core 2.18, git's prompts on the terminal are still answered
+  with the project's credential, whichever server asks.

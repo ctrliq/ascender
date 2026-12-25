@@ -207,6 +207,7 @@ func (r *puRun) execute(jobCtx context.Context) (status string, err error) {
 	if len(servers) > 0 {
 		env["ANSIBLE_GALAXY_SERVER_LIST"] = strings.Join(servers, ",")
 	}
+	addGitCredentialEnv(env, pu.SCMURL, cred)
 	safeEnv := buildSafeEnv(env)
 
 	// build_args

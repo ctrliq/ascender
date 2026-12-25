@@ -172,7 +172,7 @@ func (d *Dispatcher) withWorkload(ctx context.Context, jobID, ttl int64) context
 // buildSafeEnv hides passwords, keys and tokens in an environment the way
 // build_safe_env did before the environment was stored on the job.
 func buildSafeEnv(env map[string]string) map[string]string {
-	hiddenRe := regexp.MustCompile(`(?i)API|TOKEN|KEY|SECRET|PASS`)
+	hiddenRe := regexp.MustCompile(`(?i)API|TOKEN|KEY|SECRET|PASS|GIT_CONFIG_VALUE`)
 	urlPassRe := regexp.MustCompile(`^.*?://[^:]+:(.*?)@.*?$`)
 	safe := map[string]string{}
 	for k, v := range env {
