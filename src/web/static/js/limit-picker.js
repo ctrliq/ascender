@@ -13,11 +13,31 @@
   var OPS = [['', t('Include')], ['&', t('Intersect (&)')], ['!', t('Exclude (!)')]];
 
   // ------------------------------------------------------------ patterns
-  // isAddress: what Ansible's parse_address takes whole although it holds
-  // colons, an IPv6 address or a host with a port.
-  function isAddress(s) {
-    if (/^[\w.-]+:\d+$/.test(s)) return true;
-    return /^[0-9a-f:.]+$/i.test(s) && (s.indexOf('::') >= 0 || s.split(':').length === 8);
+  // isAddress is Ansible's parse_address with allow_ranges: whether the text
+  // is one IPv4 or IPv6 address or host name, [x:y] ranges and a port
+  // included, and so a single pattern although it holds colons.
+  var IPV4 = (function () {
+    var part = '(?:[01]?[0-9]{1,2}|2[0-4][0-9]|25[0-5]|\\[[0-9]+:[0-9]+(?::[0-9]+)?\\])';
+    return new RegExp('^(?:' + part + '\\.){3}' + part + '$');
+  })();
+  var IPV6 = (function () {
+    var h = '(?:[0-9a-f]{1,4}|\\[[0-9a-f]+:[0-9a-f]+(?::[0-9]+)?\\])', v4 = '(?:' + h + '\\.){3}' + h;
+    var forms = ['(?:' + h + ':){7}' + h, '(?:' + h + ':){1,6}:', ':(?::' + h + '){1,6}', h + '?::',
+      '(?:0:){6}' + v4, '::(?:ffff:)?' + v4, '(?:0:){5}ffff:' + v4];
+    // a::b, with at most seven parts in all
+    for (var n = 1; n <= 6; n++) forms.push('(?:' + h + ':){' + n + '}(?::' + h + '){1,' + (7 - n) + '}');
+    return new RegExp('^(?:' + forms.join('|') + ')$', 'i');
+  })();
+  var HOSTNAME = (function () {
+    var range = '\\[(?:[a-z]:[a-z]|[0-9]+:[0-9]+)(?::[0-9]+)?\\]', word = '\\p{L}\\p{N}_';
+    var label = '(?:[' + word + ']|' + range + ')(?:[' + word + '\\-]|' + range + ')*';
+    return new RegExp('^' + label + '(?:\\.' + label + ')*$', 'iu');
+  })();
+  function isAddress(text) {
+    // The port: [host]:22, then host:22.
+    var host = text.replace(/^\[(.+)\]:[0-9]+$/, '$1').replace(/^((?:[^:[\]]|\[[^\]]*\])*):[0-9]+$/, '$1');
+    // No label of a host name ends with a dash or an underscore.
+    return IPV4.test(host) || IPV6.test(host) || (HOSTNAME.test(host) && !/[_-](?:\.|$)/.test(host));
   }
   // split is Ansible's split_host_pattern: commas separate patterns; without
   // one, colons and spaces do, outside brackets (web[0:5]).
