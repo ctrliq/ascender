@@ -70,7 +70,7 @@ If you are having trouble running a job from a playbook, you should review the p
 If your playbooks are not showing up in the Job Template drop-down list, here are a few things you can check:
 
 - Make sure that the playbook is valid YML and can be parsed by Ansible.
-- Make sure the playbooks has a "hosts:" section.
+- Make sure the playbook is a list of plays (its first line of content starts with `- `) and has a `hosts:`, `import_playbook:` or `include:` line. A YAML file whose top level is not a list is not shown.
 
 ## Playbook stays in pending
 
