@@ -148,7 +148,8 @@ const (
 // that says anything is a dash or starts with "[" (a flow list). Blank
 // lines, comments, % directives, the "---" that starts a document, and the
 // tag ("!!seq") and anchor ("&plays") a list may have before it are passed
-// over, as is a byte order mark before the first line.
+// over, as is a byte order mark before the first line. What follows "---" on
+// its line counts: "--- |" starts a string, whatever its lines look like.
 func readPlaybookStart(t *pyTextReader) playbookStart {
 	r, ok := t.next()
 	// The vault header is only one at the very start of the file.
@@ -177,9 +178,9 @@ func readPlaybookStart(t *pyTextReader) playbookStart {
 			return startVault
 		case word == "-", word[0] == '[':
 			return startList
-		case word[0] == '!', word[0] == '&':
-			// What it belongs to follows, on this line or a later one.
-		case word[0] == '#', lineStart && (word[0] == '%' || word == "---"):
+		case word[0] == '!', word[0] == '&', lineStart && word == "---":
+			// What it belongs to, or starts, follows, on this line or a later one.
+		case word[0] == '#', lineStart && word[0] == '%':
 			for ok && r != '\n' {
 				r, ok = t.next()
 			}
