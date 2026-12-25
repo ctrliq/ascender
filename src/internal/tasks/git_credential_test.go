@@ -163,3 +163,24 @@ func TestGitCredentialHelperOfTheUserComesFirst(t *testing.T) {
 		}
 	}
 }
+
+// A username or password of only spaces is a value like any other: the shell
+// must not trim it away and have the helper answer over it.
+func TestGitCredentialHelperKeepsBlankValues(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git here")
+	}
+	env := map[string]string{}
+	addGitCredentialEnv(env, "https://git.example.com/r.git", bobCredential("secret"))
+	lines, err := credentialFill(t, env, "https://%20@git.example.com/role.git")
+	if err != nil || !slices.Contains(lines, "username= ") || !slices.Contains(lines, "password=secret") {
+		t.Errorf("username in the URL: %q, %v", lines, err)
+	}
+
+	env = map[string]string{"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "credential.helper", "GIT_CONFIG_VALUE_0": `!f() { echo "password= "; }; f`}
+	addGitCredentialEnv(env, "https://git.example.com/r.git", bobCredential("secret"))
+	lines, err = credentialFill(t, env, "https://git.example.com/role.git")
+	if err != nil || !slices.Contains(lines, "username=bob") || !slices.Contains(lines, "password= ") {
+		t.Errorf("password of an earlier helper: %q, %v", lines, err)
+	}
+}

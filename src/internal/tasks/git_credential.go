@@ -49,7 +49,7 @@ func addGitCredentialEnv(env map[string]string, scmURL string, cred *credentialD
 	// username.
 	helper := `!f() { [ "$1" = get ] || return 0; ` +
 		`user=` + shellQuote(username) + `; pass=1; ` +
-		`while read -r line; do case "$line" in username=?*) user= ;; password=?*) pass= ;; esac; done; ` +
+		`while IFS= read -r line; do case "$line" in username=?*) user= ;; password=?*) pass= ;; esac; done; ` +
 		`[ -z "$user" ] || printf "username=%s\n" "$user"; ` +
 		`[ -z "$pass" ] || printf "password=%s\n" "$ASCENDER_SCM_PASSWORD"; }; f`
 
