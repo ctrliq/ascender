@@ -56,9 +56,11 @@
     return parts.length === 1 && split(text)[0] !== text ? text + ',' : text;
   }
   // opOf is how the pattern uses a name: '', '&', '!', or null if it doesn't.
+  // Of several uses the last in OPS counts, whatever their order: Ansible
+  // applies the plain patterns first, then every &, then every !.
   function opOf(text, name) {
-    var op = null;
-    split(text).forEach(function (p) { OPS.forEach(function (o) { if (p === o[0] + name) op = o[0]; }); });
+    var parts = split(text), op = null;
+    OPS.forEach(function (o) { if (parts.indexOf(o[0] + name) >= 0) op = o[0]; });
     return op;
   }
   // setOp writes a name into the pattern with an operator, in the place it
