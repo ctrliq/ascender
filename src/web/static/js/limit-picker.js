@@ -115,7 +115,19 @@
       if (button.isConnected) button.focus();
     }
     // Escape closes this modal only, not the prompt it was opened over.
-    function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+      else if (e.key === 'Tab') trapTab(e);
+    }
+    // trapTab keeps Tab and Shift+Tab going round this modal. Focus held by
+    // something else, such as the session timeout's modal, is left alone.
+    function trapTab(e) {
+      var at = document.activeElement, inside = m.contains(at);
+      if (!inside && at && at !== document.body) return;
+      var stops = $$('button:not([disabled]), a[href], input:not([disabled])', m), first = stops[0], last = stops[stops.length - 1];
+      if (inside && at !== (e.shiftKey ? first : last)) return;
+      e.preventDefault(); (e.shiftKey ? last : first).focus();
+    }
     document.addEventListener('keydown', onKey, true);
 
     // mark shows on each row how the pattern uses its name.
