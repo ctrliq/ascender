@@ -90,7 +90,7 @@
     var field = button.closest('[data-limit-field]'), input = $('input', field), inventory = inventoryOf(field);
     if (!inventory.id) return;
     var tabs = [{ key: 'groups', name: t('Groups') }, { key: 'hosts', name: t('Hosts') }];
-    var tab = 'groups', page = 1, search = '', count = 0, seq = 0;
+    var tab = 'groups', page = 1, search = '', count = 0, seq = 0, pending = false;
     var m = el('<div class="pf-v6-c-backdrop" data-modal data-limit-modal><div class="pf-v6-l-bullseye"><div class="pf-v6-c-modal-box pf-m-lg" role="dialog" aria-modal="true" aria-labelledby="limit-picker-title">' +
       '<div class="pf-v6-c-modal-box__close"><button class="pf-v6-c-button pf-m-plain" type="button" aria-label="' + esc(t('Close')) + '" data-limit-cancel><span class="pf-v6-c-button__icon">' + ICON.close + '</span></button></div>' +
       '<header class="pf-v6-c-modal-box__header"><h1 class="pf-v6-c-modal-box__title" id="limit-picker-title"><span class="pf-v6-c-modal-box__title-text">' + esc(t('Select hosts and groups')) + '</span></h1>' +
@@ -140,8 +140,10 @@
     function message(text) { rows.innerHTML = '<tr class="pf-v6-c-table__tr"><td class="pf-v6-c-table__td">' + esc(text) + '</td></tr>'; }
     function load() {
       var mine = ++seq;
+      pending = true;
       api('GET', '/api/v2/inventories/' + encodeURIComponent(inventory.id) + '/' + tab + '/?order_by=name&page_size=' + PAGE_SIZE + '&page=' + page + (search ? '&name__icontains=' + encodeURIComponent(search) : '')).then(function (r) {
         if (mine !== seq) return;
+        pending = false;
         count = r.ok ? r.data.count : 0;
         if (!r.ok) message(U.errorText(r));
         else if (!count) message(t('No results found'));
@@ -152,8 +154,12 @@
         $('[data-limit-count]', m).innerHTML = '<b>' + (count ? (page - 1) * PAGE_SIZE + 1 : 0) + ' - ' + Math.min(page * PAGE_SIZE, count) + '</b> ' + esc(t('of')) + ' <b>' + count + '</b>';
         $('[data-limit-prev]', m).disabled = page <= 1; $('[data-limit-next]', m).disabled = page * PAGE_SIZE >= count;
         mark();
-      });
+      }, function () { if (mine === seq) { pending = false; message(t('Something went wrong...')); } });
     }
+    // turn changes the page. It waits for the one being loaded, whose count
+    // says which pages there are; the buttons aren't disabled meanwhile, as
+    // that would drop the keyboard's focus.
+    function turn(by) { if (!pending) { page += by; load(); } }
     function showTab(key) {
       tab = key; page = 1;
       $$('[data-limit-tab]', m).forEach(function (b) {
@@ -186,8 +192,8 @@
     $$('[data-limit-tab]', m).forEach(function (b) { b.addEventListener('click', function () { showTab(b.getAttribute('data-limit-tab')); }); });
     $('[data-limit-go]', m).addEventListener('click', find);
     $('[data-limit-search]', m).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); find(); } });
-    $('[data-limit-prev]', m).addEventListener('click', function () { page--; load(); });
-    $('[data-limit-next]', m).addEventListener('click', function () { page++; load(); });
+    $('[data-limit-prev]', m).addEventListener('click', function () { turn(-1); });
+    $('[data-limit-next]', m).addEventListener('click', function () { turn(1); });
     $('[data-limit-save]', m).addEventListener('click', save);
     $$('[data-limit-cancel]', m).forEach(function (b) { b.addEventListener('click', close); });
 
