@@ -106,8 +106,9 @@ EE too; the project's `default_environment` is for the jobs that use it.
 
 ## Image cleanup
 
-Outside Kubernetes, when an EE is deleted or its image changed and no EE names the old image
-any more, every `ascender-task` untags that image on its node, and one control node has the
-ready execution nodes do the same over the mesh. Every three hours each `ascender-task` also
-prunes dangling images on its node, and that one control node has the execution nodes prune
-theirs (`src/internal/tasks/cleanup_images.go`, `src/internal/tasks/cleanup_remote.go`).
+When an EE is deleted or its image changed and no EE names the old image any more, every
+`ascender-task` untags that image on its node, and one control node has the ready execution
+nodes do the same over the mesh. Every three hours each `ascender-task` also prunes dangling
+images on its node, and that one control node has the execution nodes prune theirs
+(`src/internal/tasks/cleanup_images.go`, `src/internal/tasks/cleanup_remote.go`). On
+Kubernetes a control pod has no images of its own, so only the execution nodes are cleaned.

@@ -468,10 +468,13 @@ func (e *RemoteJobError) Error() string { return e.Msg }
 // Timing is what run_until_complete measured.
 type Timing struct{ Transmit, Run float64 }
 
+// workerInfoTimeout is how long a health check waits for its unit.
+const workerInfoTimeout = 20 * time.Second
+
 // RunUntilComplete is run_until_complete: an ansible-runner work unit on a
-// remote node, waited for (20 seconds at most) and released; it returns
-// the unit's stdout.
-func (cfg *Config) RunUntilComplete(ctx context.Context, node string, params map[string]string, release bool, timing *Timing) (string, error) {
+// remote node, waited for and released; it returns the unit's stdout, or a
+// *RemoteJobError if the unit is still active after timeout.
+func (cfg *Config) RunUntilComplete(ctx context.Context, node string, params map[string]string, timeout time.Duration, release bool, timing *Timing) (string, error) {
 	ad, err := cfg.FindNode(ctx, node, cfg.Logf)
 	if err != nil {
 		return "", err
@@ -508,7 +511,7 @@ func (cfg *Config) RunUntilComplete(ctx context.Context, node string, params map
 		if !ActiveStates[ws.StateName] {
 			break
 		}
-		if time.Since(runStart) >= 20*time.Second {
+		if time.Since(runStart) >= timeout {
 			return "", &RemoteJobError{fmt.Sprintf("Receptor job timeout on %s after %v seconds, state remains in %s", node, time.Since(runStart).Seconds(), ws.StateName)}
 		}
 		if err := sleepCtx(ctx, 500*time.Millisecond); err != nil {
@@ -539,7 +542,7 @@ func (cfg *Config) WorkerInfo(ctx context.Context, node string, release bool) ma
 	errs := []string{}
 	data := map[string]any{"transmit_timing": 0.0}
 	var timing Timing
-	stdout, err := cfg.RunUntilComplete(ctx, node, map[string]string{"params": "--worker-info"}, release, &timing)
+	stdout, err := cfg.RunUntilComplete(ctx, node, map[string]string{"params": "--worker-info"}, workerInfoTimeout, release, &timing)
 	data["transmit_timing"] = timing.Transmit
 	if timing.Run > 0 {
 		data["run_timing"] = timing.Run

@@ -19,8 +19,9 @@ import (
 // former awx_*_*), older than the 60-minute grace period, except the
 // folders of the tasks this node controls that are still waiting or
 // running. No folder is swept when ASCENDER_CLEANUP_PATHS is off (no file
-// pattern), and nothing runs on Kubernetes, as before. The execution
-// nodes' half is in cleanup_remote.go.
+// pattern), and this node's half does not run on Kubernetes, where a
+// control pod has no job folders or container runtime of its own to clean.
+// The execution nodes' half is in cleanup_remote.go.
 
 // cleanupPathsInterval is the cleanup_images schedule.
 const cleanupPathsInterval = 3 * time.Hour
@@ -50,15 +51,14 @@ func (d *Dispatcher) runCleanupPaths(ctx context.Context) {
 // cleanupImagesAndFiles is _cleanup_images_and_files: this node's job
 // folders and dangling images, then the execution nodes' folders and
 // images. Images are pruned even when ASCENDER_CLEANUP_PATHS leaves the
-// folders alone.
+// folders alone. On Kubernetes only the execution nodes are cleaned.
 func (d *Dispatcher) cleanupImagesAndFiles(ctx context.Context) {
-	if d.Settings.Bool(ctx, "IS_K8S") {
-		return
+	if !d.Settings.Bool(ctx, "IS_K8S") {
+		if d.Settings.Bool(ctx, "ASCENDER_CLEANUP_PATHS") {
+			d.cleanupJobFolders(ctx)
+		}
+		d.pruneLocalImages(ctx)
 	}
-	if d.Settings.Bool(ctx, "ASCENDER_CLEANUP_PATHS") {
-		d.cleanupJobFolders(ctx)
-	}
-	d.pruneLocalImages(ctx)
 	d.cleanupExecutionNodes(ctx, d.periodicCleanupArgs)
 }
 

@@ -62,6 +62,10 @@ type fakeReceptor struct {
 	payload   string
 	released  []string
 	canceled  []string
+	// runningPolls is how many more status answers say Running; then the
+	// unit succeeded or, by default, failed.
+	runningPolls int
+	succeed      bool
 }
 
 func (f *fakeReceptor) serve(t *testing.T, ln net.Listener) {
@@ -109,6 +113,11 @@ func (f *fakeReceptor) handle(t *testing.T, c net.Conn) {
 		fmt.Fprint(c, "Streaming results for work unit abc123\n")
 		pos := strings.TrimPrefix(line, "work results abc123 ")
 		fmt.Fprintf(c, "output from %s\n", pos)
+	case line == "work status abc123" && f.runningPolls > 0:
+		f.runningPolls--
+		fmt.Fprint(c, `{"State": 1, "StateName": "Running"}`+"\n")
+	case line == "work status abc123" && f.succeed:
+		fmt.Fprint(c, `{"State": 2, "StateName": "Succeeded"}`+"\n")
 	case line == "work status abc123":
 		fmt.Fprint(c, `{"State": 3, "StateName": "Failed", "Detail": "exit status 1", "StdoutSize": 42}`+"\n")
 	case line == "work release abc123":
@@ -262,5 +271,42 @@ func TestControlDeadlines(t *testing.T) {
 	}
 	if took := time.Since(start); took > 2*time.Second {
 		t.Errorf("find node took %v", took)
+	}
+}
+
+// RunUntilComplete gives up on a unit still active after its own timeout,
+// releasing it, and waits for one that finishes within it.
+func TestRunUntilCompleteTimeout(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "r.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	f := &fakeReceptor{runningPolls: 2} // about a second of work
+	go f.serve(t, ln)
+	cfg := &Config{Socket: sock}
+	run := func(timeout time.Duration) (string, error) {
+		return cfg.RunUntilComplete(context.Background(), "exec1", map[string]string{"params": "cleanup"}, timeout, true, nil)
+	}
+
+	_, err = run(100 * time.Millisecond)
+	var rje *RemoteJobError
+	if !errors.As(err, &rje) || !strings.Contains(rje.Msg, "timeout") {
+		t.Errorf("a unit outlasting its timeout: %v", err)
+	}
+	f.mu.Lock()
+	if len(f.released) != 1 {
+		t.Errorf("released %v, want the unit given up on", f.released)
+	}
+	// The timeout is ours to enforce, not an option of the unit.
+	if _, ok := f.submitted["timeout"]; ok {
+		t.Errorf("submitted %v", f.submitted)
+	}
+	f.runningPolls, f.succeed = 2, true
+	f.mu.Unlock()
+
+	if out, err := run(time.Minute); err != nil || out != "output from 0\n" {
+		t.Errorf("a unit within its timeout: %q %v", out, err)
 	}
 }

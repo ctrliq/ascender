@@ -96,20 +96,28 @@ func (d *Dispatcher) pruneLocalImages(ctx context.Context) {
 
 // handleRemovedImages is handle_removed_image, run by every task process
 // on the notice the API sends when no execution environment names these
-// images any more: this node untags them, and the node chosen to clean the
-// execution nodes has each of them do the same.
+// images any more: this node untags them (except on Kubernetes, where a
+// control pod has no images), and the node chosen to clean the execution
+// nodes has each of them do the same.
 func (d *Dispatcher) handleRemovedImages(ctx context.Context, images []string) {
-	if len(images) == 0 || d.Settings.Bool(ctx, "IS_K8S") {
+	if len(images) == 0 {
 		return
 	}
+	if !d.Settings.Bool(ctx, "IS_K8S") {
+		d.removeLocalImages(ctx, images)
+	}
+	cmds := []workerCleanupArgs{removeImagesArgs(images)}
+	d.cleanupExecutionNodes(ctx, func(context.Context, string) ([]workerCleanupArgs, error) { return cmds, nil })
+}
+
+// removeLocalImages untags images on this node.
+func (d *Dispatcher) removeLocalImages(ctx context.Context, images []string) {
 	n, err := cleanupImages(ctx, d.containerRuntime(), images)
 	if err != nil {
 		d.Log.ErrorContext(ctx, "Error removing images on this node", "images", images, "err", err)
 	} else if n > 0 {
 		d.Log.InfoContext(ctx, fmt.Sprintf("Performed local cleanup with kwargs {'remove_images': %s, 'file_pattern': ''}, output:\nRemoved %d image(s)\n(changed: True)", pyStrList(images), n))
 	}
-	cmds := []workerCleanupArgs{removeImagesArgs(images)}
-	d.cleanupExecutionNodes(ctx, func(context.Context, string) ([]workerCleanupArgs, error) { return cmds, nil })
 }
 
 // pyStrList is repr() of a list of strings without quotes or backslashes in
