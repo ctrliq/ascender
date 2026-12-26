@@ -210,6 +210,12 @@ func (s *Server) tokenOptionsAllow(r *http.Request, u *auth.User, method string)
 // a body names for a related field, nil when absent or null, and the 400s
 // the old helper raised for a malformed or unknown id.
 func (s *Server) relatedFromData(ctx context.Context, body *OMap, field, table, model string) (*int64, error) {
+	return s.relatedFromDataBy(ctx, body, field, table, "id", model)
+}
+
+// relatedFromDataBy is relatedFromData for a table whose primary key is
+// pk, such as a project's unifiedjobtemplate_ptr_id.
+func (s *Server) relatedFromDataBy(ctx context.Context, body *OMap, field, table, pk, model string) (*int64, error) {
 	raw, ok := body.Get(field)
 	if !ok || raw == nil {
 		return nil, nil
@@ -241,7 +247,7 @@ func (s *Server) relatedFromData(ctx context.Context, body *OMap, field, table, 
 		return nil, bad
 	}
 	var exists bool
-	if err := s.Q().QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM `+table+` WHERE id = $1)`, n).Scan(&exists); err != nil {
+	if err := s.Q().QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM `+table+` WHERE `+pk+` = $1)`, n).Scan(&exists); err != nil {
 		return nil, err
 	}
 	if !exists {

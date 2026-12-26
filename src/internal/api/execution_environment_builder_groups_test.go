@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+
+	"github.com/ctrliq/ascender/internal/auth"
 )
 
 // A builder's instance groups: an ordered list like a job template's, kept
@@ -134,4 +136,47 @@ func TestEEBuilderOrganizationDelete(t *testing.T) {
 	if roles != 0 || members != 0 {
 		t.Errorf("the deleted builder left %d roles and %d memberships", roles, members)
 	}
+}
+
+// An organization's execution environment admin who may use a project
+// creates a builder of it; a project they may not use is refused.
+func TestEEBuilderCreateByOrgAdmin(t *testing.T) {
+	d, database := newScratchServer(t, "zz-eeb-orgadmin")
+	ctx := context.Background()
+	send := func(method, path string, body any, want int) map[string]any {
+		t.Helper()
+		st, resp := d.do(method, path, body)
+		d.expect(st, resp, want, "")
+		out := map[string]any{}
+		_ = json.Unmarshal([]byte(resp), &out)
+		return out
+	}
+	org := send("POST", "/api/v2/organizations/", map[string]any{"name": "zz-eeb-orgadmin-org"}, http.StatusCreated)
+	project := func(name string) map[string]any {
+		p := send("POST", "/api/v2/projects/", map[string]any{"name": name, "organization": org["id"], "scm_type": "git", "scm_url": "https://example.com/zz.git"}, http.StatusCreated)
+		if _, err := database.Pool.Exec(ctx, `UPDATE main_project SET execution_environment_files = '["execution-environment.yml"]' WHERE unifiedjobtemplate_ptr_id = $1`, p["id"]); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	usable, other := project("zz-eeb-orgadmin-usable"), project("zz-eeb-orgadmin-other")
+	user := send("POST", "/api/v2/users/", map[string]any{"username": "zz-eeb-orgadmin-user", "password": "zz-Password-1"}, http.StatusCreated)["id"]
+	role := func(obj map[string]any, name string) any {
+		return obj["summary_fields"].(map[string]any)["object_roles"].(map[string]any)[name].(map[string]any)["id"]
+	}
+	send("POST", fmt.Sprintf("/api/v2/users/%v/roles/", user), map[string]any{"id": role(org, "execution_environment_admin_role")}, http.StatusNoContent)
+	send("POST", fmt.Sprintf("/api/v2/users/%v/roles/", user), map[string]any{"id": role(usable, "use_role")}, http.StatusNoContent)
+
+	admin := d.user
+	u, err := auth.UserByID(ctx, database.Pool, int64(user.(float64)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.user = u
+	defer func() { d.user = admin }()
+	builder := map[string]any{"name": "zz-eeb-orgadmin", "organization": org["id"], "project": usable["id"],
+		"execution_environment_file": "execution-environment.yml", "image": "registry.example.com/zz/ee", "tag": "v1"}
+	send("POST", "/api/v2/execution_environment_builders/", builder, http.StatusCreated)
+	builder["name"], builder["project"] = "zz-eeb-orgadmin-other", other["id"]
+	send("POST", "/api/v2/execution_environment_builders/", builder, http.StatusForbidden)
 }

@@ -296,8 +296,8 @@ func (s *Server) eeBuilderRelatedAllowed(ctx context.Context, u *auth.User, body
 	if u.IsSuperuser {
 		return true, nil
 	}
-	check := func(field, table, model, ctKey, role string, cur *int64, mandatory bool) (bool, error) {
-		id, err := s.relatedFromData(ctx, body, field, table, model)
+	check := func(field, table, pk, model, ctKey, role string, cur *int64, mandatory bool) (bool, error) {
+		id, err := s.relatedFromDataBy(ctx, body, field, table, pk, model)
 		if err != nil {
 			return false, err
 		}
@@ -318,15 +318,15 @@ func (s *Server) eeBuilderRelatedAllowed(ctx context.Context, u *auth.User, body
 		org, project, cred = &o, current.ProjectID, current.CredentialID
 	}
 	for _, c := range []struct {
-		field, table, model, ct, role string
-		cur                           *int64
-		mandatory                     bool
+		field, table, pk, model, ct, role string
+		cur                               *int64
+		mandatory                         bool
 	}{
-		{"organization", "main_organization", "Organization", "main.organization", "execution_environment_admin_role", org, true},
-		{"project", "main_project", "Project", "main.project", "use_role", project, false},
-		{"credential", "main_credential", "Credential", "main.credential", "use_role", cred, false},
+		{"organization", "main_organization", "id", "Organization", "main.organization", "execution_environment_admin_role", org, true},
+		{"project", "main_project", "unifiedjobtemplate_ptr_id", "Project", "main.project", "use_role", project, false},
+		{"credential", "main_credential", "id", "Credential", "main.credential", "use_role", cred, false},
 	} {
-		ok, err := check(c.field, c.table, c.model, c.ct, c.role, c.cur, c.mandatory)
+		ok, err := check(c.field, c.table, c.pk, c.model, c.ct, c.role, c.cur, c.mandatory)
 		if err != nil || !ok {
 			return false, err
 		}
