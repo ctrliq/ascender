@@ -85,10 +85,13 @@ an ordered list kept like a job template's, and copied with the builder):
 Wherever it runs, it uses the control plane execution environment, which
 carries `ansible-builder` and `buildah`. `src/internal/tasks/ee_build.go`:
 
-1. Syncs the project if it needs it and copies it into the private data
+1. When the project updates on launch, runs a check update of it first
+   unless one finished within its cache timeout, as a job does; a failed
+   update fails the build ("Previous Task Failed").
+2. Syncs the project if it needs it and copies it into the private data
    directory, as a job does (the project update it ran is the build's
    `source_project_update`, the revision its `scm_revision`).
-2. Checks that the build stays within the project, since the copy sits in
+3. Checks that the build stays within the project, since the copy sits in
    the private data directory beside the extra vars that hold the registry
    credential: no link in the project may lead out of it (an absolute link
    counts as inside when it points under `/runner/project`), and the
@@ -96,16 +99,16 @@ carries `ansible-builder` and `buildah`. `src/internal/tasks/ee_build.go`:
    `additional_build_files` sources must be relative paths inside it.
    Otherwise the build fails, saying which link or file is outside, before
    anything reads them (`checkBuildSources`).
-3. Writes `build_ee.yml` (`src/internal/tasks/eebuild/build_ee.yml`) into the
+4. Writes `build_ee.yml` (`src/internal/tasks/eebuild/build_ee.yml`) into the
    copy as `.ascender_build_ee.yml`.
-4. When the builder's organization has Galaxy credentials, writes a copy of
+5. When the builder's organization has Galaxy credentials, writes a copy of
    the definition beside it, `.ascender-execution-environment.yml`, that adds
    an `ansible.cfg` naming those servers (`.ascender_galaxy.cfg`) to its build
    files and points `ANSIBLE_CONFIG` at it in the `prepend_galaxy` step. The
    collections and roles are installed inside the image build, which never
    sees the run's environment; only the intermediate galaxy stage holds the
    file.
-5. Runs the playbook against `localhost`, with the image, tag, definition and
+6. Runs the playbook against `localhost`, with the image, tag, definition and
    the registry credential's host, username, password and `verify_ssl` as
    extra vars, all marked `!unsafe`.
 

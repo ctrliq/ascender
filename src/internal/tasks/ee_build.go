@@ -75,8 +75,25 @@ func (d *Dispatcher) runEEBuild(jobCtx, bg context.Context, id int64) (err error
 	})
 	// The group the task manager placed it in: the control plane, or one
 	// of its builder's instance groups.
-	return r.runTask(jobCtx, runSteps{what: "execution environment build", group: d.jobInstanceGroup(bg, id), place: r.place,
-		execute: r.execute, finish: r.finish, tracebackFor: func(string, string) bool { return true }})
+	return r.runTask(jobCtx, runSteps{what: "execution environment build", group: d.jobInstanceGroup(bg, id), dependencies: r.runDependencies,
+		place: r.place, execute: r.execute, finish: r.finish, tracebackFor: func(string, string) bool { return true }})
+}
+
+// runDependencies is a job's dependency step for a build: a project that
+// updates on launch gets a fresh check update first (unless a recent one
+// exists), and a failed update fails the build.
+func (r *eeBuildRun) runDependencies(jobCtx context.Context) (string, error) {
+	defer func() {
+		_, _ = r.d.DB.Pool.Exec(r.ctx, `UPDATE main_unifiedjob SET dependencies_processed = true WHERE id = $1`, r.id)
+	}()
+	if r.uj.DependenciesProcessed || r.project == nil || !r.project.SCMUpdateOnLaunch {
+		return "", nil
+	}
+	if _, st, err := r.projectUpdateDependency(jobCtx, r.project); err != nil || st != "" {
+		return st, err
+	}
+	r.project, _ = models.GetProject(r.ctx, r.d.DB.Pool, r.project.ID)
+	return "", nil
 }
 
 // place returns the build's execution node: one of its builder's groups'

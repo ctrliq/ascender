@@ -162,8 +162,9 @@ Projects and inventory sources marked **update on launch** are updated when a
 task that uses them runs. The rules, with the cache feature
 (`scm_update_cache_timeout`, `update_cache_timeout`), are:
 
-* A job's project, when it updates on launch, gets a `check` project update
-  first (`projectUpdateDependency` in `src/internal/tasks/run_base.go`),
+* A job's project, or an execution environment build's
+  (`eeBuildRun.runDependencies` in `src/internal/tasks/ee_build.go`), when
+  it updates on launch, gets a `check` project update first (`projectUpdateDependency` in `src/internal/tasks/run_base.go`),
   unless the project's latest `check` update succeeded and finished within
   the project's cache timeout.
 * Each inventory source of a job's or an ad hoc command's inventory that
