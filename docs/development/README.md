@@ -268,7 +268,7 @@ Paths are under `src/`:
 | `internal/i18n` | Translation catalogs (`locales/<lang>/`) and message formatting |
 | `internal/jinja`, `internal/jinjarun`, `internal/pyre`, `internal/pystr`, `internal/pyyaml` | Ports of Jinja2, Python's `re`, Python's str and number formatting, and PyYAML's `safe_load`, for what users write |
 | `internal/web` | The UI's handlers. Pages call the API in-process, so the UI goes through the API's permissions and validation |
-| `web/templates`, `web/static` | The UI's Go templates and static files (PatternFly CSS, themes, fonts, `js/app.js`) |
+| `web/templates`, `web/static` | The UI's Go templates and static files (PatternFly CSS, themes, fonts, `js/app.js`). `css/mobile.css`, loaded after the themes, is the phone and tablet layout, below 75rem |
 | `internal/tmplws` | The templates' whitespace rule and `make fmt-templates` |
 | `internal/docsite`, `cmd/ascender-docsite` | The documentation site's renderer, and the command that builds, serves, checks and formats it |
 | `internal/icons` | The PatternFly icons the UI and the documentation site draw |

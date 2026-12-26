@@ -97,20 +97,29 @@
       if (m) m.hidden = true; if (t) { t.setAttribute('aria-expanded', 'false'); t.classList.remove('pf-m-expanded'); }
     });
   }
+  // Below the desktop layout a menu may be wider than the room beside its
+  // toggle: it moves sideways until it is on the screen.
+  function keepOnScreen(m) {
+    m.style.transform = '';
+    if (navWide.matches) return;
+    var r = m.getBoundingClientRect(), w = document.documentElement.clientWidth;
+    var dx = Math.max(8 - r.left, Math.min(0, w - 8 - r.right));
+    if (dx) m.style.transform = 'translateX(' + dx + 'px)';
+  }
   document.addEventListener('click', function (e) {
     var toggle = e.target.closest('[data-dropdown-toggle]');
     if (toggle) {
       var d = toggle.closest('[data-dropdown]'), m = $('[data-dropdown-menu]', d);
       var open = m && m.hidden;
       closeDropdowns(d);
-      if (m) { m.hidden = !open; toggle.setAttribute('aria-expanded', open ? 'true' : 'false'); toggle.classList.toggle('pf-m-expanded', open); }
+      if (m) { m.hidden = !open; toggle.setAttribute('aria-expanded', open ? 'true' : 'false'); toggle.classList.toggle('pf-m-expanded', open); if (open) keepOnScreen(m); }
       e.preventDefault();
       return;
     }
     if (!e.target.closest('[data-dropdown-menu]')) closeDropdowns();
     else if (e.target.closest('.pf-v6-c-menu__item')) closeDropdowns();
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeDropdowns(); closeModal(); closePopover(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeDropdowns(); closeModal(); closePopover(); closeOverlayNav(); } });
 
   // ---------------------------------------------------------------- navigation
   // PatternFly shows the sidebar with pf-m-expanded and hides it with
@@ -119,11 +128,21 @@
   // closed and follows the desktop state again when the window widens.
   var navToggle = $('#nav-toggle');
   var navWide = window.matchMedia('(min-width: 75rem)');
+  // A wide screen with a mouse: what is added for touch leaves it alone. The
+  // phone layout of css/mobile.css starts below PatternFly's md breakpoint.
+  var desktop = window.matchMedia('(min-width: 75rem) and (hover: hover)');
+  var phone = window.matchMedia('(max-width: 47.99rem)');
   function setNav(open) {
     var sb = $('#page-sidebar'); if (!sb) return;
+    var hadFocus = !open && sb.contains(document.activeElement), main = $('.pf-v6-c-page__main');
     sb.classList.toggle('pf-m-expanded', open); sb.classList.toggle('pf-m-collapsed', !open);
     sb.setAttribute('aria-hidden', open ? 'false' : 'true');
     if (navToggle) navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    // The page under the overlay takes no focus while it is open, nor the
+    // overlay while it is closed.
+    if (main) main.inert = open && !navWide.matches;
+    sb.inert = !open && !navWide.matches;
+    if (hadFocus && navToggle && !navWide.matches) navToggle.focus({ preventScroll: true });
   }
   function savedNav() {
     try { return JSON.parse(sessionStorage.getItem('ascender.nav') || '{}'); } catch (e) { return {}; }
@@ -136,6 +155,21 @@
     var onWide = function (e) { setNav(e.matches && !savedNav().hidden); };
     if (navWide.addEventListener) navWide.addEventListener('change', onWide); else navWide.addListener(onWide);
   }
+  // Over the page, the sidebar closes on a tap outside it, on Escape, and
+  // when Back brings the page out of the browser's cache.
+  function closeOverlayNav() {
+    var sb = $('#page-sidebar');
+    if (!sb || navWide.matches || !sb.classList.contains('pf-m-expanded')) return false;
+    setNav(false);
+    return true;
+  }
+  document.addEventListener('click', function (e) { if (!e.target.closest('#page-sidebar, #nav-toggle')) closeOverlayNav(); });
+  // iOS may send no click for a tap on the backdrop, so the touch closes it,
+  // and goes no further: the page under the backdrop must not take the tap.
+  document.addEventListener('touchend', function (e) {
+    if (e.target.closest('.pf-v6-c-page__main-container') && closeOverlayNav() && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) closeOverlayNav(); });
   $$('[data-nav-toggle]').forEach(function (b) {
     b.addEventListener('click', function () {
       var li = b.closest('[data-nav-group]'); var expanded = li.classList.toggle('pf-m-expanded');
@@ -177,6 +211,19 @@
     var o = e.target.closest('[data-open-modal]'); if (o) { openModal(o.getAttribute('data-open-modal')); return; }
     var c = e.target.closest('[data-close-modal]'); if (c) { closeModal(c.closest('[data-modal]')); }
   });
+  // Below PatternFly's lg breakpoint a wizard's step list is behind its
+  // toggle, which shows the current step; choosing a step closes it. Seen on
+  // the way down, before the wizard redraws the list the click was in.
+  document.addEventListener('click', function (e) {
+    var wz = e.target.closest('.pf-v6-c-wizard'), tg = wz && $('.pf-v6-c-wizard__toggle', wz), nav = wz && $('.pf-v6-c-wizard__nav', wz);
+    if (!tg || !nav) return;
+    var step = e.target.closest('.pf-v6-c-wizard__nav-link');
+    if (!step && nav.contains(e.target)) return;
+    var open = tg.contains(e.target) && !nav.classList.contains('pf-m-expanded');
+    nav.classList.toggle('pf-m-expanded', open); tg.classList.toggle('pf-m-expanded', open);
+    tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (step && tg.offsetParent) tg.focus();
+  }, true);
   function confirmModal(opts) {
     var root = $('#ascender-modal-root');
     var items = (opts.items || []).map(function (n) { return '<li><strong>' + esc(n) + '</strong></li>'; }).join('');
@@ -220,7 +267,7 @@
 
   // Shared helpers for page scripts loaded after app.js (templates.js).
   window.ASCENDER = window.ASCENDER || {};
-  window.ASCENDER.ui = { tOr: tOr, api: api, sessionTouch: sessionTouch, el: el, esc: esc, credKindLabel: credKindLabel, openModal: openModal, closeModal: closeModal, confirmModal: confirmModal, errorModal: errorModal, jobCancelModal: jobCancelModal, toast: toast, errorText: errorText, lookupModal: lookupModal, optionsList: optionsList, draggableSelectedList: draggableSelectedList, setTooltip: setTooltip, clearTooltip: clearTooltip, pagerNav: pagerNav, alertModal: alertModal, errorDetail: errorDetail, helperError: helperError, statusIcon: statusIcon, pad: pad, applyTheme: applyTheme, deleteUsage: deleteUsage, deleteButtonModal: deleteButtonModal, withUsage: withUsage, usageMessage: usageMessage, ICON: ICON, $: $, $$: $$ };
+  window.ASCENDER.ui = { tOr: tOr, api: api, sessionTouch: sessionTouch, el: el, esc: esc, credKindLabel: credKindLabel, openModal: openModal, closeModal: closeModal, confirmModal: confirmModal, errorModal: errorModal, jobCancelModal: jobCancelModal, toast: toast, errorText: errorText, lookupModal: lookupModal, optionsList: optionsList, draggableSelectedList: draggableSelectedList, setTooltip: setTooltip, clearTooltip: clearTooltip, pagerNav: pagerNav, alertModal: alertModal, errorDetail: errorDetail, helperError: helperError, statusIcon: statusIcon, pad: pad, applyTheme: applyTheme, deleteUsage: deleteUsage, deleteButtonModal: deleteButtonModal, withUsage: withUsage, usageMessage: usageMessage, ICON: ICON, $: $, $$: $$, desktop: desktop, phone: phone };
 
   // ---------------------------------------------------------------- tooltips
   // PatternFly tooltips (Tooltip) for any [data-tooltip], shown on hover
@@ -281,12 +328,23 @@
     if (pos === "top") top = r.top - h - 15;
     if (pos === "left") { left = r.left - w - 15; top = r.top + r.height / 2 - h / 2; }
     if (pos === "right") { left = r.right + 15; top = r.top + r.height / 2 - h / 2; }
+    if (!desktop.matches && left + w > window.innerWidth - 4) left = window.innerWidth - w - 4;
     tip.style.left = Math.max(4, left) + "px"; tip.style.top = Math.max(4, top) + "px";
+  }
+  // A finger has no hover: the tap that works a control would leave its
+  // tooltip over what the control opened. Text, switches and disabled
+  // controls, where a tap opens nothing, still show theirs.
+  var byTouch = false;
+  document.addEventListener("pointerdown", function (e) { byTouch = e.pointerType === 'touch'; }, true);
+  document.addEventListener("keydown", function () { byTouch = false; }, true);
+  function tapWorks(t) {
+    var control = 'a[href], button:not(:disabled):not([aria-disabled="true"])';
+    return byTouch && !desktop.matches && (t.matches(control) || !!$(control, t));
   }
   document.addEventListener("mouseover", function (e) {
     if (tip && tip._for && !tip._for.isConnected) hideTip();
     var t = e.target.closest && e.target.closest("[data-tooltip]");
-    if (t) showTip(t);
+    if (t && !tapWorks(t)) showTip(t);
   });
   // Leaving the trigger the tooltip shows for hides it, found by the
   // tooltip rather than the attribute, which the trigger may have lost.
@@ -295,7 +353,7 @@
   });
   document.addEventListener("focusin", function (e) {
     var t = e.target.closest && e.target.closest("[data-tooltip]");
-    if (t) showTip(t);
+    if (t && !tapWorks(t)) showTip(t);
   });
   document.addEventListener("focusout", function (e) {
     if (tip && tip._for && tip._for.contains(e.target) && !tip._for.contains(e.relatedTarget)) hideTip();
@@ -629,7 +687,18 @@
     syncTabScroll(tabs);
     var list = $('.pf-v6-c-tabs__list', tabs); if (list) list.addEventListener('scroll', function () { syncTabScroll(tabs); });
   });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { accentTabs.forEach(syncTabScroll); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { accentTabs.forEach(function (tabs) { syncTabScroll(tabs); showCurrentTab(tabs); }); });
+  // On a phone the current tab may start past the edge of the row.
+  function showCurrentTab(tabs) {
+    var list = $('.pf-v6-c-tabs__list', tabs), cur = $('.pf-v6-c-tabs__item.pf-m-current', tabs);
+    if (!list || !cur || !phone.matches || tabInView(list, cur)) return;
+    var c = list.getBoundingClientRect(), r = cur.getBoundingClientRect();
+    list.scrollLeft += r.left - c.left - (c.width - r.width) / 2;
+  }
+  accentTabs.forEach(showCurrentTab);
+  // Again when the phone turns; its address bar sliding away is no turn.
+  var tabsWidth = window.innerWidth;
+  window.addEventListener('resize', function () { if (window.innerWidth !== tabsWidth) { tabsWidth = window.innerWidth; accentTabs.forEach(showCurrentTab); } });
   window.addEventListener('resize', function () { accentTabs.forEach(syncTabScroll); });
   accentTabs.forEach(initTabAccent);
   // Text widths change once the web fonts load.
@@ -1259,7 +1328,7 @@
   function draggableSelectedList(o) {
     var IC = Object.assign({}, ICON, A.icons || {});
     var key = o.displayKey || 'name', helpId = (o.ns || 'lookup') + '-drag-help';
-    var items = (o.items || []).slice(), order = null, dragged = null, kbd = false, dropped = false;
+    var items = (o.items || []).slice(), order = null, dragged = null, kbd = false, dropped = false, finger = false;
     var ul = el('<ul class="pf-v6-c-data-list pf-m-grid-md" role="list" aria-label="' + esc(t('Draggable list to reorder and remove selected items.')) + '" data-cy="draggable-list"></ul>');
     var help = el('<div id="' + esc(helpId) + '" class="pf-v6-screen-reader">' + esc(t('Press space or enter to begin dragging, and use the arrow keys to move the row up or down. Press space or enter again to confirm, or escape to cancel.')) + '</div>');
     var live = el('<div class="pf-v6-screen-reader" aria-live="assertive"></div>');
@@ -1296,6 +1365,8 @@
     function focusHandle(k) { var li = row(k), b = li && $('[data-drag-handle]', li); if (b) b.focus(); }
     ul.addEventListener('dragstart', function (e) {
       var li = e.target.closest && e.target.closest('li');
+      // Holding the handle before moving may start the browser's own drag too.
+      if (finger) { e.preventDefault(); return; }
       if (!li || li.getAttribute('draggable') !== 'true') return;
       e.dataTransfer.effectAllowed = 'move';
       // Firefox starts no drag unless the transfer carries something.
@@ -1324,6 +1395,39 @@
     ul.addEventListener('dragend', function () {
       if (dropped || dragged === null) return;
       say(t('Dragging cancelled. The list is unchanged.')); cancel();
+    });
+    // A finger on the handle drags the row too: browsers start their own
+    // drag from a touch only after a long press, or not at all.
+    ul.addEventListener('pointerdown', function (e) {
+      var b = e.pointerType === 'touch' && e.target.closest && e.target.closest('[data-drag-handle]');
+      if (!b || b.disabled || dragged !== null || !e.isPrimary || desktop.matches) return;
+      var k = b.closest('li').getAttribute('data-drag-key'), y0 = e.clientY, id = e.pointerId;
+      finger = true;
+      function onMove(ev) {
+        if (ev.pointerId !== id) return;
+        if (dragged === null) {
+          if (Math.abs(ev.clientY - y0) < 4) return;
+          dragged = k; order = items.slice();
+          say(t('Dragging started for {0}.', { 0: labelOf(k) }));
+        }
+        var keys = cur().map(ident), from = keys.indexOf(k);
+        var to = Array.prototype.findIndex.call(ul.children, function (li) { var r = li.getBoundingClientRect(); return ev.clientY >= r.top && ev.clientY <= r.bottom; });
+        if (from < 0 || to < 0 || to === from) return;
+        order = move(cur(), from, to); arrange();
+        say(t('{draggedName} is now at position {0}.', { draggedName: labelOf(k), 0: to + 1 }));
+      }
+      function onEnd(ev) {
+        if (ev.pointerId !== id) return;
+        finger = false;
+        document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onEnd); document.removeEventListener('pointercancel', onEnd);
+        if (dragged !== k || kbd) return;
+        // Let go away from the list, the order goes back, as for the mouse; a
+        // finger may stray a little past its edge.
+        var r = ul.getBoundingClientRect(), near = 24;
+        var over = ev.clientX >= r.left - near && ev.clientX <= r.right + near && ev.clientY >= r.top - near && ev.clientY <= r.bottom + near;
+        if (ev.type === 'pointerup' && over) { say(t('Dragging finished.')); commit(); } else { say(t('Dragging cancelled. The list is unchanged.')); cancel(); }
+      }
+      document.addEventListener('pointermove', onMove); document.addEventListener('pointerup', onEnd); document.addEventListener('pointercancel', onEnd);
     });
     ul.addEventListener('keydown', function (e) {
       var b = e.target.closest && e.target.closest('[data-drag-handle]');
@@ -1420,7 +1524,7 @@
         }).join('');
         var rows = d.results.map(function (item, i) {
           var on = isSel(item), nm = o.multi || o.rowName ? item[displayKey] : o.name;
-          var cells = o.columns && o.columns.length ? o.columns.map(function (c) { return '<td tabindex="-1" aria-label="' + esc(c.name) + '" data-cy="item-' + esc(item.id) + '-' + esc(c.name) + '" data-label="' + esc(c.key) + '" class="pf-v6-c-table__td">' + esc(item[c.key] == null ? '' : String(item[c.key])) + '</td>'; }).join('')
+          var cells = o.columns && o.columns.length ? o.columns.map(function (c) { return '<td tabindex="-1" aria-label="' + esc(c.name) + '" data-cy="item-' + esc(item.id) + '-' + esc(c.name) + '" data-label="' + esc(c.name) + '" class="pf-v6-c-table__td">' + esc(item[c.key] == null ? '' : String(item[c.key])) + '</td>'; }).join('')
             : '<td tabindex="-1" data-label="' + esc(item[displayKey]) + '" class="pf-v6-c-table__td" aria-labelledby="' + esc(item.id) + '" data-cy="item-' + esc(item.id) + '"><b>' + esc(item[displayKey]) + '</b></td>';
           return '<tr class="pf-v6-c-table__tr ascender-checkbox-list-item__cursor-default" id="list-item-' + esc(item.id) + '" data-opt-row="' + i + '"><td tabindex="-1" data-label="' + esc(t('Selected')) + '" class="pf-v6-c-table__td pf-v6-c-table__check" id="check-action-item-' + esc(item.id) + '"' + (nm != null && nm !== '' ? ' name="' + esc(nm) + '"' : '') + '><div class="' + (o.multi ? 'pf-v6-c-check' : 'pf-v6-c-radio') + ' pf-m-standalone"><input id="select-' + i + '" class="' + (o.multi ? 'pf-v6-c-check__input' : 'pf-v6-c-radio__input') + '" aria-invalid="false" aria-label="Select row ' + i + '" type="' + (o.multi ? 'checkbox' : 'radio') + '"' + (o.multi ? '' : ' name="radioGroup"') + (on ? ' checked=""' : '') + '></div></td>' + cells + '</tr>';
         }).join('');
@@ -1892,10 +1996,23 @@
   if (!c) return;
   var allLines = function () { return Array.prototype.slice.call(c.querySelectorAll('[data-output-line]')); };
   var pageH = function () { return c.clientHeight; };
+  // On a phone the last lines wrap, and take their real height only once they
+  // have loaded and come into view, which moves the end: it is followed for
+  // five seconds, or until the reader does something else.
+  var following = 0;
+  function letGo() { clearInterval(following); }
+  ['pointerdown', 'wheel', 'keydown'].forEach(function (n) { document.addEventListener(n, letGo, { capture: true, passive: true }); });
+  function toEnd() {
+    var until = Date.now() + 5000;
+    function go() { c.scrollTop = c.scrollHeight; if (Date.now() > until) letGo(); }
+    if (!window.ASCENDER.ui.desktop.matches) following = setInterval(go, 50);
+    go();
+  }
   document.querySelectorAll('[data-output-scroll]').forEach(function (b) {
     b.addEventListener('click', function () {
       var a = b.getAttribute('data-output-scroll');
-      if (a === 'first') c.scrollTop = 0; else if (a === 'last') c.scrollTop = c.scrollHeight; else if (a === 'prev') c.scrollTop -= pageH(); else c.scrollTop += pageH();
+      letGo();
+      if (a === 'first') c.scrollTop = 0; else if (a === 'last') toEnd(); else if (a === 'prev') c.scrollTop -= pageH(); else c.scrollTop += pageH();
     });
   });
   // The full screen toggle lays the output card over the whole page and asks

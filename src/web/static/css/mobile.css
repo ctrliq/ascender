@@ -1,0 +1,336 @@
+/* Phones and tablets: the desktop's markup, colours and components, left to
+   wrap, stack and scroll. Nothing here applies from 75rem up, except the drag
+   gestures on a screen with no mouse. #app outranks the themes' selectors. */
+
+/* ---- Below PatternFly's xl breakpoint: the sidebar overlays the page ---- */
+@media (max-width: 74.99rem) {
+  /* A backdrop behind the open sidebar; js/app.js closes it on a tap there. */
+  #app .pf-v6-c-page__sidebar.pf-m-expanded { overflow-y: auto; overscroll-behavior: contain; }
+  #app .pf-v6-c-page__sidebar.pf-m-expanded ~ .pf-v6-c-page__main-container::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    background: rgb(0 0 0 / 0.6);
+  }
+
+  /* List toolbars wrap instead of running out of the card. */
+  #app .ascender-data-list-toolbar__content > .pf-v6-c-toolbar__content-section { flex-wrap: wrap; row-gap: 0.5rem; }
+  #app [data-toolbar-actions] { flex-wrap: wrap; row-gap: 0.5rem; }
+  #app [data-toolbar-pagination] { margin-inline-start: auto; }
+
+  /* Long names in breadcrumbs wrap inside the page's width. */
+  #app .pf-v6-c-page__main-section > div > div:has(> .pf-v6-c-breadcrumb) { min-width: 0; }
+  #app .pf-v6-c-breadcrumb__item { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+
+  /* The workflow toolbars wrap: the name, then the controls. */
+  #app .ascender-visualizer-toolbar__display-align-items,
+  #app .ascender-workflow-output-toolbar__toolbar,
+  #app .ascender-workflow-output-toolbar__actions { flex-wrap: wrap; height: auto; row-gap: 0.5rem; }
+  #app .ascender-workflow-output-toolbar__job { flex: 1 0 100%; }
+
+  /* A status, a line's time and the date pickers stay whole; a popover fits. */
+  #app .ascender-job-output__header-title .pf-v6-c-label { flex-shrink: 0; }
+  #app .ascender-job-event-line-text .time { display: inline-block; white-space: nowrap; }
+  #app .ascender-date-time-picker__group { flex-wrap: wrap; gap: 0.5rem; }
+  .ascender-popover { min-width: 0; max-width: min(24rem, calc(100vw - 16px)); }
+}
+
+/* iOS zooms the page into a focused field whose text is under 16px. */
+@media (pointer: coarse) and (max-width: 74.99rem) {
+  #app :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) { font-size: 16px; }
+}
+
+/* The lists' checkboxes keep their size; the area a finger can hit is larger. */
+@media (any-pointer: coarse) and (max-width: 74.99rem) {
+  #app :is([data-select-row], [data-select-all]) { position: relative; }
+  #app :is([data-select-row], [data-select-all])::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 2.5rem; height: 2.75rem; transform: translate(-50%, -50%); }
+  #app #page-sidebar .pf-v6-c-nav__link { min-height: 2.75rem; align-items: center; }
+}
+
+/* ---- Tablets, and phones on their side: tables keep their columns ---- */
+@media (min-width: 48rem) and (max-width: 74.99rem) {
+  #app .pf-v6-c-page__main-section { padding-inline: 1rem; }
+  #app .pf-v6-c-card { --pf-v6-c-card--child--PaddingInlineStart: 0.5rem; --pf-v6-c-card--child--PaddingInlineEnd: 0.5rem; }
+  #app .pf-v6-c-toolbar { padding-inline: 0.5rem; }
+  #app .pf-v6-c-table :is(th, td) { min-width: 0; padding-inline: 0.5rem; }
+  #app .pf-v6-c-table :is(th, td):is(.pf-v6-c-table__toggle, .pf-v6-c-table__check) { width: 1%; padding-inline: 0.25rem; }
+  #app .pf-v6-c-table .pf-v6-c-table__button { padding-inline: 0; margin-inline: 0; }
+  #app .pf-v6-c-table .pf-v6-c-table__button-content { column-gap: 0.25rem; }
+  #app .pf-v6-c-table td.ascender-td-break-word__td { min-width: 7rem; word-break: normal; overflow-wrap: anywhere; }
+  #app .pf-v6-c-table .ascender-actions-td__grid { gap: 0; padding: 0; }
+}
+
+/* ---- Phones, either way up: little height for the output and the graphs ---- */
+@media (max-width: 47.99rem), (max-width: 74.99rem) and (max-height: 32rem) {
+  #app .ascender-job-output__card-body { height: auto; }
+  #app .pf-v6-c-card:not(.ascender-job-output--fullscreen) .ascender-job-output__wrapper { flex: none; height: 75svh; }
+  #app .ascender-job-output--fullscreen .ascender-job-output__header { display: none; }
+  #app .ascender-job__workflow-card { min-height: 26rem; }
+  #app .ascender-full-page { height: 100dvh; }
+  /* The legend and tools panels open over the bottom of the graph. */
+  #app :is(.ascender-visualizer-graph__position-top, .ascender-workflow-output-graph__position-top) { top: auto; right: 0.5rem; bottom: 0.5rem; max-height: 70%; overflow: auto; }
+  .pf-v6-c-modal-box { max-height: calc(100dvh - 1rem); }
+}
+
+/* ---- Phones, upright ---- */
+@media (max-width: 47.99rem) {
+  /* ---- masthead: every control in one row ---- */
+  #app .pf-v6-c-masthead { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.25rem; padding-inline: 0.5rem; }
+  #app .pf-v6-c-masthead__main { column-gap: 0.25rem; margin-inline-end: 0; min-width: 0; }
+  #app .pf-v6-c-masthead__brand { min-width: 0; flex: 1 1 0; }
+  #app .ascender-brand-logo__img { width: 100%; max-width: 8.25rem; height: auto; max-height: 34px; object-fit: contain; object-position: left center; }
+  #app .pf-v6-c-masthead__content { min-width: 0; flex: 0 0 auto; }
+  #app .ascender-page-header-toolbar__items { gap: 0.25rem; }
+  #app .ascender-page-header-toolbar__items .pf-v6-c-menu-toggle { padding-inline: 0.5rem; }
+  #app .ascender-page-header-toolbar__items .pf-v6-c-menu-toggle__controls { padding-inline-start: 0.25rem; }
+  /* Off the screen but still the menu's name for a screen reader. */
+  #app .ascender-page-header-toolbar__user-name { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* ---- page gutters ---- */
+  #app .pf-v6-c-page__main-section { padding: 1rem; }
+  #app .pf-v6-c-page__main-section + .pf-v6-c-page__main-section { padding-block-start: 0; }
+  #app .pf-v6-c-page__main-section:has(+ .pf-v6-c-page__main-section > .pf-v6-c-card) { margin-block-end: 0; }
+  /* The card clips what it holds; this leaves room for the labels and buttons
+     that a negative margin pulls past the text's edge. */
+  #app .pf-v6-c-card:not(.pf-v6-c-card .pf-v6-c-card, .ascender-dashboard__counts .pf-v6-c-card) { margin-inline: -0.5rem; padding-inline: 0.5rem; }
+  #app .pf-v6-c-card { overflow-x: hidden; --pf-v6-c-card--child--PaddingInlineStart: 0; --pf-v6-c-card--child--PaddingInlineEnd: 0; }
+
+  /* ---- list toolbar: search on its own row, then the actions, then paging ---- */
+  #app .pf-v6-c-toolbar { padding: 0.5rem 0 1rem; }
+  #app .pf-v6-c-toolbar:has(~ * .pf-v6-c-table__sort) { padding-block-end: 0.25rem; }
+  #app .ascender-data-list-toolbar__content #select-all { margin-inline-end: 0.5rem; }
+  /* Beside the first line of a search that wraps, not between the two. */
+  #app .ascender-data-list-toolbar__content > .pf-v6-c-toolbar__content-section > :is(:has([data-expand-all]), :has(#select-all)) { align-self: flex-start; min-height: 2.25rem; align-items: center; }
+  /* The outer arrows line up with the page's edges; one that works has a box, which does. */
+  #app [data-toolbar-pagination] .pf-v6-c-pagination { column-gap: 0; }
+  #app [data-toolbar-pagination] .pf-v6-c-pagination:not(:has([data-action="next"]:is(a, :enabled))) { margin-inline-end: -0.5rem; }
+  #app .ascender-data-list-toolbar__content [data-expand-all] { margin-inline-start: -0.5rem; }
+  #app .pf-v6-c-card .pf-v6-c-card :is([data-toolbar-pagination] .pf-v6-c-pagination, [data-expand-all]) { margin-inline: 0; }
+  #app .ascender-data-list-toolbar__content > .pf-v6-c-toolbar__content-section { column-gap: 0.5rem; }
+  #app .ascender-data-list-toolbar__content > .pf-v6-c-toolbar__content-section > :empty { display: none; }
+  #app .ascender-data-list-toolbar__content .pf-m-toggle-group { flex: 1 1 70%; min-width: 0; }
+  #app .ascender-data-list-toolbar__content .pf-m-toggle-group > .pf-v6-c-toolbar__item { flex: 1 1 auto; min-width: 0; }
+  /* The search field drops to its own line rather than shrink past use. */
+  #app :is([data-search-form], .pf-m-filter-group) { flex-wrap: wrap; width: 100%; min-width: 0; gap: 0.5rem; }
+  #app :is([data-search-form], .pf-m-filter-group) > .pf-v6-c-toolbar__item:last-child { flex: 1 1 8rem; min-width: 0; }
+  #app [data-search-form] > .pf-v6-c-toolbar__item:has([data-search-date-group]:not([hidden])) { flex-basis: 100%; }
+  #app [data-search-date-group] { flex-wrap: wrap; row-gap: 0.5rem; }
+  #app [data-search-date-group] > .pf-v6-c-form-control { flex: 1 1 8.5rem; }
+  #app [data-search-form] .pf-v6-c-input-group { width: 100%; }
+  #app [data-search-form] .pf-v6-c-input-group__item.pf-m-fill,
+  #app [data-search-form] .pf-v6-c-form-control { min-width: 0; }
+  /* The active filters, then the button that clears them, on one line if they fit. */
+  #app .pf-v6-c-toolbar__content:has(> * > .pf-m-label-group) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+  #app .pf-v6-c-toolbar__group:has(> .pf-m-label-group) { flex-wrap: wrap; min-width: 0; }
+  #app .pf-v6-c-toolbar:has(.pf-m-label-group) { row-gap: 0.5rem; }
+  /* With one page the arrows do nothing; without them the count fits beside the buttons. */
+  #app .pf-v6-c-toolbar .pf-v6-c-pagination__nav:not(:has(a, :enabled)) { display: none; }
+  #app [data-toolbar-actions] { column-gap: 0.5rem; }
+  #app [data-toolbar-actions] .pf-v6-c-button { padding-inline: 0.75rem; }
+  #app .ascender-survey-toolbar__toolbar .pf-v6-c-toolbar__group { flex-wrap: wrap; row-gap: 0.5rem; }
+
+  /* ---- tables: each row stacks as label and value pairs ---- */
+  #app .pf-m-grid-md.pf-v6-c-table {
+    & tbody td { height: auto; }
+    & tbody tr:not(.pf-v6-c-table__expandable-row) {
+      grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; padding: 0.875rem 0;
+      /* The checkbox leads the row, the expand toggle ends its first line. */
+      &:has(> .pf-v6-c-table__check) { grid-template-columns: 1.5rem minmax(0, 1fr) auto; }
+      & > td { grid-column: -3 / -1; padding: 0; min-width: 0; }
+      & > td:nth-child(1 of td:not(.pf-v6-c-table__check, .pf-v6-c-table__toggle)) { grid-row: 1; grid-column-end: -2; }
+      & > td.pf-v6-c-table__check { display: block; grid-row: 1; grid-column: 1; margin: 0; line-height: 1.5; }
+      & > td.pf-v6-c-table__toggle { grid-row: 1; grid-column: -2 / -1; justify-self: end; }
+      & > td[data-label]:not(.pf-v6-c-table__check) { grid-template-columns: var(--ascender-mobile-label, 6.5rem) minmax(0, 1fr); column-gap: 0.75rem; }
+      /* The action buttons are taller than their icons; this evens the row's ends. */
+      &:has(> .ascender-actions-td__cell) { padding-block-end: 0.5rem; }
+    }
+    /* The control keeps its size; the area a finger can hit is 44px. */
+    & td.pf-v6-c-table__toggle .pf-v6-c-button { min-width: 2.75rem; min-height: 2.75rem; margin-block: -0.6875rem; margin-inline: -0.75rem -0.5rem; vertical-align: top; align-items: center; }
+    & td.pf-v6-c-table__check[data-label]::before { content: none; }
+    & td[data-label]:has(> .ascender-status-label) { align-items: center; }
+    & td[data-label]::before { word-break: normal; overflow-wrap: break-word; }
+    & td.ascender-td-break-word__td { word-break: normal; overflow-wrap: anywhere; }
+    & tbody td:empty { display: none; }
+    & td[data-label] :is(.ascender-status-label, .pf-v6-c-label, .pf-v6-c-button) { justify-self: start; }
+    /* A chip is pulled 6px past its place in the list. */
+    & td :is(.pf-v6-c-label-group, .pf-v6-c-label-group__main, .pf-v6-c-label-group__list, .pf-v6-c-label-group__list-item) { min-width: 0; max-width: 100%; }
+    & td .pf-v6-c-label-group .pf-v6-c-label { max-width: calc(100% + 6px); }
+    & td .pf-v6-c-label-group :is(.pf-v6-c-label, .pf-v6-c-label__content, .pf-v6-c-label__text) { white-space: normal; overflow-wrap: anywhere; }
+    & td.ascender-actions-td__cell { text-align: start; }
+    & .ascender-actions-td__grid { justify-content: flex-start; flex-wrap: wrap; gap: 1rem 0.25rem; padding: 0; min-width: 0; margin-inline-start: -0.875rem; }
+    & .ascender-actions-td__grid .pf-v6-c-button.pf-m-plain { min-width: 2.75rem; min-height: 2.75rem; margin-block: -0.5rem; }
+    /* A switch has no padding to pull past the values' edge. */
+    & .ascender-actions-td__grid:has(.pf-v6-c-switch) { gap: 0 1rem; margin-inline-start: 0; }
+    & .ascender-actions-td__grid .pf-v6-c-switch { min-height: 2.75rem; margin-block: -0.5rem; align-items: center; }
+    & .pf-v6-c-table__expandable-row > td { padding: 0; }
+    & .pf-v6-c-table__expandable-row .pf-v6-c-table__expandable-row-content { padding: 0 0 0.5rem 2rem; }
+
+    /* The column headings that sort stay, wrapping so the current one shows. */
+    & > thead:has(> tr > .pf-v6-c-table__sort) { display: block; min-width: 0; }
+    & > thead > tr:not(.pf-v6-c-table__expandable-row) { display: flex; flex-wrap: wrap; column-gap: 1.25rem; padding: 0; }
+    & > thead > tr > th { display: none; }
+    & > thead > tr > th.pf-v6-c-table__sort { display: block; width: auto; min-width: 0; padding: 0 !important; background: none !important; border: 0 !important; }
+    & > thead .pf-v6-c-table__button { padding: 0.75rem 0 !important; margin: 0; }
+    & > thead .pf-v6-c-table__sort-indicator { margin-inline-start: 0.375rem; }
+    & > thead { border-block-end: 0; }
+    /* Five headings, one line on most phones. */
+    & > thead > tr:has(> #job-table-sort-finished) { column-gap: 0.5rem; }
+    & > thead > tr:has(> #job-table-sort-finished) .pf-v6-c-table__sort-indicator { margin-inline-start: 0.125rem; }
+    & > thead .pf-v6-c-table__text { white-space: nowrap; }
+  }
+  #app .ascender-paginated-table__overflow-auto:has(> .pf-m-grid-md) { overflow: visible; }
+  #app .ascender-sparkline__link { display: inline-grid; place-items: center; min-width: 2rem; min-height: 2.75rem; }
+  #app .ascender-sparkline__wrapper { margin: -0.6875rem 0 -0.6875rem -0.5625rem; }
+  /* Jobs and templates have short labels: a small phone gives the values the room. */
+  #app tr:is([id^="job-row-"], [id^="template-row-"]) { --ascender-mobile-label: clamp(5rem, calc(100vw - 15rem), 6.5rem); }
+  /* The row's own label already says Next Run. */
+  #app tr:has([data-schedule-toggle]) td[data-label] > .ascender-detail-list--stacked > div { padding: 0; }
+  #app tr:has([data-schedule-toggle]) td[data-label] > .ascender-detail-list--stacked dt { display: none; }
+  /* A picker's rows carry the item's name as their label too. */
+  #app tr.ascender-checkbox-list-item__cursor-default > td[data-label][aria-labelledby]:has(> b) { display: block; overflow-wrap: anywhere; }
+  #app tr.ascender-checkbox-list-item__cursor-default > td[data-label][aria-labelledby]:has(> b)::before { content: none; }
+  #app .ascender-selected-list__split { flex-wrap: wrap; gap: 0.375rem; }
+  #app .ascender-selected-list__split-label-item { flex: none; margin: 0; }
+
+  /* ---- pagination: the count menu, then every page control, on one row ---- */
+  #app .pf-v6-c-pagination.pf-m-bottom { justify-content: space-between; gap: 0.5rem; padding: 1rem 0 0; }
+  #app .pf-v6-c-pagination.pf-m-bottom .pf-v6-c-pagination__page-menu { margin-inline-start: -0.5rem; }
+  #app .pf-v6-c-pagination.pf-m-bottom .pf-v6-c-pagination__nav { flex-wrap: wrap; column-gap: 0.25rem; }
+  #app .pf-v6-c-pagination:has(> .pf-v6-c-pagination__page-menu) > .pf-v6-c-pagination__total-items { display: none; }
+  #app .pf-v6-c-pagination .pf-v6-c-pagination__page-menu { display: block; position: static; }
+  #app .pf-v6-c-pagination .pf-v6-c-pagination__nav { display: inline-flex; min-width: 0; position: static; }
+  #app .pf-v6-c-pagination.pf-m-bottom :is(.pf-m-first, .pf-m-last) { display: block; }
+  #app .pf-v6-c-pagination.pf-m-bottom .pf-v6-c-pagination__nav-page-select { display: flex; }
+
+  /* ---- tabs: swiped, with the arrows' room given to the tabs ---- */
+  #app .pf-v6-c-tabs__scroll-button { display: none; }
+  #app :is(.ascender-routed-tabs__tab-bar, .ascender-routed-tabs__tab-bar > .pf-v6-c-tabs) { min-width: 0; }
+  #app .ascender-routed-tabs__tab-bar:has([data-wf-nav]) { flex-wrap: wrap; }
+  #app .ascender-routed-tabs__tab-bar:has([data-wf-nav]) > .pf-v6-c-tabs { flex-basis: 100%; }
+
+  /* ---- menus and toasts stay on the screen ---- */
+  #app .pf-v6-c-card:has(:is(.ascender-dropdown__menu, [data-wf-nav-menu]):not([hidden])) { overflow: visible; }
+  #app .ascender-dropdown__menu { max-width: calc(100vw - 16px); }
+  .pf-v6-c-alert-group.pf-m-toast { left: 1rem; width: auto; max-width: none; }
+
+  /* ---- details: long names and values wrap ---- */
+  #app .ascender-detail-list { grid-template-columns: minmax(0, 1fr); }
+  #app :is(.ascender-detail-name, .ascender-detail-value) { min-width: 0; overflow-wrap: anywhere; }
+  #app .ascender-detail-value > .ascender-status-label { margin-inline-start: 0; }
+
+  /* ---- forms ---- */
+  #app .pf-v6-c-file-upload__file-select .pf-v6-c-input-group { flex-wrap: wrap; row-gap: 0.5rem; }
+  #app .pf-v6-c-file-upload__file-select .pf-v6-c-input-group__item.pf-m-fill { flex: 1 1 8rem; }
+  #app .pf-v6-c-form__group-label { column-gap: 0.5rem; }
+  #app .ascender-sub-form-layout { padding: 1rem; margin-inline: 0; }
+  #app .ascender-form-column-layout { grid-template-columns: minmax(0, 1fr); }
+  #app .ascender-label-select .pf-v6-c-menu-toggle.pf-m-typeahead { min-width: 0; width: 100%; }
+  #app .pf-v6-c-form__group-control > .ascender-label-select { display: block; }
+  #app .ascender-form-checkbox-layout { margin-right: 0 !important; }
+  #app .pf-v6-c-form__actions { gap: 0.5rem; margin: 0; }
+  #app .pf-v6-c-form__actions > * { margin: 0; }
+
+  /* ---- modals and wizards ---- */
+  .pf-v6-c-modal-box { --pf-v6-c-modal-box--Width: calc(100vw - 1rem) !important; max-width: calc(100vw - 1rem); }
+  .pf-v6-c-modal-box .pf-v6-c-wizard__title-text { font-size: 1.25rem; }
+  .pf-v6-c-modal-box__footer { flex-wrap: wrap; row-gap: 0.5rem; }
+  #app .pf-v6-c-wizard__footer { padding: 0.75rem 1rem; }
+  #app .pf-v6-c-wizard__footer :is(.pf-v6-c-action-list, .pf-v6-c-action-list__group) { flex-wrap: wrap; gap: 0.5rem; }
+  .pf-v6-c-modal-box .pf-v6-c-label-group__label { flex-shrink: 0; max-width: none; overflow-wrap: normal; word-break: normal; }
+
+  /* ---- dashboard ---- */
+  #app .ascender-dashboard__counts { grid-gap: 0.75rem; }
+  #app .ascender-dashboard-graph__card-actions { flex-wrap: wrap; }
+
+  #app .ascender-card-actions-row__wrapper { flex-wrap: wrap; row-gap: 0.5rem; }
+  #app .ascender-card-actions-row__wrapper .pf-v6-c-button { padding-inline: 0.75rem; }
+  #app .ascender-workflow-approval-detail__wf-detail-list { padding-inline: 0; }
+
+  /* ---- job output ---- */
+  #app .ascender-job-output__header { flex-direction: column; align-items: flex-start; gap: 0.75rem; padding-bottom: 0.75rem; }
+  #app .ascender-job-output__header-title { flex-wrap: wrap; }
+  #app .ascender-output-toolbar__wrapper { gap: 0.5rem 1rem; }
+  #app .ascender-output-toolbar__wrapper button { margin: 0; min-width: 2.75rem; min-height: 2.75rem; }
+  #app .ascender-output-toolbar__badge-group { margin-left: 0; }
+  #app .ascender-output-toolbar__elapsed-badge { margin-right: 0; }
+  #app .ascender-output-toolbar__badge-group:has(.ascender-output-toolbar__elapsed-badge) { flex: 1 0 100%; }
+  #app .ascender-job-output__wrapper { font-size: 12px; }
+  #app .ascender-job-output--fullscreen .ascender-job-output__card-body { padding: 0.5rem; }
+  #app .ascender-job-output__scroll-container { --ascender-job-output-gutter-width: 56px !important; background-image: linear-gradient(to right, var(--ascender-gutter-bg) 56px, transparent 56px); overscroll-behavior: contain; }
+  #app .ascender-job-event-line-toggle__wrapper { flex-basis: 22px; font-size: 15px; }
+  #app .ascender-job-event-line-number { flex-basis: 34px; padding-right: 4px; font-size: 11px; }
+  #app .ascender-job-event-line-text { padding: 0 6px; word-break: normal; overflow-wrap: anywhere; min-width: 0; }
+  #app .ascender-job-event-line-text .time { font-size: 10px; margin-left: 6px; padding: 1px 6px; }
+  #app .ascender-page-controls__controlls-wrapper { height: auto; }
+  #app .ascender-page-controls__controlls-wrapper button { min-width: 2.75rem; min-height: 2.75rem; padding-inline: 0.5rem; }
+
+  /* ---- workflow output ---- */
+  #app .ascender-job__workflow-card { height: calc(100dvh - 6rem); min-height: 34rem; }
+  #app .ascender-workflow-output-toolbar__toolbar { column-gap: 0.5rem; padding-bottom: 0.5rem; }
+  #app .ascender-workflow-output-toolbar__job { flex-wrap: wrap; gap: 0.25rem; }
+  #app .ascender-workflow-output-toolbar__actions { justify-content: flex-start; }
+  #app .ascender-workflow-output-toolbar__actions :is(button, #edit-workflow) { margin: 0; min-width: 2.75rem; min-height: 2.75rem; }
+  #app .ascender-workflow-output-toolbar__elapsed-badge { margin-right: 0; }
+  /* The counts first, then a line break, so a label stays with its number. */
+  #app :is(.ascender-workflow-output-toolbar__badge-label, .ascender-workflow-output-toolbar__badge) { order: -1; }
+  #app .ascender-workflow-output-toolbar__actions::before { content: ""; flex: 0 0 100%; height: 0; }
+  #app .ascender-workflow-output-toolbar__badge-label { margin-left: 0; }
+  #app .ascender-workflow-output-toolbar__badge + .ascender-workflow-output-toolbar__badge-label { margin-left: 0.5rem; }
+
+  /* ---- workflow visualizer ---- */
+  #app .ascender-full-page { width: 100%; }
+  #app .ascender-visualizer-graph__workflow-svg { min-height: 0; }
+  #app .ascender-visualizer-toolbar__display-align-items { padding: 0.5rem 0.25rem 0.5rem 0.5rem; }
+  #app .ascender-visualizer-toolbar__white-space-margin { flex: 1 0 100%; white-space: normal; overflow-wrap: anywhere; }
+  #app .ascender-visualizer-toolbar__align-items-display { justify-content: flex-start; flex: 1 0 100%; min-width: 0; }
+  #app .ascender-visualizer-toolbar__badge { margin-inline: 0.1875rem 0; }
+  #app .ascender-visualizer-toolbar__action-button { margin: 0; min-width: 2rem; min-height: 2.75rem; padding-inline: 0.25rem; }
+  #app .ascender-visualizer-toolbar__margin-0-32 { margin: 0 0 0 auto; padding-inline: 1rem; }
+  #app .ascender-visualizer-start-screen__panel { padding: 2rem; }
+  #app .ascender-workflow-tools__wrapper { height: auto; }
+  #app .ascender-workflow-tools__tools { flex-wrap: wrap; justify-content: center; gap: 0.75rem 0; padding: 0.75rem; }
+  #app .ascender-workflow-tools__tools .pf-v6-c-button { padding-inline: 0.75rem; }
+  #app .ascender-workflow-tools__tools > div > .pf-v6-c-button { margin-inline: 0 0.625rem; }
+  #app .ascender-workflow-tools__tools > div > .ascender-workflow-tools__margin-0-25-0-10 { margin-inline: 0.625rem 0; }
+  #app .ascender-workflow-tools__pan { flex: 1 0 100%; justify-content: center; }
+  #app :is(.ascender-visualizer-graph__position-top, .ascender-workflow-output-graph__position-top) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    max-width: calc(100% - 1rem);
+    max-height: 60%;
+  }
+
+  /* ---- topology: the legend and details become sheets under the graph ---- */
+  #app [data-topology-chart] { min-height: 70dvh; }
+  #app .ascender-legend__wrapper { top: 0; right: 0; height: auto; max-height: 45%; }
+  #app .ascender-tooltip__wrapper { top: auto; right: 0; bottom: 0; left: 0; width: auto; height: auto; max-height: 45%; }
+
+  /* ---- job radar ---- */
+  #app .ascender-radar__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; padding-inline: 0; }
+  #app .ascender-radar__chart { min-height: 65dvh; }
+
+  /* ---- metrics ---- */
+  #app [data-metrics] .pf-v6-c-toolbar__content > .pf-v6-c-toolbar__content-section > .pf-v6-c-toolbar__group { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.5rem 1rem; }
+  #app [data-metrics] .pf-v6-c-toolbar__content-section,
+  #app [data-metrics] .pf-v6-c-toolbar__group { flex-wrap: wrap; }
+}
+
+/* The smallest phones: a row's four actions fit on one line, the logo is its
+   emblem, and the visualizer's Save and Close take a row of their own. */
+@media (max-width: 22.49rem) {
+  #app .pf-m-grid-md.pf-v6-c-table .ascender-actions-td__grid:not(:has(.pf-v6-c-switch)) { column-gap: 0; }
+  #app .ascender-brand-logo__img[src*="/media/Ascender_logo"] { width: 34px; height: 34px; object-fit: cover; }
+  #app .ascender-visualizer-toolbar__align-items-display { flex-wrap: wrap; row-gap: 0.25rem; }
+  #app .ascender-visualizer-toolbar__align-items-display .pf-v6-c-button { flex-shrink: 0; min-height: 2.75rem; }
+}
+
+/* A finger on a drag handle drags the row, and on the graphs pans and zooms
+   them, not the page. A wide screen with a mouse keeps the browser's own. */
+@media (any-pointer: coarse) and (max-width: 74.99rem), (hover: none) {
+  .ascender-workflow-action-tooltip__arrow > * { display: none; }
+  [data-drag-handle],
+  .ascender-visualizer-graph__workflow-svg,
+  .ascender-workflow-output-graph__flex-width { touch-action: none; }
+}

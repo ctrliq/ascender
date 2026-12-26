@@ -756,7 +756,9 @@
   // ---------------------------------------------------------------- job output
   var out = $('[data-output-scroll-container]');
   if (out) {
-    var CHUNK_LINES = 250, LINE_PX = 22.5, chunks = [];
+    // A line's height, as in ascender-components.css: smaller on a phone.
+    function linePx() { return parseFloat(getComputedStyle(out).fontSize) * 1.5; }
+    var CHUNK_LINES = 250, LINE_PX = linePx(), chunks = [];
     // Set while the job runs: what to do after a block's lines arrive.
     var onBlockLoaded = null;
     function lineNo(l) { return parseInt(l.getAttribute('data-line'), 10); }
@@ -991,7 +993,12 @@
     var resizeFrame = 0;
     window.addEventListener('resize', function () {
       if (resizeFrame) return;
-      resizeFrame = requestAnimationFrame(function () { resizeFrame = 0; roundShown(); });
+      resizeFrame = requestAnimationFrame(function () {
+        resizeFrame = 0;
+        // Turning a phone changes the size of a line.
+        var px = linePx();
+        if (px !== LINE_PX) { LINE_PX = px; applyCollapse(); } else roundShown();
+      });
     });
     // Toggles and host events are handled for lines present now and lines
     // that arrive later.

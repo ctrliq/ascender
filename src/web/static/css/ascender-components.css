@@ -1001,11 +1001,11 @@ html.ascender-job-output--fullscreen-open .pf-v6-c-page__main-container {
  */
 .ascender-job-output__chunk {
   content-visibility: auto;
-  contain-intrinsic-height: var(--ascender-job-output-chunk-height, calc(var(--ascender-job-output-chunk-lines, 250) * 22.5px));
+  contain-intrinsic-height: var(--ascender-job-output-chunk-height, calc(var(--ascender-job-output-chunk-lines, 250) * 1.5em));
 }
 
 .ascender-job-output__chunk[data-range-start] {
-  height: calc(var(--ascender-job-output-chunk-lines, 250) * 22.5px);
+  height: calc(var(--ascender-job-output-chunk-lines, 250) * 1.5em);
 }
 
 /* ---- screens/Job/JobOutput/shared/OutputToolbar.css ---- */

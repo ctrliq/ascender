@@ -185,8 +185,10 @@
   try {
     var s = JSON.parse(sessionStorage.getItem('ascender.nav') || '{}');
     var sb = document.getElementById('page-sidebar');
-    if (s.hidden || !window.matchMedia('(min-width: 75rem)').matches) {
+    var wide = window.matchMedia('(min-width: 75rem)').matches;
+    if (s.hidden || !wide) {
       sb.classList.remove('pf-m-expanded'); sb.classList.add('pf-m-collapsed'); sb.setAttribute('aria-hidden', 'true');
+      sb.inert = !wide;
       document.getElementById('nav-toggle').setAttribute('aria-expanded', 'false');
     }
     (s.collapsed || []).forEach(function (id) {
