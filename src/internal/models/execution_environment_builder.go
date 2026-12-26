@@ -126,10 +126,11 @@ func DeleteExecutionEnvironmentBuilder(ctx context.Context, tx pgx.Tx, id int64,
 }
 
 // CreateExecutionEnvironmentBuild is the builder's create_build: a build
-// in pending, named after the builder, in its organization, with nothing
-// left for the dependency manager (the project is synced inside the build,
-// as a job template's launch syncs it) and the impact of one fork. Its
-// instance group is the control plane's, chosen when it is claimed.
+// in pending, named after the builder, in its organization, with its
+// dependencies still to process (its project's update on launch, run by
+// the build's task as a job's is) and the impact of one fork. Its instance
+// group is chosen when it is claimed: the control plane's, or one of the
+// builder's instance groups.
 func CreateExecutionEnvironmentBuild(ctx context.Context, tx pgx.Tx, cts *ContentTypes, b *ExecutionEnvironmentBuilder, userID *int64, launchType string) (int64, error) {
 	// The builder's instance groups, in order, are where the build may run;
 	// without any (NULL) it runs on the control plane.
@@ -149,7 +150,7 @@ func CreateExecutionEnvironmentBuild(ctx context.Context, tx pgx.Tx, cts *Conten
 		unified_job_template_id, execution_node, instance_group_id, emitted_events, controller_node, canceled_on, dependencies_processed, organization_id, execution_environment_id,
 		installed_collections, ansible_version, work_unit_id, host_status_counts, preferred_instance_groups_cache, task_impact, job_env)
 		VALUES (now(), now(), '', $1, NULL, $2, false, 'pending', false, NULL, NULL, 0, '', '', '', '', '', '', '', $3, $3, $4, NULL,
-		NULL, '', NULL, 0, '', NULL, true, $5, NULL, '{}'::jsonb, '', '', NULL, $6::jsonb, 1, '{}'::jsonb) RETURNING id`,
+		NULL, '', NULL, 0, '', NULL, false, $5, NULL, '{}'::jsonb, '', '', NULL, $6::jsonb, 1, '{}'::jsonb) RETURNING id`,
 		b.Name, launchType, userID, cts.ID("main.executionenvironmentbuilderbuild"), b.OrganizationID, groupsCache).Scan(&id)
 	if err != nil {
 		return 0, err

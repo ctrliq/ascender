@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/ctrliq/ascender/internal/models"
 )
 
@@ -32,7 +34,18 @@ func TestEEBuildDependencies(t *testing.T) {
 			if _, err := b.db.Pool.Exec(ctx, `UPDATE main_unifiedjob SET finished = now() WHERE id = $1`, update); err != nil {
 				t.Fatal(err)
 			}
-			id := b.task("main.executionenvironmentbuilderbuild", "running", "manual", 0, 0, map[string]any{"execution_environment_builder_id": b.builder()})
+			// Made as a launch makes it, with its dependencies to process.
+			builder, err := models.GetExecutionEnvironmentBuilder(ctx, b.db.Pool, b.builder())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var id int64
+			if err := b.db.Tx(ctx, func(tx pgx.Tx) error {
+				id, err = models.CreateExecutionEnvironmentBuild(ctx, tx, b.ct, builder, nil, "manual")
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
 			uj, err := models.ScanUnifiedJob(b.db.Pool.QueryRow(ctx, `SELECT `+models.UnifiedJobColumns+` FROM main_unifiedjob uj WHERE uj.id = $1`, id))
 			if err != nil {
 				t.Fatal(err)
