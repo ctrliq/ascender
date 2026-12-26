@@ -143,6 +143,10 @@ func (r *eeBuildRun) execute(jobCtx context.Context) (status string, err error) 
 		}
 	}
 	projectDir := filepath.Join(pdd, "project")
+	if msg := checkBuildSources(projectDir, r.builder.ExecutionEnvironmentFile); msg != "" {
+		r.explain(msg)
+		return "failed", nil
+	}
 	if err := writeJobFile(projectDir, filepath.Join(projectDir, eeBuildPlaybookName), buildEEPlaybook, 0o644); err != nil {
 		return "error", err
 	}
@@ -282,7 +286,7 @@ func (r *eeBuildRun) addGalaxyServers(projectDir string) (string, error) {
 	// Read within the copy only: a link in the project never reaches out.
 	raw, err := readJobFile(projectDir, defPath, 1<<20)
 	if err != nil {
-		return file, nil
+		return file, err
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
@@ -330,6 +334,96 @@ func (r *eeBuildRun) addGalaxyServers(projectDir string) (string, error) {
 		return file, err
 	}
 	return path.Join(path.Dir(file), eeBuildDefinitionName), nil
+}
+
+// eeBuildContainerProject is where the project copy is in the execution
+// environment.
+const eeBuildContainerProject = "/runner/project"
+
+// checkBuildSources keeps a build to its project: the copy sits in the
+// run's private data directory beside the extra variables, which hold the
+// registry credential, and the playbook reads the definition while
+// ansible-builder reads, and copies into the image, the files it names.
+// So no link in the project may lead out of it, and the definition and
+// the requirement and build files it names must be relative paths inside
+// it. It returns why the build cannot go on, or "".
+func checkBuildSources(projectDir, file string) string {
+	inside := func(p string) bool {
+		rel, err := filepath.Rel(projectDir, p)
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	}
+	var bad string
+	_ = filepath.WalkDir(projectDir, func(p string, de os.DirEntry, err error) error {
+		if err != nil || de.Type()&os.ModeSymlink == 0 {
+			return nil
+		}
+		target, err := os.Readlink(p)
+		if err != nil {
+			return nil
+		}
+		var to string
+		if filepath.IsAbs(target) {
+			// Inside the execution environment the copy is /runner/project.
+			rel, err := filepath.Rel(eeBuildContainerProject, target)
+			if err != nil || rel == ".." || strings.HasPrefix(rel, "../") {
+				to = target
+			} else {
+				to = filepath.Join(projectDir, rel)
+			}
+		} else {
+			to = filepath.Join(filepath.Dir(p), target)
+		}
+		if !inside(to) {
+			rel, _ := filepath.Rel(projectDir, p)
+			bad = fmt.Sprintf("The project's link %s leads out of the project; an execution environment build only reads files within its project.", filepath.ToSlash(rel))
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	if bad != "" {
+		return bad
+	}
+	outside := func(what, name string) string {
+		return fmt.Sprintf("The execution environment file names %s %s, which is not within the project.", what, name)
+	}
+	defPath := filepath.Join(projectDir, filepath.FromSlash(file))
+	if filepath.IsAbs(file) || !inside(defPath) {
+		return outside("itself as", file)
+	}
+	raw, err := readJobFile(projectDir, defPath, 1<<20)
+	if err != nil {
+		return fmt.Sprintf("The execution environment file %s could not be read within the project.", file)
+	}
+	var def struct {
+		Dependencies         map[string]any   `yaml:"dependencies"`
+		AdditionalBuildFiles []map[string]any `yaml:"additional_build_files"`
+	}
+	// A definition the playbook will report as wrong names nothing to check.
+	if yaml.Unmarshal(raw, &def) != nil {
+		return ""
+	}
+	dir := filepath.Dir(defPath)
+	named := func(what, v string) string {
+		if filepath.IsAbs(v) || !inside(filepath.Join(dir, filepath.FromSlash(v))) {
+			return outside(what, v)
+		}
+		return ""
+	}
+	for _, key := range []string{"galaxy", "python", "system"} {
+		if v, ok := def.Dependencies[key].(string); ok {
+			if msg := named("the "+key+" requirements file", v); msg != "" {
+				return msg
+			}
+		}
+	}
+	for _, f := range def.AdditionalBuildFiles {
+		if v, ok := f["src"].(string); ok {
+			if msg := named("the build file", v); msg != "" {
+				return msg
+			}
+		}
+	}
+	return ""
 }
 
 // galaxyConfig is the ansible.cfg pointing ansible-galaxy at the Galaxy
