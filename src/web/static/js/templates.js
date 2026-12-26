@@ -1333,11 +1333,15 @@
   $$('[data-ee-build]').forEach(function (b) {
     b.addEventListener('click', function () {
       b.disabled = true;
+      var failed = function (detail) {
+        b.disabled = false;
+        U.errorModal(t('Error!'), t('Failed to start the build.') + ' ' + detail);
+      };
+      // A request that never got an answer rejects instead.
       api('POST', b.getAttribute('data-ee-build'), {}).then(function (r) {
         if (r.ok) { location.href = jobURL(r.data); return; }
-        b.disabled = false;
-        U.errorModal(t('Error!'), t('Failed to start the build.') + ' ' + U.errorText(r));
-      });
+        failed(U.errorText(r));
+      }, function (e) { failed(String((e && e.message) || e)); });
     });
   });
 
