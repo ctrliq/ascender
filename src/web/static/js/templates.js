@@ -1351,10 +1351,16 @@
   if (eebForm) {
     var eebProject = $('[data-resource="projects"] [data-lookup-id]', eebForm);
     var eebFileBox = $('[data-eeb-file-select] [data-typeahead]', eebForm), eebFile = eebFileBox && $('[data-typeahead-input]', eebFileBox);
+    // The old project's files go at once, and a slower answer for a
+    // project no longer chosen is dropped.
     var eebLoadFiles = function () {
       if (!eebFileBox || !eebFileBox._setOptions) return;
-      if (!eebProject || !eebProject.value) { eebFileBox._setOptions([]); return; }
-      api('GET', '/api/v2/projects/' + eebProject.value + '/execution_environment_files/').then(function (r) { if (r.ok) eebFileBox._setOptions(r.data || []); });
+      eebFileBox._setOptions([]);
+      var id = eebProject && eebProject.value;
+      if (!id) return;
+      api('GET', '/api/v2/projects/' + id + '/execution_environment_files/').then(function (r) {
+        if (r.ok && eebProject.value === id) eebFileBox._setOptions(r.data || []);
+      }, function () {});
     };
     if (eebProject) {
       eebProject.addEventListener('change', function () {
