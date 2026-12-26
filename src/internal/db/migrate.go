@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -19,11 +22,20 @@ import (
 // old application neither needs nor notices, indexes above all, kept in
 // migrations/ and recorded in ascender_migrations. Each migration:
 //
-//   - is additive: the application works, if more slowly, before it runs;
+//   - is additive: the application works, if more slowly, before it runs
+//     (unless it is required, below);
 //   - is idempotent (IF NOT EXISTS), since its statements run outside a
 //     transaction (CREATE INDEX CONCURRENTLY cannot run in one) and a
 //     migration interrupted part-way runs again from the start;
-//   - names its objects ascender_*, so they never meet Django's.
+//   - names its objects ascender_*, so they never meet Django's (a column
+//     added to one of Django's tables aside).
+//
+// A file whose first line is "-- ascender: required" adds what the
+// application cannot run without, columns its queries name. The others run
+// in the background, behind index builds that can take long; EnsureSchema
+// applies these before anything reads the database. So it must be quick
+// whatever the size of the tables, and stand without the migrations before
+// it.
 //
 // A file whose first line is "-- ascender: optional" may fail (pg_trgm
 // cannot be created everywhere): it is logged, not recorded, retried at the
@@ -36,6 +48,7 @@ var migrationFS embed.FS
 type Migration struct {
 	Name       string
 	Optional   bool
+	Required   bool
 	Statements []string
 }
 
@@ -59,6 +72,7 @@ func Migrations() ([]Migration, error) {
 		text := string(b)
 		m := Migration{Name: strings.TrimSuffix(strings.TrimPrefix(n, "migrations/"), ".sql")}
 		m.Optional = strings.HasPrefix(text, "-- ascender: optional")
+		m.Required = strings.HasPrefix(text, "-- ascender: required")
 		m.Statements = splitStatements(text)
 		if len(m.Statements) == 0 {
 			return nil, fmt.Errorf("migration %s has no statements", m.Name)
@@ -216,6 +230,73 @@ func (d *DB) Migrate(ctx context.Context, log *slog.Logger, wait bool) ([]string
 		applied = append(applied, m.Name)
 	}
 	return applied, nil
+}
+
+// requiredLockTimeout is how long a required migration's statement waits
+// for its table before it lets the queue behind it through and tries again.
+const requiredLockTimeout = "3s"
+
+// migrateRequired applies the pending required migrations. The caller
+// holds baselineLockKey, so one process at a time does.
+func (d *DB) migrateRequired(ctx context.Context, log *slog.Logger) error {
+	all, err := Migrations()
+	if err != nil {
+		return err
+	}
+	done, err := d.Applied(ctx)
+	if err != nil {
+		return err
+	}
+	for _, m := range all {
+		if _, ok := done[m.Name]; ok || !m.Required {
+			continue
+		}
+		log.Info("schema migration: applying", "migration", m.Name)
+		if err := d.applyRequired(ctx, log, m); err != nil {
+			return fmt.Errorf("migration %s: %w", m.Name, err)
+		}
+		log.Info("schema migration: applied", "migration", m.Name)
+	}
+	return nil
+}
+
+// applyRequired applies and records one required migration in a
+// transaction. A backup or a long query on a table it alters would hold it
+// up, and everything that reads the table behind it: it waits in turns.
+func (d *DB) applyRequired(ctx context.Context, log *slog.Logger, m Migration) error {
+	for logged := false; ; {
+		err := d.Tx(ctx, func(tx pgx.Tx) error {
+			// Like Migrate, lift ASCENDER_DB_STATEMENT_TIMEOUT: one shorter
+			// than the lock timeout would cancel the wait, which is not
+			// retried, and the process would not start.
+			if _, err := tx.Exec(ctx, `SET LOCAL statement_timeout = 0`); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '`+requiredLockTimeout+`'`); err != nil {
+				return err
+			}
+			for _, stmt := range m.Statements {
+				if _, err := tx.Exec(ctx, stmt); err != nil {
+					return err
+				}
+			}
+			_, err := tx.Exec(ctx, `INSERT INTO ascender_migrations (name, applied) VALUES ($1, now()) ON CONFLICT (name) DO NOTHING`, m.Name)
+			return err
+		})
+		var pe *pgconn.PgError
+		if !errors.As(err, &pe) || pe.Code != "55P03" { // lock_not_available
+			return err
+		}
+		if !logged {
+			log.Warn("schema migration: waiting for a table that is in use", "migration", m.Name)
+			logged = true
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 var concurrentIndexRe = regexp.MustCompile(`(?i)^CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\s+IF\s+NOT\s+EXISTS\s+(\w+)`)

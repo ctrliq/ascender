@@ -77,7 +77,9 @@ func (s *Server) registerQueue(ctx context.Context, q QueueRegistration) (r queu
 			g.PolicyInstanceMinimum, changed = q.InstanceMinimum, true
 		}
 		if q.IsContainerGroup && !g.IsContainerGroup {
-			g.IsContainerGroup, changed = true, true
+			// Its podman options go: a container group runs none, and the
+			// API would refuse any edit of one that has them.
+			g.IsContainerGroup, g.ContainerRunOptions, changed = true, nil, true
 		}
 		if q.PodSpecOverride != "" && g.PodSpecOverride != q.PodSpecOverride {
 			g.PodSpecOverride, changed = q.PodSpecOverride, true
@@ -91,8 +93,8 @@ func (s *Server) registerQueue(ctx context.Context, q QueueRegistration) (r queu
 		if changed {
 			list, _ := json.Marshal(g.PolicyInstanceList)
 			if _, err := tx.Exec(ctx, `UPDATE main_instancegroup SET modified = now(), policy_instance_list = $2, policy_instance_minimum = $3, policy_instance_percentage = $4,
-			is_container_group = $5, pod_spec_override = $6, max_forks = $7, max_concurrent_jobs = $8 WHERE id = $1`,
-				g.ID, list, g.PolicyInstanceMinimum, g.PolicyInstancePercentage, g.IsContainerGroup, g.PodSpecOverride, g.MaxForks, g.MaxConcurrentJobs); err != nil {
+			is_container_group = $5, pod_spec_override = $6, max_forks = $7, max_concurrent_jobs = $8, container_run_options = $9 WHERE id = $1`,
+				g.ID, list, g.PolicyInstanceMinimum, g.PolicyInstancePercentage, g.IsContainerGroup, g.PodSpecOverride, g.MaxForks, g.MaxConcurrentJobs, g.column("container_run_options")); err != nil {
 				return err
 			}
 			if changes := diffChanges(before, s.igChanges(ctx, tx, g)); len(changes) > 0 {

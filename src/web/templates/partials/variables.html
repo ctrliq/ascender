@@ -46,6 +46,35 @@
 	</div>
 </div>
 {{end}}
+{{define "json_field"}}
+{{/* .id .name .label .value .help .errors: CodeEditorField with mode="json", no YAML */}}
+<div class="pf-v6-c-form__group">
+	<div class="pf-v6-c-form__group-label">
+		<label class="pf-v6-c-form__label" for="{{.id}}" id="{{.id}}-label">
+			<span class="pf-v6-c-form__label-text">{{.label}}</span>
+		</label>
+		&nbsp;&nbsp;
+		<span class="pf-v6-c-form__group-label-help">
+			{{if .help}}{{template "help_button" .help}}{{end}}
+		</span>
+	</div>
+	<div class="pf-v6-c-form__group-control">
+		<div class="ascender-code-editor__focus-wrapper" tabindex="0" data-editor-focus>
+			<div data-cy="code-editor" class="ascender-code-editor__wrapper pf-v6-c-form-control{{if .errors}} ascender-code-editor__wrapper--has-errors{{end}}" data-code-editor data-editor-id="{{.id}}" data-rows="auto" data-min-rows="4" data-mode="javascript">
+				<textarea hidden name="{{.name}}" data-code-editor-value>{{.value}}</textarea>
+			</div>
+		</div>
+		<div class="pf-v6-c-form__helper-text keyboard-help-text" aria-live="polite">
+			{{t "Press Enter to edit. Press ESC to stop editing."}}
+		</div>
+		{{if .errors}}
+			<div class="pf-v6-c-form__helper-text pf-m-error" aria-live="polite">
+				{{range .errors}}<p>{{.}}</p>{{end}}
+			</div>
+		{{end}}
+	</div>
+</div>
+{{end}}
 {{define "variables_detail"}}
 {{/* .cy .name (the field, which keys a dragged height) .label .value .help .rows .source */}}
 {{$json := and (not .source) (isJSON .value)}}

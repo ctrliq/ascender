@@ -80,6 +80,7 @@ a.pf-v6-c-table__button { display: inline-block; }
 .ascender-policy-section-title { margin: var(--pf-t--global--spacer--lg) 0 var(--pf-t--global--spacer--sm); }
 .ascender-policy-section-title:first-child { margin-top: 0; }
 .ascender-policy-code { font-family: var(--pf-t--global--font--family--mono); font-size: var(--pf-t--global--font--size--sm); white-space: pre-wrap; word-break: break-word; margin: 0; }
+.ascender-execution-settings__value { margin: 0; font-family: var(--pf-t--global--font--family--mono); white-space: pre-wrap; word-break: break-all; }
 .ascender-policy-code--error { color: var(--pf-t--global--text--color--status--danger--default); }
 .ascender-policy-input { max-height: 32rem; overflow: auto; padding: var(--pf-t--global--spacer--sm); background: var(--pf-t--global--background--color--secondary--default); border-radius: var(--pf-t--global--border--radius--small); }
 .ascender-policy-editor-toggle { margin-bottom: var(--pf-t--global--spacer--sm); }

@@ -33,7 +33,7 @@ var pageScripts = map[string]struct{ markers, needs []string }{
 	"oauth":           {markers: []string{"data-clipboard-toggle", "data-open-on-load", "data-replace-url", "data-application-form"}},
 	"activity-stream": {markers: []string{"data-activity-detail"}},
 	"instances": {markers: []string{"data-capacity-slider", "data-instance-toggle", "data-health-check", "data-health-check-selected",
-		"data-disassociate-instance", "data-container-group-form", "data-topology-chart"}},
+		"data-disassociate-instance", "data-container-group-form", "data-subform-toggle", "data-topology-chart"}},
 	"host-metrics":           {markers: []string{"data-host-metrics-delete"}},
 	"job-radar":              {markers: []string{"data-job-radar"}},
 	"policies":               {markers: []string{"data-policy-form", "data-policy-settings-form", "data-policy-role-toggle"}},

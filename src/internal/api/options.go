@@ -33,6 +33,9 @@ func (s *Server) optionsFiltered(name string, allow func(r *http.Request, u *aut
 		if err != nil {
 			return err
 		}
+		if name == "instance_groups" {
+			s.executionSettingDefaults(r.Context(), u, doc)
+		}
 		if allow != nil {
 			if actions, ok := doc.Get("actions"); ok {
 				if am, ok := actions.(*OMap); ok {

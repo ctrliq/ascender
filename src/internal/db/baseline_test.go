@@ -131,6 +131,59 @@ func TestEnsureSchema(t *testing.T) {
 	}
 }
 
+// The columns the application's queries name are there when EnsureSchema
+// returns, in a new database and in one an earlier version ran on, even
+// when the table is in use at first; nothing else is migrated yet.
+func TestEnsureSchemaAppliesRequiredMigrations(t *testing.T) {
+	// Shorter than requiredLockTimeout: the wait below must outlast it.
+	t.Setenv("ASCENDER_DB_STATEMENT_TIMEOUT", "1")
+	d := scratchDatabase(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	const required = "0013_instancegroup_execution_settings"
+	check := func(when string) {
+		t.Helper()
+		if _, err := d.Pool.Exec(ctx, `SELECT container_run_options, isolation_show_paths, task_env FROM main_instancegroup`); err != nil {
+			t.Errorf("%s: %v", when, err)
+		}
+		done, err := d.Applied(ctx)
+		if _, ok := done[required]; err != nil || !ok || len(done) != 1 {
+			t.Errorf("%s: recorded %v, %v", when, done, err)
+		}
+	}
+	if _, err := d.EnsureSchema(ctx, log); err != nil {
+		t.Fatal(err)
+	}
+	check("a new database")
+
+	if _, err := d.Pool.Exec(ctx, `ALTER TABLE main_instancegroup DROP COLUMN container_run_options, DROP COLUMN isolation_show_paths, DROP COLUMN task_env`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Pool.Exec(ctx, `DELETE FROM ascender_migrations`); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := d.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Exec(ctx, `SELECT id FROM main_instancegroup`); err != nil {
+		t.Fatal(err)
+	}
+	released := make(chan struct{})
+	go func() {
+		// Past the first wait for the table (requiredLockTimeout).
+		time.Sleep(3500 * time.Millisecond)
+		_ = reader.Rollback(ctx)
+		close(released)
+	}()
+	_, err = d.EnsureSchema(ctx, log)
+	<-released
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("an earlier version's database")
+}
+
 func TestEnsureSchemaRefusesAForeignDatabase(t *testing.T) {
 	d := scratchDatabase(t)
 	ctx := context.Background()

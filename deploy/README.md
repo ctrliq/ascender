@@ -225,9 +225,12 @@ commands do neither: an installation set up with them creates its
 administrator with `createsuperuser` (below).
 
 Changes to the schema after that level are the Go application's own
-(`src/internal/db/migrations`, recorded in `ascender_migrations`): a few
+(`src/internal/db/migrations`, recorded in `ascender_migrations`): mostly
 indexes so far. Both `ascender-web` and `ascender-task` apply pending ones
-in the background at startup, so an upgrade needs no extra step. Index
+in the background at startup, so an upgrade needs no extra step. One that
+the application cannot run without, such as a new column, is marked
+`-- ascender: required` on its first line and applied before anything else
+reads the database. Index
 builds use `CREATE INDEX CONCURRENTLY` and do not block writes. To do all
 of it before anything serves, and to see the state, run `ascender-web
 migrate` (`make migrate`; in the container, `ascender-web migrate`): it

@@ -93,7 +93,8 @@ const baselineLockKey int64 = 0x6173632d62617365 // "asc-base"
 
 // EnsureSchema makes sure the database is one this application can work
 // against, before anything reads it: an empty database is given the
-// baseline, and any other is checked against the baseline's level. It
+// baseline, and any other is checked against the baseline's level. Either
+// then gets the required migrations it lacks (the rest are Migrate's). It
 // reports whether it created the schema.
 func (d *DB) EnsureSchema(ctx context.Context, log *slog.Logger) (bool, error) {
 	// A connection of its own, closed afterwards: the baseline is a dump,
@@ -186,7 +187,7 @@ func (d *DB) EnsureSchema(ctx context.Context, log *slog.Logger) (bool, error) {
 	if len(missing) > 0 {
 		return created, &BelowLevelError{Missing: missing}
 	}
-	return created, nil
+	return created, d.migrateRequired(ctx, log)
 }
 
 // levelSummary names the level by its application migration.

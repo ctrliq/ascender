@@ -39,16 +39,21 @@ type instanceGroup struct {
 	ReadRoleID               *int64
 	UseRoleID                *int64
 	MeshNodeID               *int64
-	JobsTotal                int64
+	igExecutionSettings
+	JobsTotal int64
 }
 
 const instanceGroupColumns = `g.id, g.name, g.created, g.modified, g.policy_instance_list, g.policy_instance_minimum, g.policy_instance_percentage, g.credential_id, g.pod_spec_override, g.is_container_group, g.max_concurrent_jobs, g.max_forks, g.admin_role_id, g.read_role_id, g.use_role_id, g.mesh_node_id,
+	g.container_run_options, g.isolation_show_paths, g.task_env,
 	(SELECT count(*) FROM main_unifiedjob uj WHERE uj.instance_group_id = g.id)`
 
 func scanInstanceGroup(rows pgx.Rows) (any, error) {
 	g := &instanceGroup{}
-	var policy []byte
-	if err := rows.Scan(&g.ID, &g.Name, &g.Created, &g.Modified, &policy, &g.PolicyInstanceMinimum, &g.PolicyInstancePercentage, &g.CredentialID, &g.PodSpecOverride, &g.IsContainerGroup, &g.MaxConcurrentJobs, &g.MaxForks, &g.AdminRoleID, &g.ReadRoleID, &g.UseRoleID, &g.MeshNodeID, &g.JobsTotal); err != nil {
+	var policy, options, paths, env []byte
+	if err := rows.Scan(&g.ID, &g.Name, &g.Created, &g.Modified, &policy, &g.PolicyInstanceMinimum, &g.PolicyInstancePercentage, &g.CredentialID, &g.PodSpecOverride, &g.IsContainerGroup, &g.MaxConcurrentJobs, &g.MaxForks, &g.AdminRoleID, &g.ReadRoleID, &g.UseRoleID, &g.MeshNodeID, &options, &paths, &env, &g.JobsTotal); err != nil {
+		return nil, err
+	}
+	if err := g.scan(options, paths, env); err != nil {
 		return nil, err
 	}
 	g.PolicyInstanceList = []string{}
@@ -66,6 +71,10 @@ func instanceGroupFieldSet(a string) *FieldSet {
 		"is_container_group": {SQL: a + ".is_container_group", Kind: KindBool}, "max_concurrent_jobs": {SQL: a + ".max_concurrent_jobs", Kind: KindInt}, "max_forks": {SQL: a + ".max_forks", Kind: KindInt},
 		"policy_instance_percentage": {SQL: a + ".policy_instance_percentage", Kind: KindInt}, "policy_instance_minimum": {SQL: a + ".policy_instance_minimum", Kind: KindInt},
 		"credential": {SQL: a + ".credential_id", Kind: KindFK}, "mesh_node": {SQL: a + ".mesh_node_id", Kind: KindFK},
+		// Shown to superusers and auditors only: a filter would let anyone
+		// else who reads the group, or a job in it, guess the values.
+		"container_run_options": {SQL: a + ".container_run_options", Kind: KindJSON, NoFilter: true}, "isolation_show_paths": {SQL: a + ".isolation_show_paths", Kind: KindJSON, NoFilter: true},
+		"task_env": {SQL: a + ".task_env", Kind: KindJSON, NoFilter: true},
 	}, SearchFields: []string{"name"}}
 }
 
@@ -390,7 +399,13 @@ func (s *Server) serializeInstanceGroup(c *SerCtx, g *instanceGroup, caps map[in
 	o.Set("max_concurrent_jobs", g.MaxConcurrentJobs).Set("max_forks", g.MaxForks).Set("jobs_total", g.JobsTotal).Set("instances", cp.Instances)
 	o.Set("is_container_group", g.IsContainerGroup).Set("credential", models.NullableID(g.CredentialID)).Set("mesh_node", models.NullableID(g.MeshNodeID))
 	o.Set("policy_instance_percentage", g.PolicyInstancePercentage).Set("policy_instance_minimum", g.PolicyInstanceMinimum).Set("policy_instance_list", g.PolicyInstanceList)
-	o.Set("pod_spec_override", g.PodSpecOverride).Set("summary_fields", summary)
+	o.Set("pod_spec_override", g.PodSpecOverride)
+	if seesExecutionSettings(c.User) {
+		for _, k := range igExecutionFields {
+			o.Set(k, g.value(k))
+		}
+	}
+	o.Set("summary_fields", summary)
 	return o
 }
 
@@ -590,6 +605,7 @@ func (s *Server) igFromForm(ctx context.Context, f *Form, g *instanceGroup, exis
 		}
 	}
 	g.PodSpecOverride = f.String("pod_spec_override", false, 0, g.PodSpecOverride)
+	s.executionSettingsFromForm(ctx, f, g)
 	if len(f.Errs) > 0 {
 		return
 	}
@@ -610,6 +626,10 @@ func (s *Server) igFromForm(ctx context.Context, f *Form, g *instanceGroup, exis
 		} else if g.CredentialID != nil {
 			f.Errs.Add("mesh_node", "A container group behind a mesh node uses that node's service account and cannot have a credential.")
 		}
+	}
+	// A container group runs its jobs in pods, not through podman.
+	if g.IsContainerGroup && g.ContainerRunOptions != nil {
+		f.Errs.Add("container_run_options", "Container groups do not run podman. Use pod_spec_override to change their pods.")
 	}
 }
 
@@ -664,9 +684,11 @@ func (s *Server) igChanges(ctx context.Context, q db.Querier, g *instanceGroup) 
 		mesh = host
 	}
 	list, _ := activity.PyJSON(g.PolicyInstanceList)
-	return map[string]any{"name": g.Name, "max_concurrent_jobs": g.MaxConcurrentJobs, "max_forks": g.MaxForks, "is_container_group": g.IsContainerGroup,
+	changes := map[string]any{"name": g.Name, "max_concurrent_jobs": g.MaxConcurrentJobs, "max_forks": g.MaxForks, "is_container_group": g.IsContainerGroup,
 		"credential": cred, "mesh_node": mesh, "policy_instance_percentage": g.PolicyInstancePercentage, "policy_instance_minimum": g.PolicyInstanceMinimum,
 		"policy_instance_list": string(list), "pod_spec_override": g.PodSpecOverride, "id": g.ID}
+	g.activityChanges(changes)
+	return changes
 }
 
 // schedulePolicy is schedule_policy_task: the membership policies are
@@ -687,9 +709,11 @@ func (s *Server) schedulePolicy() {
 
 func (s *Server) insertInstanceGroup(ctx context.Context, tx pgx.Tx, g *instanceGroup) error {
 	list, _ := json.Marshal(g.PolicyInstanceList)
-	err := tx.QueryRow(ctx, `INSERT INTO main_instancegroup (name, created, modified, policy_instance_list, policy_instance_minimum, policy_instance_percentage, credential_id, pod_spec_override, is_container_group, max_concurrent_jobs, max_forks, mesh_node_id)
-		VALUES ($1, now(), now(), $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, created, modified`,
-		g.Name, list, g.PolicyInstanceMinimum, g.PolicyInstancePercentage, g.CredentialID, g.PodSpecOverride, g.IsContainerGroup, g.MaxConcurrentJobs, g.MaxForks, g.MeshNodeID).Scan(&g.ID, &g.Created, &g.Modified)
+	err := tx.QueryRow(ctx, `INSERT INTO main_instancegroup (name, created, modified, policy_instance_list, policy_instance_minimum, policy_instance_percentage, credential_id, pod_spec_override, is_container_group, max_concurrent_jobs, max_forks, mesh_node_id,
+			container_run_options, isolation_show_paths, task_env)
+		VALUES ($1, now(), now(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id, created, modified`,
+		g.Name, list, g.PolicyInstanceMinimum, g.PolicyInstancePercentage, g.CredentialID, g.PodSpecOverride, g.IsContainerGroup, g.MaxConcurrentJobs, g.MaxForks, g.MeshNodeID,
+		g.column("container_run_options"), g.column("isolation_show_paths"), g.column("task_env")).Scan(&g.ID, &g.Created, &g.Modified)
 	if err != nil {
 		return err
 	}
@@ -766,6 +790,9 @@ func (s *Server) instanceGroupUpdate(w http.ResponseWriter, r *http.Request) err
 	if !s.instanceGroupCanChange(ctx, u, g, body) {
 		return ErrForbidden
 	}
+	if err := executionSettingsSendable(u, body); err != nil {
+		return err
+	}
 	existing := *g
 	existing.PolicyInstanceList = append([]string(nil), g.PolicyInstanceList...)
 	before := s.igChanges(ctx, s.Q(), g)
@@ -785,11 +812,19 @@ func (s *Server) instanceGroupUpdate(w http.ResponseWriter, r *http.Request) err
 	if !u.IsSuperuser && !sameID(g.MeshNodeID, existing.MeshNodeID) {
 		return ErrForbidden
 	}
+	// A group admin who is a system auditor may send these back unchanged.
+	if !u.IsSuperuser {
+		if k := g.changed(&existing.igExecutionSettings); k != "" {
+			return errExecutionSettingForbidden(k)
+		}
+	}
 	policyChanged := !sameStrings(existing.PolicyInstanceList, g.PolicyInstanceList) || existing.PolicyInstanceMinimum != g.PolicyInstanceMinimum || existing.PolicyInstancePercentage != g.PolicyInstancePercentage
 	err = s.DB.Tx(ctx, func(tx pgx.Tx) error {
 		list, _ := json.Marshal(g.PolicyInstanceList)
-		if err := tx.QueryRow(ctx, `UPDATE main_instancegroup SET name = $2, modified = now(), policy_instance_list = $3, policy_instance_minimum = $4, policy_instance_percentage = $5, credential_id = $6, pod_spec_override = $7, is_container_group = $8, max_concurrent_jobs = $9, max_forks = $10, mesh_node_id = $11 WHERE id = $1 RETURNING modified`,
-			g.ID, g.Name, list, g.PolicyInstanceMinimum, g.PolicyInstancePercentage, g.CredentialID, g.PodSpecOverride, g.IsContainerGroup, g.MaxConcurrentJobs, g.MaxForks, g.MeshNodeID).Scan(&g.Modified); err != nil {
+		if err := tx.QueryRow(ctx, `UPDATE main_instancegroup SET name = $2, modified = now(), policy_instance_list = $3, policy_instance_minimum = $4, policy_instance_percentage = $5, credential_id = $6, pod_spec_override = $7, is_container_group = $8, max_concurrent_jobs = $9, max_forks = $10, mesh_node_id = $11,
+			container_run_options = $12, isolation_show_paths = $13, task_env = $14 WHERE id = $1 RETURNING modified`,
+			g.ID, g.Name, list, g.PolicyInstanceMinimum, g.PolicyInstancePercentage, g.CredentialID, g.PodSpecOverride, g.IsContainerGroup, g.MaxConcurrentJobs, g.MaxForks, g.MeshNodeID,
+			g.column("container_run_options"), g.column("isolation_show_paths"), g.column("task_env")).Scan(&g.Modified); err != nil {
 			return err
 		}
 		changes := diffChanges(before, s.igChanges(ctx, tx, g))

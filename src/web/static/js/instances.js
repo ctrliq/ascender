@@ -154,6 +154,16 @@
     });
   });
 
+  // ---------------------------------------------------------------- ExecutionSettingsFields
+  $$('[data-subform-toggle]').forEach(function (toggle) {
+    var sub = document.getElementById(toggle.getAttribute('data-subform-toggle'));
+    if (sub) toggle.addEventListener('change', function () {
+      sub.hidden = !toggle.checked;
+      // The editor was laid out while hidden; measure it again.
+      if (toggle.checked) $$('[data-code-editor]', sub).forEach(function (e) { if (e.cmView) e.cmView.requestMeasure(); });
+    });
+  });
+
   // ---------------------------------------------------------------- ContainerGroupForm
   $$('form[data-container-group-form]').forEach(function (form) {
     var toggle = $('[data-override-toggle]', form), sub = $('[data-override-subform]', form);

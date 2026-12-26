@@ -95,7 +95,8 @@ EE too; the project's `default_environment` is for the jobs that use it.
 - On a hybrid node, `ascender-task` starts the container itself with podman or docker
   (`ASCENDER_CONTAINER_RUNTIME`; podman when it is installed), passing `--pull=<pull>` to
   podman (docker pulls the image before the run) and the `DEFAULT_CONTAINER_RUN_OPTIONS`
-  setting. The registry credential is written to an auth file for the pull.
+  setting, or the instance group's own options (see
+  [Execution Settings of an Instance Group](./instance_group_execution_settings.md)). The registry credential is written to an auth file for the pull.
 - On an execution node, `ansible-runner worker` starts it with podman, with the same `pull`
   option, run options and registry credential, sent with the work unit.
 - In a container group, the EE's image becomes the image of the job pod's first container,

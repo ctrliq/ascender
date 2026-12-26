@@ -142,7 +142,7 @@ var showPathColons = 2 // MAX_ISOLATED_PATH_COLON_DELIMITER
 // kubernetes worker set on the pod: stdin open once, never restarted. For
 // a group behind a mesh node it is the spec that node's receptor gets,
 // which sets those itself; kube is nil then.
-func (d *Dispatcher) podDefinition(ctx context.Context, cg *containerGroup, jobID int64, ee *models.ExecutionEnvironment, kube *kubeClient) (map[string]any, error) {
+func (d *Dispatcher) podDefinition(ctx context.Context, cg *containerGroup, jobID int64, ee *models.ExecutionEnvironment, es executionSettings, kube *kubeClient) (map[string]any, error) {
 	override := map[string]any{}
 	if strings.TrimSpace(cg.PodSpecOverride) != "" {
 		var v any
@@ -190,8 +190,7 @@ func (d *Dispatcher) podDefinition(ctx context.Context, cg *containerGroup, jobI
 	}
 	if d.Settings.Bool(ctx, "ASCENDER_MOUNT_ISOLATED_PATHS_ON_K8S") {
 		var vols, mounts []any
-		for i, raw := range d.Settings.List(ctx, "ASCENDER_ISOLATION_SHOW_PATHS") {
-			p := fmt.Sprint(raw)
+		for i, p := range d.isolationShowPaths(ctx, es) {
 			src, dest, opt := p, p, ""
 			switch strings.Count(p, ":") {
 			case showPathColons:
@@ -1112,9 +1111,9 @@ func (r *jobRun) runInContainerGroup(jobCtx context.Context, env map[string]stri
 		kw["fact_cache_type"] = ""
 	}
 	if r.remote != "" {
-		return r.d.runRemote(jobCtx, r.ctx, r.hold, r.remote, r.job.ID, r.ee, r.pdd, kw, sshKey, handler, r.log)
+		return r.d.runRemote(jobCtx, r.ctx, r.hold, r.remote, r.job.ID, r.ee, r.settings, r.pdd, kw, sshKey, handler, r.log)
 	}
-	return r.d.runPod(jobCtx, r.ctx, r.hold, r.cg, r.job.ID, r.ee, r.pdd, kw, sshKey, handler, r.log)
+	return r.d.runPod(jobCtx, r.ctx, r.hold, r.cg, r.job.ID, r.ee, r.settings, r.pdd, kw, sshKey, handler, r.log)
 }
 
 // defaultPodNamespace is ASCENDER_CONTAINER_GROUP_DEFAULT_NAMESPACE.
@@ -1126,12 +1125,12 @@ func defaultPodNamespace() string {
 }
 
 // runPod runs one job's worker in a pod of its container group.
-func (d *Dispatcher) runPod(jobCtx, ctx context.Context, hold *monitorHold, cg *containerGroup, jobID int64, ee *models.ExecutionEnvironment, pdd string, kw map[string]any, sshKey string, handler func(runnerEvent), log func(string, ...any)) (podResult, error) {
+func (d *Dispatcher) runPod(jobCtx, ctx context.Context, hold *monitorHold, cg *containerGroup, jobID int64, ee *models.ExecutionEnvironment, es executionSettings, pdd string, kw map[string]any, sshKey string, handler func(runnerEvent), log func(string, ...any)) (podResult, error) {
 	fail := func(msg string) (podResult, error) {
 		return podResult{runnerResult: runnerResult{Status: "error", RC: -1}, Explanation: msg}, nil
 	}
 	if cg.MeshNode != "" {
-		return d.runMeshPod(jobCtx, ctx, hold, cg, jobID, ee, pdd, kw, sshKey, handler, log)
+		return d.runMeshPod(jobCtx, ctx, hold, cg, jobID, ee, es, pdd, kw, sshKey, handler, log)
 	}
 	var cred *credentialData
 	ctx = d.withWorkload(ctx, jobID, 0)
@@ -1147,7 +1146,7 @@ func (d *Dispatcher) runPod(jobCtx, ctx context.Context, hold *monitorHold, cg *
 		return fail(fmt.Sprintf("Container group %s: %v", cg.Name, err))
 	}
 	defer kube.close()
-	spec, err := d.podDefinition(ctx, cg, jobID, ee, kube)
+	spec, err := d.podDefinition(ctx, cg, jobID, ee, es, kube)
 	if err != nil {
 		return fail(err.Error())
 	}
