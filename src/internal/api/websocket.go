@@ -688,7 +688,7 @@ func (s *Server) eventPayload(ctx context.Context, ref *wsEventRef) (*OMap, erro
 	playbook := ref.Table == "main_jobevent" || ref.Table == "main_projectupdateevent" || ref.Table == "main_executionenvironmentbuilderbuildevent"
 	cols := "id, " + rel + ", created, stdout, counter, uuid, start_line, end_line, event_data"
 	switch {
-	case ref.Table == "main_jobevent":
+	case ref.Table == "main_jobevent" || ref.Table == "main_executionenvironmentbuilderbuildevent":
 		cols += ", event, failed, changed, parent_uuid, play, role, task"
 	case playbook:
 		cols += ", event, failed, changed, '', play, role, task"

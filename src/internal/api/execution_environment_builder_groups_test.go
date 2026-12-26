@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/ctrliq/ascender/internal/auth"
 )
@@ -215,7 +216,16 @@ func TestEEBuildEventsParent(t *testing.T) {
 	build := int64(send("POST", fmt.Sprintf("/api/v2/execution_environment_builders/%v/launch/", b["id"]), map[string]any{}, http.StatusCreated)["id"].(float64))
 	const table, col = "main_executionenvironmentbuilderbuildevent", "execution_environment_builder_build_id"
 	scratchEvent(t, d, database, table, col, build, map[string]any{"event": "playbook_on_play_start", "counter": 1, "uuid": "zz-play", "event_data": "{}"})
-	scratchEvent(t, d, database, table, col, build, map[string]any{"event": "playbook_on_task_start", "counter": 2, "uuid": "zz-task", "parent_uuid": "zz-play", "event_data": "{}"})
+	task := scratchEvent(t, d, database, table, col, build, map[string]any{"event": "playbook_on_task_start", "counter": 2, "uuid": "zz-task", "parent_uuid": "zz-play", "event_data": "{}"})
+	// The websocket sends the parent too.
+	created := colOf[time.Time](ctx, d.Q(), "main_unifiedjob", "created", build)
+	msg, err := d.eventPayload(ctx, &wsEventRef{Table: table, ID: task, JobCreated: created})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := msg.Get("parent_uuid"); got != "zz-play" {
+		t.Errorf("the websocket sends the task's parent_uuid as %v, want zz-play", got)
+	}
 	results := send("GET", fmt.Sprintf("/api/v2/builds/%d/events/", build), nil, http.StatusOK)["results"].([]any)
 	if len(results) != 2 {
 		t.Fatalf("%d events, want 2", len(results))
