@@ -25,6 +25,14 @@ func TestCheckBuildSources(t *testing.T) {
 		{"absolute requirements", "version: 3\ndependencies:\n  galaxy: /runner/env/extravars\n", nil, "galaxy requirements file /runner/env/extravars"},
 		{"build file outside", "version: 3\nadditional_build_files:\n  - src: ../../env/*\n    dest: configs\n", nil, "build file ../../env/*"},
 		{"unparsable definition", "version: [3\n", nil, ""},
+		// A link's target that reads as inside but goes out through
+		// another link.
+		{"link out through a link", "version: 3\n", map[string]string{"ee/up": "..", "ee/requirements.txt": "up/../env/extravars"}, "link ee/requirements.txt"},
+		{"name out through a link", "version: 3\ndependencies:\n  python: up/../env/extravars\n", map[string]string{"ee/up": ".."}, "python requirements file up/../env/extravars"},
+		{"absolute link through a link", "version: 3\n", map[string]string{"ee/up": "/runner/project", "ee/requirements.txt": "/runner/project/ee/up/../env/extravars"}, "link ee/requirements.txt"},
+		{"glob out", "version: 3\nadditional_build_files:\n  - src: u*/../env/*\n    dest: configs\n", map[string]string{"ee/up": ".."}, "build file u*/../env/*"},
+		{"link loop", "version: 3\n", map[string]string{"ee/a": "b", "ee/b": "a"}, "link ee/a"},
+		{"chain within the project", "version: 3\ndependencies:\n  python: up/ee/requirements.txt\n", map[string]string{"ee/up": "..", "ee/requirements.txt": "up/ee/real.txt"}, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			pdd := t.TempDir()

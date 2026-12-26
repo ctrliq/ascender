@@ -363,35 +363,20 @@ const eeBuildContainerProject = "/runner/project"
 // ansible-builder reads, and copies into the image, the files it names.
 // So no link in the project may lead out of it, and the definition and
 // the requirement and build files it names must be relative paths inside
-// it. It returns why the build cannot go on, or "".
+// it, with every link on the way followed as the execution environment
+// would follow it (resolveInProject). It returns why the build cannot go
+// on, or "".
 func checkBuildSources(projectDir, file string) string {
-	inside := func(p string) bool {
-		rel, err := filepath.Rel(projectDir, p)
-		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
-	}
 	var bad string
 	_ = filepath.WalkDir(projectDir, func(p string, de os.DirEntry, err error) error {
 		if err != nil || de.Type()&os.ModeSymlink == 0 {
 			return nil
 		}
-		target, err := os.Readlink(p)
+		rel, err := filepath.Rel(projectDir, p)
 		if err != nil {
 			return nil
 		}
-		var to string
-		if filepath.IsAbs(target) {
-			// Inside the execution environment the copy is /runner/project.
-			rel, err := filepath.Rel(eeBuildContainerProject, target)
-			if err != nil || rel == ".." || strings.HasPrefix(rel, "../") {
-				to = target
-			} else {
-				to = filepath.Join(projectDir, rel)
-			}
-		} else {
-			to = filepath.Join(filepath.Dir(p), target)
-		}
-		if !inside(to) {
-			rel, _ := filepath.Rel(projectDir, p)
+		if !resolveInProject(projectDir, filepath.ToSlash(rel)) {
 			bad = fmt.Sprintf("The project's link %s leads out of the project; an execution environment build only reads files within its project.", filepath.ToSlash(rel))
 			return filepath.SkipAll
 		}
@@ -403,11 +388,10 @@ func checkBuildSources(projectDir, file string) string {
 	outside := func(what, name string) string {
 		return fmt.Sprintf("The execution environment file names %s %s, which is not within the project.", what, name)
 	}
-	defPath := filepath.Join(projectDir, filepath.FromSlash(file))
-	if filepath.IsAbs(file) || !inside(defPath) {
+	if path.IsAbs(file) || !resolveInProject(projectDir, file) {
 		return outside("itself as", file)
 	}
-	raw, err := readJobFile(projectDir, defPath, 1<<20)
+	raw, err := readJobFile(projectDir, filepath.Join(projectDir, filepath.FromSlash(file)), 1<<20)
 	if err != nil {
 		return fmt.Sprintf("The execution environment file %s could not be read within the project.", file)
 	}
@@ -419,9 +403,11 @@ func checkBuildSources(projectDir, file string) string {
 	if yaml.Unmarshal(raw, &def) != nil {
 		return ""
 	}
-	dir := filepath.Dir(defPath)
+	// Named files are relative to the definition's directory, as named: not
+	// cleaned, since a link in it changes what a later .. means.
+	dir := path.Dir(file)
 	named := func(what, v string) string {
-		if filepath.IsAbs(v) || !inside(filepath.Join(dir, filepath.FromSlash(v))) {
+		if path.IsAbs(v) || !resolveInProject(projectDir, dir+"/"+v) {
 			return outside(what, v)
 		}
 		return ""
@@ -441,6 +427,62 @@ func checkBuildSources(projectDir, file string) string {
 		}
 	}
 	return ""
+}
+
+// resolveInProject follows rel, a slash-separated path from the project's
+// root, a component at a time as the execution environment would, and
+// reports whether it ends inside the project. A link is followed wherever
+// it is met, its target read from the directory holding it; an absolute
+// target is inside only under /runner/project, where the execution
+// environment has the copy. A component that does not exist is taken as
+// it is. A glob component (ansible-builder globs a build file's src) may
+// match a link, so a .. after one is never taken to stay inside.
+func resolveInProject(projectDir, rel string) bool {
+	cur := projectDir
+	rest := strings.Split(rel, "/")
+	globbed := false
+	for hops := 0; len(rest) > 0; {
+		c := rest[0]
+		rest = rest[1:]
+		switch c {
+		case "", ".":
+			continue
+		case "..":
+			if globbed {
+				return false
+			}
+			cur = filepath.Dir(cur)
+			continue
+		}
+		if strings.ContainsAny(c, "*?[") {
+			globbed = true
+		}
+		next := filepath.Join(cur, c)
+		info, err := os.Lstat(next)
+		if err != nil || info.Mode()&os.ModeSymlink == 0 {
+			cur = next
+			continue
+		}
+		if hops++; hops > 255 {
+			return false // a loop, or a chain no build needs
+		}
+		target, err := os.Readlink(next)
+		if err != nil {
+			return false
+		}
+		target = filepath.ToSlash(target)
+		if path.IsAbs(target) {
+			// The rest of the target is followed as it is, not cleaned.
+			r, ok := strings.CutPrefix(target, eeBuildContainerProject)
+			if !ok || (r != "" && !strings.HasPrefix(r, "/")) {
+				return false
+			}
+			cur, target = projectDir, r
+		}
+		rest = append(strings.Split(target, "/"), rest...)
+	}
+	r, err := filepath.Rel(projectDir, cur)
+	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
 }
 
 // galaxyConfig is the ansible.cfg pointing ansible-galaxy at the Galaxy

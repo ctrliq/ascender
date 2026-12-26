@@ -96,7 +96,11 @@ carries `ansible-builder` and `buildah`. `src/internal/tasks/ee_build.go`:
    credential: no link in the project may lead out of it (an absolute link
    counts as inside when it points under `/runner/project`), and the
    definition, its `galaxy`, `python` and `system` requirement files and its
-   `additional_build_files` sources must be relative paths inside it.
+   `additional_build_files` sources must be relative paths inside it. Each
+   path is followed a component at a time, every link on the way included,
+   as the execution environment would follow it (`resolveInProject`), so a
+   `..` after a link counts from where the link leads; a `..` after a glob
+   in a build file's `src` is refused.
    Otherwise the build fails, saying which link or file is outside, before
    anything reads them (`checkBuildSources`).
 4. Writes `build_ee.yml` (`src/internal/tasks/eebuild/build_ee.yml`) into the
