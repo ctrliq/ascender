@@ -33,6 +33,16 @@ func TestEEBuilderInstanceGroups(t *testing.T) {
 	b := send("POST", "/api/v2/execution_environment_builders/", map[string]any{"name": "zz-eeb", "organization": org, "project": project,
 		"execution_environment_file": "ee/execution-environment.yml", "image": "registry.example.com/zz/ee", "tag": "v1"}, http.StatusCreated)
 	path := fmt.Sprintf("/api/v2/execution_environment_builders/%v/", b["id"])
+	// The project's summary, in the list (loaded for the page at once) and
+	// in the detail.
+	wantProject := fmt.Sprintf("map[allow_override:false description: id:%v name:zz-eeb-project scm_type:git status:pending]", project)
+	list := send("GET", "/api/v2/execution_environment_builders/", nil, http.StatusOK)["results"].([]any)
+	if got := fmt.Sprint(list[0].(map[string]any)["summary_fields"].(map[string]any)["project"]); got != wantProject {
+		t.Errorf("the list's project summary is %s, want %s", got, wantProject)
+	}
+	if got := fmt.Sprint(send("GET", path, nil, http.StatusOK)["summary_fields"].(map[string]any)["project"]); got != wantProject {
+		t.Errorf("the detail's project summary is %s, want %s", got, wantProject)
+	}
 	// The tag goes in its own field: the build appends it to the image.
 	if got := fmt.Sprint(send("PATCH", path, map[string]any{"image": "registry.example.com/zz/ee:v2"}, http.StatusBadRequest)["image"]); got != "[The container image name registry.example.com/zz/ee:v2 includes a tag or digest; set the tag in the tag field.]" {
 		t.Errorf("an image with a tag: %s", got)

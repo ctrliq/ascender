@@ -107,6 +107,14 @@ func (s *Server) eeBuilderListWith(w http.ResponseWriter, r *http.Request, extra
 		return err
 	}
 	c := s.NewSerCtx(r, false)
+	// The page's projects in one query.
+	var projects []int64
+	for _, b := range builders {
+		if b.ProjectID != nil {
+			projects = append(projects, *b.ProjectID)
+		}
+	}
+	c.logLoad(c.PreloadProjects(projects))
 	results := make([]any, 0, len(builders))
 	for _, b := range builders {
 		results = append(results, s.serializeEEBuilder(c, b))
@@ -124,19 +132,6 @@ func (s *Server) eeBuilderDetail(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// projectSummaryOf is the project summary (id, name, description, status,
-// scm_type, allow_override) of a project, nil when there is none.
-func (s *Server) projectSummaryOf(c *SerCtx, id *int64) *OMap {
-	if id == nil {
-		return nil
-	}
-	p, err := models.GetProject(c.Ctx(), c.Q(), *id)
-	if err != nil || p == nil {
-		return nil
-	}
-	return NewOMap().Set("id", p.ID).Set("name", p.Name).Set("description", p.Description).Set("status", p.Status).Set("scm_type", p.SCMType).Set("allow_override", p.AllowOverride)
-}
-
 // serializeEEBuilder is ExecutionEnvironmentBuilderSerializer.
 func (s *Server) serializeEEBuilder(c *SerCtx, b *models.ExecutionEnvironmentBuilder) *OMap {
 	related := NewOMap()
@@ -151,11 +146,7 @@ func (s *Server) serializeEEBuilder(c *SerCtx, b *models.ExecutionEnvironmentBui
 	summary := NewOMap()
 	org := b.OrganizationID
 	c.putSummary(summary, "organization", c.OrgSummary, &org)
-	if c.WantSummary("project") {
-		if ps := s.projectSummaryOf(c, b.ProjectID); ps != nil {
-			summary.Set("project", ps)
-		}
-	}
+	c.putSummary(summary, "project", c.ProjectSummary, b.ProjectID)
 	c.putSummary(summary, "credential", c.CredentialSummary, b.CredentialID)
 	c.putSummary(summary, "created_by", c.UserSummary, b.CreatedByID)
 	c.putSummary(summary, "modified_by", c.UserSummary, b.ModifiedByID)
@@ -987,11 +978,7 @@ func (s *Server) reshapeEEBuild(c *SerCtx, o *OMap, build models.ExecutionEnviro
 				s.putBuilderSummary(c, summary, builder, mode)
 			}
 			if mode == eeBuildDetailMode && builder != nil {
-				if c.WantSummary("project") {
-					if ps := s.projectSummaryOf(c, builder.ProjectID); ps != nil {
-						summary.Set("project", ps)
-					}
-				}
+				c.putSummary(summary, "project", c.ProjectSummary, builder.ProjectID)
 				if builder.CredentialID != nil && c.WantSummary("credential") {
 					var name, kind string
 					if err := s.Q().QueryRow(c.Ctx(), `SELECT c.name, ct.namespace FROM main_credential c JOIN main_credentialtype ct ON ct.id = c.credential_type_id WHERE c.id = $1`, *builder.CredentialID).Scan(&name, &kind); err == nil {
