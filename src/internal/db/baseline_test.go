@@ -135,6 +135,8 @@ func TestEnsureSchema(t *testing.T) {
 // returns, in a new database and in one an earlier version ran on, even
 // when the table is in use at first; nothing else is migrated yet.
 func TestEnsureSchemaAppliesRequiredMigrations(t *testing.T) {
+	// Shorter than requiredLockTimeout: the wait below must outlast it.
+	t.Setenv("ASCENDER_DB_STATEMENT_TIMEOUT", "1")
 	d := scratchDatabase(t)
 	ctx := context.Background()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))

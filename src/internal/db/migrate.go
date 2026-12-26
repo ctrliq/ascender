@@ -266,6 +266,12 @@ func (d *DB) migrateRequired(ctx context.Context, log *slog.Logger) error {
 func (d *DB) applyRequired(ctx context.Context, log *slog.Logger, m Migration) error {
 	for logged := false; ; {
 		err := d.Tx(ctx, func(tx pgx.Tx) error {
+			// Like Migrate, lift ASCENDER_DB_STATEMENT_TIMEOUT: one shorter
+			// than the lock timeout would cancel the wait, which is not
+			// retried, and the process would not start.
+			if _, err := tx.Exec(ctx, `SET LOCAL statement_timeout = 0`); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '`+requiredLockTimeout+`'`); err != nil {
 				return err
 			}
