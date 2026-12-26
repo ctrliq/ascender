@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -893,11 +894,16 @@ func (s *Server) serializeEEBuilds(c *SerCtx, ids []int64, mode eeBuildMode) ([]
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// The page's builders in one query.
+	builderIDs := make([]int64, 0, len(builders))
 	for id := range builders {
-		if b, err := models.GetExecutionEnvironmentBuilder(ctx, s.Q(), id); err == nil {
-			builders[id] = b
-		}
+		builderIDs = append(builderIDs, id)
 	}
+	loaded, err := models.ExecutionEnvironmentBuildersByID(ctx, s.Q(), builderIDs)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(builders, loaded)
 	out := make([]any, 0, len(base))
 	for _, item := range base {
 		o, ok := item.(*OMap)

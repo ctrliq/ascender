@@ -56,6 +56,28 @@ func GetExecutionEnvironmentBuilder(ctx context.Context, q db.Querier, id int64)
 	return ScanExecutionEnvironmentBuilder(q.QueryRow(ctx, `SELECT `+ExecutionEnvironmentBuilderColumns+` FROM main_executionenvironmentbuilder eb WHERE eb.id = $1`, id))
 }
 
+// ExecutionEnvironmentBuildersByID loads the builders with the given ids
+// in one query, keyed by id; an id with no builder is left out.
+func ExecutionEnvironmentBuildersByID(ctx context.Context, q db.Querier, ids []int64) (map[int64]*ExecutionEnvironmentBuilder, error) {
+	out := map[int64]*ExecutionEnvironmentBuilder{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := q.Query(ctx, `SELECT `+ExecutionEnvironmentBuilderColumns+` FROM main_executionenvironmentbuilder eb WHERE eb.id = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		b, err := ScanExecutionEnvironmentBuilder(rows)
+		if err != nil {
+			return nil, err
+		}
+		out[b.ID] = b
+	}
+	return out, rows.Err()
+}
+
 // Roles maps the role fields to their ids.
 func (b *ExecutionEnvironmentBuilder) Roles() map[string]int64 {
 	out := map[string]int64{}

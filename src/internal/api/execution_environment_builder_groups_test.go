@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -90,6 +91,13 @@ func TestEEBuilderInstanceGroups(t *testing.T) {
 	// The build list filters on a build's own fields, as its OPTIONS says.
 	if got := send("GET", fmt.Sprintf("/api/v2/builds/?execution_environment_builder=%v&source_project_update__isnull=true&scm_revision=", b["id"]), nil, http.StatusOK)["count"]; fmt.Sprint(got) != "2" {
 		t.Errorf("builds of the builder: %v, want 2", got)
+	}
+	// Each build names its builder, loaded for the page at once.
+	for _, item := range send("GET", "/api/v2/builds/", nil, http.StatusOK)["results"].([]any) {
+		sf := item.(map[string]any)["summary_fields"].(map[string]any)
+		if got := fmt.Sprint(sf["execution_environment_builder"]); !strings.Contains(got, "name:zz-eeb ") {
+			t.Errorf("a build's builder summary is %s", got)
+		}
 	}
 	if got := send("GET", path+"builds/?scm_revision=zz-none", nil, http.StatusOK)["count"]; fmt.Sprint(got) != "0" {
 		t.Errorf("builds of another revision: %v, want 0", got)
