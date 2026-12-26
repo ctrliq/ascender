@@ -649,6 +649,8 @@ func jobTypeSegment(t string) string {
 		return "workflow"
 	case "system_job":
 		return "management"
+	case "execution_environment_builder_build":
+		return "build"
 	}
 	return t
 }
@@ -1214,6 +1216,7 @@ func (u *UI) Routes() http.Handler {
 	u.registerApplications(mux)
 	u.registerActivityStream(mux)
 	u.registerExecutionEnvironments(mux)
+	u.registerExecutionEnvironmentBuilders(mux)
 	u.registerInstanceGroups(mux)
 	u.registerTopology(mux)
 	u.registerJobRadar(mux)

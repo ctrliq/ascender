@@ -246,18 +246,19 @@ var unifiedJobListFields = &FieldSet{
 		"canceled_on": {SQL: "uj.canceled_on", Kind: KindDateTime}, "elapsed": {SQL: "uj.elapsed", Kind: KindInt},
 		"job_explanation": {SQL: "uj.job_explanation"}, "execution_node": {SQL: "uj.execution_node"}, "controller_node": {SQL: "uj.controller_node"},
 		"work_unit_id": {SQL: "uj.work_unit_id"}, "dependencies_processed": {SQL: "uj.dependencies_processed", Kind: KindBool},
-		"organization":          {SQL: "uj.organization_id", Kind: KindFK, Rel: &Relation{Alias: "o", Join: "LEFT JOIN main_organization o ON o.id = uj.organization_id", Target: func() *FieldSet { return organizationFields }}},
-		"execution_environment": {SQL: "uj.execution_environment_id", Kind: KindFK},
-		"unified_job_template":  {SQL: "uj.unified_job_template_id", Kind: KindFK, Rel: &Relation{Alias: "ujt2", Join: "LEFT JOIN main_unifiedjobtemplate ujt2 ON ujt2.id = uj.unified_job_template_id", Target: func() *FieldSet { return unifiedJobTemplateFieldsAlias("ujt2") }}},
-		"created_by":            {SQL: "uj.created_by_id", Kind: KindFK, Rel: &Relation{Alias: "cb", Join: "LEFT JOIN auth_user cb ON cb.id = uj.created_by_id", Target: func() *FieldSet { return userFieldsAlias("cb") }}},
-		"modified_by":           {SQL: "uj.modified_by_id", Kind: KindFK, Rel: &Relation{Alias: "mb", Join: "LEFT JOIN auth_user mb ON mb.id = uj.modified_by_id", Target: func() *FieldSet { return userFieldsAlias("mb") }}},
-		"instance_group":        {SQL: "uj.instance_group_id", Kind: KindFK, Rel: &Relation{Alias: "jig", Join: "LEFT JOIN main_instancegroup jig ON jig.id = uj.instance_group_id", Target: func() *FieldSet { return instanceGroupFieldsAlias("jig") }}},
-		"schedule":              {SQL: "uj.schedule_id", Kind: KindFK},
-		"polymorphic_ctype":     {SQL: "uj.polymorphic_ctype_id", Kind: KindFK, Rel: &Relation{Alias: "pct", Join: "LEFT JOIN django_content_type pct ON pct.id = uj.polymorphic_ctype_id", Target: func() *FieldSet { return contentTypeFields("pct") }}},
-		"type":                  {SQL: "(SELECT ct.model FROM django_content_type ct WHERE ct.id = uj.polymorphic_ctype_id)", Kind: KindType},
-		"job":                   {SQL: "uj.id", Kind: KindFK, Rel: &Relation{Alias: "pj", Join: "LEFT JOIN main_job pj ON pj.unifiedjob_ptr_id = uj.id", Target: func() *FieldSet { return jobFieldsAlias("uj", "pj") }}},
-		"projectupdate":         {SQL: "uj.id", Kind: KindFK, Rel: &Relation{Alias: "ppu", Join: "LEFT JOIN main_projectupdate ppu ON ppu.unifiedjob_ptr_id = uj.id", Target: func() *FieldSet { return projectUpdateFieldsAlias("uj", "ppu") }}},
-		"workflowjob":           {SQL: "uj.id", Kind: KindFK, Rel: &Relation{Alias: "pwj", Join: "LEFT JOIN main_workflowjob pwj ON pwj.unifiedjob_ptr_id = uj.id", Target: func() *FieldSet { return workflowJobFieldsAlias("uj", "pwj") }}},
+		"organization":                     {SQL: "uj.organization_id", Kind: KindFK, Rel: &Relation{Alias: "o", Join: "LEFT JOIN main_organization o ON o.id = uj.organization_id", Target: func() *FieldSet { return organizationFields }}},
+		"execution_environment":            {SQL: "uj.execution_environment_id", Kind: KindFK},
+		"unified_job_template":             {SQL: "uj.unified_job_template_id", Kind: KindFK, Rel: &Relation{Alias: "ujt2", Join: "LEFT JOIN main_unifiedjobtemplate ujt2 ON ujt2.id = uj.unified_job_template_id", Target: func() *FieldSet { return unifiedJobTemplateFieldsAlias("ujt2") }}},
+		"created_by":                       {SQL: "uj.created_by_id", Kind: KindFK, Rel: &Relation{Alias: "cb", Join: "LEFT JOIN auth_user cb ON cb.id = uj.created_by_id", Target: func() *FieldSet { return userFieldsAlias("cb") }}},
+		"modified_by":                      {SQL: "uj.modified_by_id", Kind: KindFK, Rel: &Relation{Alias: "mb", Join: "LEFT JOIN auth_user mb ON mb.id = uj.modified_by_id", Target: func() *FieldSet { return userFieldsAlias("mb") }}},
+		"instance_group":                   {SQL: "uj.instance_group_id", Kind: KindFK, Rel: &Relation{Alias: "jig", Join: "LEFT JOIN main_instancegroup jig ON jig.id = uj.instance_group_id", Target: func() *FieldSet { return instanceGroupFieldsAlias("jig") }}},
+		"schedule":                         {SQL: "uj.schedule_id", Kind: KindFK},
+		"polymorphic_ctype":                {SQL: "uj.polymorphic_ctype_id", Kind: KindFK, Rel: &Relation{Alias: "pct", Join: "LEFT JOIN django_content_type pct ON pct.id = uj.polymorphic_ctype_id", Target: func() *FieldSet { return contentTypeFields("pct") }}},
+		"type":                             {SQL: "(SELECT ct.model FROM django_content_type ct WHERE ct.id = uj.polymorphic_ctype_id)", Kind: KindType},
+		"job":                              {SQL: "uj.id", Kind: KindFK, Rel: &Relation{Alias: "pj", Join: "LEFT JOIN main_job pj ON pj.unifiedjob_ptr_id = uj.id", Target: func() *FieldSet { return jobFieldsAlias("uj", "pj") }}},
+		"projectupdate":                    {SQL: "uj.id", Kind: KindFK, Rel: &Relation{Alias: "ppu", Join: "LEFT JOIN main_projectupdate ppu ON ppu.unifiedjob_ptr_id = uj.id", Target: func() *FieldSet { return projectUpdateFieldsAlias("uj", "ppu") }}},
+		"workflowjob":                      {SQL: "uj.id", Kind: KindFK, Rel: &Relation{Alias: "pwj", Join: "LEFT JOIN main_workflowjob pwj ON pwj.unifiedjob_ptr_id = uj.id", Target: func() *FieldSet { return workflowJobFieldsAlias("uj", "pwj") }}},
+		"executionenvironmentbuilderbuild": {SQL: "uj.id", Kind: KindFK, Rel: &Relation{Alias: "peb", Join: "LEFT JOIN main_executionenvironmentbuilderbuild peb ON peb.unifiedjob_ptr_id = uj.id", Target: func() *FieldSet { return eeBuildFieldsAlias("uj", "peb") }}},
 		// The old polymorphic model also answered to workflow_job, which the
 		// workflow template Jobs tab filters on.
 		"workflow_job": {SQL: "uj.id", Kind: KindFK, Rel: &Relation{Alias: "pwj", Join: "LEFT JOIN main_workflowjob pwj ON pwj.unifiedjob_ptr_id = uj.id", Target: func() *FieldSet { return workflowJobFieldsAlias("uj", "pwj") }}},
@@ -281,6 +282,7 @@ func (s *Server) unifiedJobAccess(q *Query, u *auth.User) {
 		" OR uj.id IN (SELECT iu.unifiedjob_ptr_id FROM main_inventoryupdate iu JOIN main_inventorysource src ON src.unifiedjobtemplate_ptr_id = iu.inventory_source_id WHERE src.inventory_id IN (" + accessibleSQL(q, u.ID, s.CT.ID("main.inventory"), "read_role") + "))" +
 		" OR uj.id IN (SELECT wj.unifiedjob_ptr_id FROM main_workflowjob wj WHERE wj.workflow_job_template_id IN (" + accessibleSQL(q, u.ID, s.CT.ID("main.workflowjobtemplate"), "read_role") + ") OR wj.job_template_id IN (" + accessibleSQL(q, u.ID, s.CT.ID("main.jobtemplate"), "read_role") + "))" +
 		" OR uj.id IN (SELECT ah.unifiedjob_ptr_id FROM main_adhoccommand ah WHERE ah.inventory_id IN (" + accessibleSQL(q, u.ID, s.CT.ID("main.inventory"), "read_role") + "))" +
+		" OR uj.id IN (SELECT eb.unifiedjob_ptr_id FROM main_executionenvironmentbuilderbuild eb WHERE eb.execution_environment_builder_id IN (" + accessibleSQL(q, u.ID, s.CT.ID("main.executionenvironmentbuilder"), "read_role") + "))" +
 		" OR uj.organization_id IN (" + orgs + "))")
 }
 
@@ -371,6 +373,10 @@ func (s *Server) unifiedJobListWith(w http.ResponseWriter, r *http.Request, extr
 			}
 		case "main.adhoccommand":
 			if items, err = s.serializeAdHocCommands(c, ids, false); err != nil {
+				return err
+			}
+		case "main.executionenvironmentbuilderbuild":
+			if items, err = s.serializeEEBuilds(c, ids, eeBuildList); err != nil {
 				return err
 			}
 		default:

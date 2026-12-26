@@ -45,6 +45,8 @@ func (u *UI) eeList(w http.ResponseWriter, r *http.Request, uc *userContext) {
 	}
 	p.Data["searchKeys"] = eeSearchKeys
 	p.Data["canAdd"] = u.optionsAllow(r, "/api/v2/execution_environments/", "POST")
+	p.Data["listTabs"] = eeListTabs()
+	p.Data["listTab"] = "execution_environments"
 	u.render(w, r, "execution_environments_list", p)
 }
 

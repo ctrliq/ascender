@@ -11,7 +11,7 @@ import (
 // output's ANSI colours as spans, the whole page for format=html and the
 // content-only fragment the browsable API shows.
 
-var stdoutPathRe = regexp.MustCompile(`^/api/v2/(jobs|project_updates|inventory_updates|ad_hoc_commands|system_jobs)/[^/]+/stdout/$`)
+var stdoutPathRe = regexp.MustCompile(`^/api/v2/(jobs|project_updates|inventory_updates|ad_hoc_commands|system_jobs|builds)/[^/]+/stdout/$`)
 
 // stdoutFormats are the stdout view's renderers, in order, by format and
 // media type.
@@ -22,7 +22,7 @@ var stdoutMediaTypes = []string{"text/html", "text/html", "text/plain", "text/pl
 var stdoutViewNames = map[string]string{
 	"main_jobevent": "Job Stdout", "main_projectupdateevent": "Project Update Stdout",
 	"main_inventoryupdateevent": "Inventory Update Stdout", "main_adhoccommandevent": "Ad Hoc Command Stdout",
-	"main_systemjobevent": "System Job Stdout",
+	"main_systemjobevent": "System Job Stdout", "main_executionenvironmentbuilderbuildevent": "Execution Environment Builder Build Stdout",
 }
 
 var (

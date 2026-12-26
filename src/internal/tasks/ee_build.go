@@ -1,0 +1,384 @@
+package tasks
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/ctrliq/ascender/internal/models"
+)
+
+// This file runs an execution environment build
+// (docs/execution_environment_builder.md): the builder's project is synced
+// and copied as for a job, and build_ee.yml, run from the copy in the
+// control plane execution environment with the privileges buildah needs,
+// builds the definition file with ansible-builder and buildah and pushes
+// the image. Its events are stored as the build's own.
+
+//go:embed eebuild/build_ee.yml
+var buildEEPlaybook []byte
+
+const (
+	// eeBuildPlaybookName is the playbook's name in the copied project, one
+	// a project file is unlikely to have.
+	eeBuildPlaybookName = ".ascender_build_ee.yml"
+	// eeBuildGalaxyConfigName is the ansible.cfg naming the organization's
+	// Galaxy servers, written beside the definition.
+	eeBuildGalaxyConfigName = ".ascender_galaxy.cfg"
+	// eeBuildDefinitionName is the copy of the definition that adds it.
+	eeBuildDefinitionName = ".ascender-execution-environment.yml"
+)
+
+// eeBuildRun is the state of one build.
+type eeBuildRun struct {
+	baseRun
+	uj      *models.UnifiedJob
+	build   *models.ExecutionEnvironmentBuild
+	builder *models.ExecutionEnvironmentBuilder
+	project *models.Project
+}
+
+// runEEBuild executes one execution environment build.
+func (d *Dispatcher) runEEBuild(jobCtx, bg context.Context, id int64) (err error) {
+	build, err := models.GetExecutionEnvironmentBuild(bg, d.DB.Pool, id)
+	if err != nil {
+		return err
+	}
+	uj, err := models.ScanUnifiedJob(d.DB.Pool.QueryRow(bg, `SELECT `+models.UnifiedJobColumns+` FROM main_unifiedjob uj WHERE uj.id = $1`, id))
+	if err != nil {
+		return err
+	}
+	r := &eeBuildRun{baseRun: d.newBaseRun(bg, id, "execution_environment_builder_build", "main.executionenvironmentbuilderbuild"), uj: uj, build: build}
+	defer r.recoverPanic("execution environment build", r.finish, &err)
+	status := uj.Status
+	if err := r.startable("execution environment build", &status, uj.CancelFlag); err != nil {
+		return err
+	}
+	if r.builder, err = models.GetExecutionEnvironmentBuilder(bg, d.DB.Pool, build.BuilderID); err != nil {
+		return err
+	}
+	if r.builder.ProjectID != nil {
+		r.project, _ = models.GetProject(bg, d.DB.Pool, *r.builder.ProjectID)
+	}
+	// A build runs in the control plane's execution environment, which
+	// carries ansible-builder and buildah, wherever it runs.
+	r.executionEnvironment(&uj.ExecutionEnvironmentID, func() *int64 {
+		return models.ControlPlaneExecutionEnvironmentID(bg, d.DB.Pool)
+	})
+	// The group the task manager placed it in: the control plane, or one
+	// of its builder's instance groups.
+	return r.runTask(jobCtx, runSteps{what: "execution environment build", group: d.jobInstanceGroup(bg, id), place: r.place,
+		execute: r.execute, finish: r.finish, tracebackFor: func(string, string) bool { return true }})
+}
+
+// place returns the build's execution node: one of its builder's groups'
+// over the mesh, a pod of a container group, or this node. On this node
+// under Kubernetes the build is local work of the node's receptor, as a
+// project update is.
+func (r *eeBuildRun) place(igID *int64) (string, error) {
+	node, err := r.placeOnGroup(igID)
+	if err != nil {
+		return "", err
+	}
+	if r.cg == nil && r.remote == "" {
+		r.localWork = r.d.localWorkOnReceptor(r.ctx)
+	}
+	return node, nil
+}
+
+func (r *eeBuildRun) timeoutSeconds() int64 {
+	return r.timeoutFrom("DEFAULT_JOB_TIMEOUT", 0)
+}
+
+// execute is BaseTask.run for the build: it returns the final status.
+func (r *eeBuildRun) execute(jobCtx context.Context) (status string, err error) {
+	d, ctx, id := r.d, r.ctx, r.id
+	d.lifecycle(ctx, id, "pre_run")
+	if r.project == nil {
+		r.explain("Execution environment build could not start because it does not have a valid project.")
+		return "failed", nil
+	}
+	if r.ee == nil {
+		r.explain("Execution environment build could not start because no Execution Environment could be found.")
+		return "error", nil
+	}
+	if err := models.EnsureEventPartition(ctx, d.DB.Pool, "main_executionenvironmentbuilderbuildevent", r.uj.Created); err != nil {
+		return "error", err
+	}
+	cleanup, err := r.preparePDD("inventory", "env", "artifacts")
+	if err != nil {
+		return "error", err
+	}
+	defer cleanup()
+	pdd := r.pdd
+
+	// build_project_dir: the project synced and copied as for a job, the
+	// playbook dropped into the copy.
+	ps := &projectSync{d: d, ctx: ctx, project: r.project, jobID: id, pdd: pdd, eeID: r.uj.ExecutionEnvironmentID,
+		link: func(puID int64) {
+			_, _ = d.DB.Pool.Exec(ctx, `UPDATE main_executionenvironmentbuilderbuild SET source_project_update_id = $2 WHERE unifiedjob_ptr_id = $1`, id, puID)
+		},
+		explain: r.explain, log: r.log}
+	rev, canceled, err := ps.run(jobCtx)
+	if err != nil {
+		return "failed", err
+	}
+	if canceled {
+		return "canceled", nil
+	}
+	if jobCtx.Err() != nil {
+		return r.preRunInterrupted(), nil
+	}
+	if rev != "" {
+		if _, err := d.DB.Pool.Exec(ctx, `UPDATE main_executionenvironmentbuilderbuild SET scm_revision = $2 WHERE unifiedjob_ptr_id = $1`, id, rev); err != nil {
+			return "error", err
+		}
+	}
+	projectDir := filepath.Join(pdd, "project")
+	if err := writeJobFile(projectDir, filepath.Join(projectDir, eeBuildPlaybookName), buildEEPlaybook, 0o644); err != nil {
+		return "error", err
+	}
+	buildFile, err := r.addGalaxyServers(projectDir)
+	if err != nil {
+		return "error", err
+	}
+	if err := os.WriteFile(filepath.Join(pdd, "inventory", "hosts"), []byte("localhost,"), 0o600); err != nil {
+		return "error", err
+	}
+
+	// build_extra_vars_file: nothing in it is a template.
+	b := r.builder
+	vars := []kv{{"execution_environment_image", b.Image}, {"execution_environment_tag", b.Tag},
+		{"execution_environment_file", b.ExecutionEnvironmentFile}, {"execution_environment_build_file", buildFile}}
+	if b.CredentialID != nil {
+		creds, err := d.loadCredentials(ctx, []int64{*b.CredentialID})
+		if err != nil {
+			return "error", err
+		}
+		if len(creds) > 0 {
+			c := creds[0]
+			verify := true
+			if _, ok := c.inputs["verify_ssl"]; ok {
+				verify = c.getBool("verify_ssl")
+			}
+			vars = append(vars, kv{"registry_credential", map[string]any{"host": c.get("host"), "username": c.get("username"), "password": c.get("password"), "verify_ssl": verify}})
+		}
+	}
+	extra, err := safeDump(vars, map[string]any{})
+	if err != nil {
+		return "error", err
+	}
+	if err := os.WriteFile(filepath.Join(pdd, "env", "extravars"), []byte(extra), 0o400); err != nil {
+		return "error", err
+	}
+
+	// build_env
+	env := r.baseEnv()
+	env["ANSIBLE_RETRY_FILES_ENABLED"] = "False"
+	env["ANSIBLE_ASK_PASS"] = "False"
+	env["ANSIBLE_BECOME_ASK_PASS"] = "False"
+	env["DISPLAY"] = ""
+	safeEnv := buildSafeEnv(env)
+	r.writeRunnerSettings(r.runnerSettings(r.timeoutSeconds()))
+
+	// buildah needs more of the kernel than a job does: privileged, unless
+	// EXECUTION_ENVIRONMENT_BUILDER_CONTAINER_OPTIONS names a tighter set.
+	// They follow the group's run options, here and on an execution node.
+	runOptions := d.settingStrings(ctx, "EXECUTION_ENVIRONMENT_BUILDER_CONTAINER_OPTIONS")
+	if len(runOptions) == 0 {
+		runOptions = []string{"--privileged"}
+	}
+	r.settings.extraRunOptions = runOptions
+	cr, st, err := r.prepareContainer(jobCtx, env, safeEnv, r.timeoutSeconds(), containerOptions{})
+	if cr == nil {
+		return st, err
+	}
+	defer cr.cleanup()
+	cfg := cr.cfg
+	cfg.Args = []string{"ansible-playbook", "-i", "/runner/inventory", "-e", "@/runner/env/extravars", eeBuildPlaybookName}
+	if err := r.recordStart(cfg, safeEnv); err != nil {
+		return "error", err
+	}
+
+	sink := newJobEventSink(ctx, d, &models.Job{UnifiedJob: models.UnifiedJob{ID: id, Created: r.uj.Created}}, nil, "", nil)
+	sink.projectUpdate, sink.eeBuild = true, true
+	d.lifecycle(ctx, id, "preparing_playbook")
+	d.lifecycle(ctx, id, "running_playbook")
+	var res runnerResult
+	var runErr error
+	if r.worker() {
+		// On Kubernetes the control plane's receptor runs it, as it does a
+		// project update, and a pod of a container group or a worker on an
+		// execution node runs it elsewhere. A pod's privileges are its pod
+		// specification's to give.
+		kw := workerKwargs(id, cr.workerEnv, nil, r.runnerSettings(r.timeoutSeconds()), nil)
+		kw["playbook"] = eeBuildPlaybookName
+		var pr podResult
+		if r.localWork {
+			pr, runErr = d.runLocalWork(jobCtx, ctx, r.hold, id, pdd, kw, "", sink.handle, r.log)
+		} else {
+			pr, runErr = r.runWorker(jobCtx, kw, "", sink.handle)
+		}
+		res = pr.runnerResult
+		if pr.Explanation != "" {
+			r.explain(pr.Explanation)
+		}
+		if pr.Traceback != "" {
+			r.traceback = pr.Traceback
+		}
+	} else {
+		res, runErr = cfg.run(jobCtx, func(msg string, kv ...any) { r.log(msg, kv...) }, sink.handle)
+	}
+	d.lifecycle(ctx, id, "post_run")
+	if r.hold.abandoned() || r.shutdownRequeue(res.Status, "") {
+		sink.abandon()
+		return "", nil
+	}
+	sinkErr := sink.close()
+	_, _ = d.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob SET emitted_events = $2 WHERE id = $1`, id, sink.count)
+	if runErr != nil {
+		return "error", runErr
+	}
+	if sinkErr != nil {
+		r.traceback = "Failed to save job events: " + sinkErr.Error()
+	}
+	status = r.mapRunnerStatus(res.Status)
+	r.recordAnsibleVersion()
+	return status, nil
+}
+
+// finish writes the final status.
+func (r *eeBuildRun) finish(status string) error {
+	return r.finishUnified(status, time.Now(), nil, status, nil)
+}
+
+// addGalaxyServers returns the definition file to build, relative to the
+// project. ansible-galaxy installs the definition's collections and roles
+// inside the image build, which never sees the run's environment, so the
+// organization's Galaxy servers go in as a config file: added to the build
+// files of a copy of the definition, with ANSIBLE_CONFIG pointed at it in
+// the galaxy stage, set last so they win over any config the definition
+// names, as they do for a project update. Only that intermediate stage
+// holds the file. An ENV of the tokens themselves would be echoed by
+// buildah into the output; a file is only ever shown as its path. Without
+// Galaxy credentials, or with a definition the playbook will report as
+// wrong, the definition is built as it is.
+func (r *eeBuildRun) addGalaxyServers(projectDir string) (string, error) {
+	file := r.builder.ExecutionEnvironmentFile
+	orgID := r.builder.OrganizationID
+	creds, err := r.d.galaxyCredentials(r.ctx, orgID)
+	if err != nil || len(creds) == 0 {
+		return file, err
+	}
+	defPath := filepath.Join(projectDir, filepath.FromSlash(file))
+	// Read within the copy only: a link in the project never reaches out.
+	raw, err := readJobFile(projectDir, defPath, 1<<20)
+	if err != nil {
+		return file, nil
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(raw, &doc); err != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
+		return file, nil
+	}
+	top := doc.Content[0]
+	buildFiles := mappingValue(top, "additional_build_files")
+	if buildFiles == nil || buildFiles.Kind != yaml.SequenceNode {
+		seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		setMappingValue(top, "additional_build_files", seq)
+		buildFiles = seq
+	}
+	entry := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	setMappingValue(entry, "src", strNode(eeBuildGalaxyConfigName))
+	setMappingValue(entry, "dest", strNode("ascender"))
+	buildFiles.Content = append(buildFiles.Content, entry)
+	steps := mappingValue(top, "additional_build_steps")
+	if steps == nil || steps.Kind != yaml.MappingNode {
+		steps = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		setMappingValue(top, "additional_build_steps", steps)
+	}
+	galaxy := mappingValue(steps, "prepend_galaxy")
+	switch {
+	case galaxy == nil || (galaxy.Kind == yaml.ScalarNode && galaxy.Tag == "!!null"):
+		galaxy = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	case galaxy.Kind == yaml.ScalarNode:
+		galaxy = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{galaxy}}
+	case galaxy.Kind != yaml.SequenceNode:
+		return file, nil
+	}
+	galaxy.Content = append(galaxy.Content, strNode("ENV ANSIBLE_CONFIG=/build/ascender/"+eeBuildGalaxyConfigName))
+	setMappingValue(steps, "prepend_galaxy", galaxy)
+	var out bytes.Buffer
+	enc := yaml.NewEncoder(&out)
+	enc.SetIndent(2)
+	if err := enc.Encode(&doc); err != nil {
+		return file, err
+	}
+	_ = enc.Close()
+	dir := filepath.Dir(defPath)
+	if err := writeJobFile(projectDir, filepath.Join(dir, eeBuildGalaxyConfigName), []byte(r.galaxyConfig(creds)), 0o600); err != nil {
+		return file, err
+	}
+	if err := writeJobFile(projectDir, filepath.Join(dir, eeBuildDefinitionName), out.Bytes(), 0o600); err != nil {
+		return file, err
+	}
+	return path.Join(path.Dir(file), eeBuildDefinitionName), nil
+}
+
+// galaxyConfig is the ansible.cfg pointing ansible-galaxy at the Galaxy
+// credentials in their order, as configparser wrote it.
+func (r *eeBuildRun) galaxyConfig(creds []*credentialData) string {
+	var b strings.Builder
+	servers := make([]string, len(creds))
+	for i := range creds {
+		servers[i] = fmt.Sprintf("server%d", i)
+	}
+	b.WriteString("[galaxy]\nserver_list = " + strings.Join(servers, ",") + "\n")
+	if r.d.Settings.Bool(r.ctx, "GALAXY_IGNORE_CERTS") {
+		b.WriteString("ignore_certs = True\n")
+	}
+	b.WriteString("\n")
+	for i, c := range creds {
+		fmt.Fprintf(&b, "[galaxy_server.server%d]\nurl = %s\n", i, c.get("url"))
+		if t := c.get("token"); t != "" {
+			b.WriteString("token = " + t + "\n")
+		}
+		if a := c.get("auth_url"); a != "" {
+			b.WriteString("auth_url = " + a + "\n")
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func strNode(s string) *yaml.Node {
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s}
+}
+
+// mappingValue is the value of key in mapping m, or nil.
+func mappingValue(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return m.Content[i+1]
+		}
+	}
+	return nil
+}
+
+// setMappingValue sets key in mapping m, in place or at the end.
+func setMappingValue(m *yaml.Node, key string, v *yaml.Node) {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			m.Content[i+1] = v
+			return
+		}
+	}
+	m.Content = append(m.Content, strNode(key), v)
+}

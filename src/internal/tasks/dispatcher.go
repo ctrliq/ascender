@@ -502,6 +502,7 @@ func (d *Dispatcher) claimNext(ctx context.Context, sem chan struct{}) bool {
 	isInventoryUpdate := ctype == d.CT.ID("main.inventoryupdate")
 	isSystemJob := ctype == d.CT.ID("main.systemjob")
 	isAdHoc := ctype == d.CT.ID("main.adhoccommand")
+	isEEBuild := ctype == d.CT.ID("main.executionenvironmentbuilderbuild")
 	go func(id int64) {
 		defer func() {
 			<-sem
@@ -522,6 +523,9 @@ func (d *Dispatcher) claimNext(ctx context.Context, sem chan struct{}) bool {
 		}
 		if isAdHoc {
 			kind, run = "ad hoc command", d.runAdHocCommand
+		}
+		if isEEBuild {
+			kind, run = "execution environment build", d.runEEBuild
 		}
 		d.Log.InfoContext(ctx, kind+" starting", "id", id)
 		// Each run recovers its own panics and finishes the job; one
@@ -569,12 +573,15 @@ func (d *Dispatcher) claimLocked(ctx context.Context, skip []int64) (id, ctype i
 // blockerSQL is the task manager's dependency graph (task_blocked_by in
 // dependency_graph.py) as an SQL expression on the pending task uj: the
 // waiting or running task that keeps it pending, as
-// "<model_name>-<id>", or NULL. $1 to $5 are the content types of project
-// updates, jobs, inventory updates, system jobs and ad hoc commands.
+// "<model_name>-<id>", or NULL. $1 to $6 are the content types of project
+// updates, jobs, inventory updates, system jobs, ad hoc commands and
+// execution environment builds.
 //
 //   - a project update waits for another update of its project;
 //   - an inventory update waits for another update of its inventory source;
 //   - a system job waits for any other system job;
+//   - an execution environment build waits for another build of its
+//     builder;
 //   - a job waits for an update of its project, then for an ad hoc command
 //     on its inventory, then for a sync of its inventory unless the
 //     inventory allows jobs while syncing, then, unless it allows
@@ -603,6 +610,10 @@ const blockerSQL = `CASE uj.polymorphic_ctype_id
 			WHERE oj.job_template_id = c.job_template_id AND o.status IN ('waiting', 'running') AND o.launch_type <> 'sync' ORDER BY o.created, o.id LIMIT 1) END)
 		FROM main_job c WHERE c.unifiedjob_ptr_id = uj.id)
 	WHEN $5 THEN (SELECT ` + inventoryBlockerSQL + ` FROM main_adhoccommand c WHERE c.unifiedjob_ptr_id = uj.id)
+	WHEN $6 THEN (SELECT 'executionenvironmentbuilderbuild-' || o.id FROM main_executionenvironmentbuilderbuild c
+		JOIN main_executionenvironmentbuilderbuild ob ON ob.execution_environment_builder_id = c.execution_environment_builder_id
+		JOIN main_unifiedjob o ON o.id = ob.unifiedjob_ptr_id
+		WHERE c.unifiedjob_ptr_id = uj.id AND o.status IN ('waiting', 'running') AND o.launch_type <> 'sync' ORDER BY o.created, o.id LIMIT 1)
 	END`
 
 // inventoryBlockerSQL is inventory_blocked_by for the job or ad hoc command
@@ -636,7 +647,7 @@ func (d *Dispatcher) claimAndPlace(ctx context.Context, skip []int64) (id, ctype
 	// (awaitingNodeSQL).
 	err := d.DB.Pool.QueryRow(ctx, `UPDATE main_unifiedjob SET status = 'waiting', modified = now()
 		WHERE id = (SELECT uj.id FROM main_unifiedjob uj
-			WHERE uj.status = 'pending' AND uj.polymorphic_ctype_id IN ($1, $2, $3, $4, $5) AND uj.launch_type <> 'sync' AND NOT (uj.id = ANY($6::bigint[]))
+			WHERE uj.status = 'pending' AND uj.polymorphic_ctype_id IN ($1, $2, $3, $4, $5, $6) AND uj.launch_type <> 'sync' AND NOT (uj.id = ANY($7::bigint[]))
 			AND NOT `+awaitingNodeSQL("uj")+`
 			AND (`+blockerSQL+`) IS NULL
 			ORDER BY uj.id FOR UPDATE SKIP LOCKED LIMIT 1)
@@ -676,7 +687,7 @@ func (d *Dispatcher) clearPendingExplanation(ctx context.Context, id int64) {
 
 // claimTypes are blockerSQL's arguments, then skip.
 func (d *Dispatcher) claimTypes(skip []int64) []any {
-	return []any{d.CT.ID("main.projectupdate"), d.CT.ID("main.job"), d.CT.ID("main.inventoryupdate"), d.CT.ID("main.systemjob"), d.CT.ID("main.adhoccommand"), skip}
+	return []any{d.CT.ID("main.projectupdate"), d.CT.ID("main.job"), d.CT.ID("main.inventoryupdate"), d.CT.ID("main.systemjob"), d.CT.ID("main.adhoccommand"), d.CT.ID("main.executionenvironmentbuilderbuild"), skip}
 }
 
 // explainBlocked is the task manager's explanation for a blocked task:
@@ -685,8 +696,8 @@ func (d *Dispatcher) claimTypes(skip []int64) []any {
 func (d *Dispatcher) explainBlocked(ctx context.Context) {
 	_, err := d.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob t SET job_explanation = b.explanation
 		FROM (SELECT uj.id, 'waiting for ' || (`+blockerSQL+`) || ' to finish' AS explanation FROM main_unifiedjob uj
-			WHERE uj.status = 'pending' AND uj.polymorphic_ctype_id IN ($1, $2, $3, $4, $5) AND uj.launch_type <> 'sync'
-			AND uj.created < now() - interval '30 seconds' AND NOT (uj.id = ANY($6::bigint[]))) b
+			WHERE uj.status = 'pending' AND uj.polymorphic_ctype_id IN ($1, $2, $3, $4, $5, $6) AND uj.launch_type <> 'sync'
+			AND uj.created < now() - interval '30 seconds' AND NOT (uj.id = ANY($7::bigint[]))) b
 		WHERE t.id = b.id AND t.status = 'pending' AND b.explanation IS NOT NULL AND t.job_explanation IS DISTINCT FROM b.explanation`, d.claimTypes([]int64{})...)
 	if err != nil && ctx.Err() == nil {
 		d.Log.ErrorContext(ctx, "blocked task explanations", "err", err)

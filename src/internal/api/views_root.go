@@ -45,7 +45,7 @@ func (s *Server) apiRoot(w http.ResponseWriter, r *http.Request) error {
 var v2Resources = [][2]string{
 	{"ping", "ping"}, {"instances", "instances"}, {"instance_groups", "instance_groups"}, {"receptor_addresses", "receptor_addresses"},
 	{"config", "config"}, {"settings", "settings"}, {"me", "me"}, {"dashboard", "dashboard"}, {"organizations", "organizations"},
-	{"users", "users"}, {"execution_environments", "execution_environments"}, {"projects", "projects"}, {"project_updates", "project_updates"},
+	{"users", "users"}, {"execution_environments", "execution_environments"}, {"execution_environment_builders", "execution_environment_builders"}, {"builds", "builds"}, {"projects", "projects"}, {"project_updates", "project_updates"},
 	{"teams", "teams"}, {"credentials", "credentials"}, {"credential_types", "credential_types"}, {"credential_input_sources", "credential_input_sources"},
 	{"applications", "applications"}, {"tokens", "tokens"}, {"metrics", "metrics"}, {"inventory", "inventories"},
 	{"constructed_inventory", "constructed_inventories"}, {"inventory_sources", "inventory_sources"}, {"inventory_updates", "inventory_updates"},

@@ -1,0 +1,196 @@
+{
+    "name": "Execution Environment Builder Build List",
+    "description": "# List Execution Environment Builds:\n\nMake a GET request to this resource to retrieve the list of\nexecution environment builds.\n",
+    "renders": [
+        "application/json",
+        "text/html"
+    ],
+    "parses": [
+        "application/json"
+    ],
+    "actions": {
+        "GET": {
+            "id": {
+                "type": "integer",
+                "label": "ID",
+                "help_text": "Database ID for this system job.",
+                "filterable": true
+            },
+            "type": {
+                "type": "choice",
+                "label": "Type",
+                "help_text": "Data type for this system job.",
+                "filterable": true,
+                "choices": [
+                    ["execution_environment_builder_build", "Execution Environment Build"]
+                ]
+            },
+            "url": {
+                "type": "string",
+                "label": "Url",
+                "help_text": "URL for this system job.",
+                "filterable": false
+            },
+            "related": {
+                "type": "object",
+                "label": "Related",
+                "help_text": "Data structure with URLs of related resources.",
+                "filterable": false
+            },
+            "summary_fields": {
+                "type": "object",
+                "label": "Summary fields",
+                "help_text": "Data structure with name/description for related resources.  The output for some objects may be limited for performance reasons.",
+                "filterable": false
+            },
+            "created": {
+                "type": "datetime",
+                "label": "Created",
+                "help_text": "Timestamp when this system job was created.",
+                "filterable": true
+            },
+            "modified": {
+                "type": "datetime",
+                "label": "Modified",
+                "help_text": "Timestamp when this system job was last modified.",
+                "filterable": true
+            },
+            "name": {
+                "type": "string",
+                "label": "Name",
+                "help_text": "Name of this system job.",
+                "filterable": true
+            },
+            "description": {
+                "type": "string",
+                "label": "Description",
+                "help_text": "Optional description of this system job.",
+                "filterable": true
+            },
+            "launch_type": {
+                "type": "choice",
+                "label": "Launch type",
+                "filterable": true,
+                "choices": [
+                    ["manual", "Manual"],
+                    ["relaunch", "Relaunch"],
+                    ["callback", "Callback"],
+                    ["scheduled", "Scheduled"],
+                    ["dependency", "Dependency"],
+                    ["workflow", "Workflow"],
+                    ["webhook", "Webhook"],
+                    ["sync", "Sync"],
+                    ["scm", "SCM Update"]
+                ]
+            },
+            "status": {
+                "type": "choice",
+                "label": "Status",
+                "filterable": true,
+                "choices": [
+                    ["new", "New"],
+                    ["pending", "Pending"],
+                    ["waiting", "Waiting"],
+                    ["running", "Running"],
+                    ["successful", "Successful"],
+                    ["failed", "Failed"],
+                    ["error", "Error"],
+                    ["canceled", "Canceled"]
+                ]
+            },
+            "execution_environment": {
+                "type": "id",
+                "label": "Execution environment",
+                "help_text": "The container image to be used for execution.",
+                "filterable": true
+            },
+            "failed": {
+                "type": "boolean",
+                "label": "Failed",
+                "filterable": true
+            },
+            "started": {
+                "type": "datetime",
+                "label": "Started",
+                "help_text": "The date and time the job was queued for starting.",
+                "filterable": true
+            },
+            "finished": {
+                "type": "datetime",
+                "label": "Finished",
+                "help_text": "The date and time the job finished execution.",
+                "filterable": true
+            },
+            "canceled_on": {
+                "type": "datetime",
+                "label": "Canceled on",
+                "help_text": "The date and time when the cancel request was sent.",
+                "filterable": true
+            },
+            "elapsed": {
+                "type": "decimal",
+                "label": "Elapsed",
+                "help_text": "Elapsed time in seconds that the job ran.",
+                "filterable": true
+            },
+            "job_explanation": {
+                "type": "string",
+                "label": "Job explanation",
+                "help_text": "A status field to indicate the state of the job if it wasn't able to run and capture stdout",
+                "filterable": true
+            },
+            "execution_node": {
+                "type": "string",
+                "label": "Execution node",
+                "help_text": "The node the job executed on.",
+                "filterable": true
+            },
+            "launched_by": {
+                "type": "field",
+                "label": "Launched by",
+                "filterable": false
+            },
+            "work_unit_id": {
+                "type": "string",
+                "label": "Work unit id",
+                "help_text": "The Receptor work unit ID associated with this job.",
+                "filterable": true
+            },
+            "result_stdout": {
+                "type": "field",
+                "label": "Result stdout",
+                "filterable": false
+            },
+            "execution_environment_builder": {
+                "type": "id",
+                "label": "Execution environment builder",
+                "filterable": true
+            },
+            "scm_revision": {
+                "type": "string",
+                "label": "SCM Revision",
+                "help_text": "The SCM Revision from the Project used for this build, if available",
+                "filterable": true
+            },
+            "source_project_update": {
+                "type": "id",
+                "label": "Source project update",
+                "help_text": "The Project Update used to supply the execution environment definition for this build",
+                "filterable": true
+            }
+        }
+    },
+    "types": [
+        "execution_environment_builder_build"
+    ],
+    "search_fields": [
+        "description",
+        "name"
+    ],
+    "related_search_fields": [
+        "execution_environment_builder__search",
+        "modified_by__search",
+        "created_by__search"
+    ],
+    "max_page_size": 200
+}

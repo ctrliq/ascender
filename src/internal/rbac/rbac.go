@@ -229,4 +229,6 @@ var ImplicitParents = map[string][]string{
 	"workflowjobtemplate.execute_role":              {"admin_role", "organization.execute_role"},
 	"workflowjobtemplate.approval_role":             {"organization.approval_role", "admin_role"},
 	"workflowjobtemplate.read_role":                 {"singleton:system_auditor", "organization.auditor_role", "execute_role", "admin_role", "approval_role"},
+	"executionenvironmentbuilder.admin_role":        {"organization.execution_environment_admin_role", "singleton:system_administrator"},
+	"executionenvironmentbuilder.read_role":         {"organization.auditor_role", "singleton:system_auditor", "admin_role"},
 }

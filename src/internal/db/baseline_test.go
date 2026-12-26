@@ -140,15 +140,30 @@ func TestEnsureSchemaAppliesRequiredMigrations(t *testing.T) {
 	d := scratchDatabase(t)
 	ctx := context.Background()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	const required = "0013_instancegroup_execution_settings"
+	all, err := Migrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var required []string
+	for _, m := range all {
+		if m.Required {
+			required = append(required, m.Name)
+		}
+	}
 	check := func(when string) {
 		t.Helper()
 		if _, err := d.Pool.Exec(ctx, `SELECT container_run_options, isolation_show_paths, task_env FROM main_instancegroup`); err != nil {
 			t.Errorf("%s: %v", when, err)
 		}
 		done, err := d.Applied(ctx)
-		if _, ok := done[required]; err != nil || !ok || len(done) != 1 {
-			t.Errorf("%s: recorded %v, %v", when, done, err)
+		ok := err == nil && len(done) == len(required)
+		for _, name := range required {
+			if _, in := done[name]; !in {
+				ok = false
+			}
+		}
+		if !ok {
+			t.Errorf("%s: recorded %v, %v; want %v", when, done, err, required)
 		}
 	}
 	if _, err := d.EnsureSchema(ctx, log); err != nil {

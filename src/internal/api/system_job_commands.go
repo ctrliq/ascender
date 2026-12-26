@@ -30,7 +30,7 @@ func SystemJobArgs(jobType string, extra map[string]any) []string {
 		}
 	}
 	if jobType == "cleanup_jobs" {
-		args = append(args, "--jobs", "--project-updates", "--inventory-updates", "--management-jobs", "--ad-hoc-commands", "--workflow-jobs", "--notifications")
+		args = append(args, "--jobs", "--project-updates", "--inventory-updates", "--management-jobs", "--ad-hoc-commands", "--workflow-jobs", "--notifications", "--execution-environment-builder-builds")
 	}
 	return args
 }
@@ -225,6 +225,7 @@ func (s *Server) cleanupJobs(ctx context.Context, days int, dryRun bool, out fun
 		{"project updates", "main_projectupdate", "main_projectupdateevent", "project_update_id"},
 		{"management jobs", "main_systemjob", "main_systemjobevent", "system_job_id"},
 		{"workflow jobs", "main_workflowjob", "", ""},
+		{"execution environment builder builds", "main_executionenvironmentbuilderbuild", "main_executionenvironmentbuilderbuildevent", "execution_environment_builder_build_id"},
 	}
 	// The lines are written after the transaction: each one becomes a
 	// system job event, which another connection inserts, and the
@@ -325,8 +326,8 @@ func (s *Server) cleanupJobKind(ctx context.Context, tx pgx.Tx, k cleanupKind, c
 	}
 	var q string
 	switch k.table {
-	case "main_job":
-		q = `SELECT u.id, u.created, u.status, '', '', false, 0 FROM main_job t JOIN main_unifiedjob u ON u.id = t.unifiedjob_ptr_id WHERE u.created < $1 ORDER BY u.id`
+	case "main_job", "main_executionenvironmentbuilderbuild":
+		q = `SELECT u.id, u.created, u.status, '', '', false, 0 FROM ` + k.table + ` t JOIN main_unifiedjob u ON u.id = t.unifiedjob_ptr_id WHERE u.created < $1 ORDER BY u.id`
 	case "main_adhoccommand":
 		q = `SELECT u.id, u.created, u.status, '', '', false, (SELECT count(*) FROM main_adhoccommandevent e WHERE e.ad_hoc_command_id = u.id AND e.job_created = u.created) FROM main_adhoccommand t JOIN main_unifiedjob u ON u.id = t.unifiedjob_ptr_id WHERE u.created < $1 ORDER BY u.id`
 	case "main_projectupdate":
@@ -368,7 +369,8 @@ func (s *Server) cleanupJobKind(ctx context.Context, tx pgx.Tx, k cleanupKind, c
 	// The per-object pass.
 	var skipped, deleted int64
 	var del []int64
-	if k.table == "main_job" {
+	// Jobs and builds have only the partition pass (cleanup()).
+	if k.table == "main_job" || k.table == "main_executionenvironmentbuilderbuild" {
 		n, err := countNewerOrActive()
 		if err != nil {
 			return 0, 0, err

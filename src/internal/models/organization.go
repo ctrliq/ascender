@@ -291,6 +291,7 @@ func DeleteOrganization(ctx context.Context, tx pgx.Tx, id int64, cts *ContentTy
 	for _, sub := range []struct{ ct, sql string }{
 		{"main.team", `SELECT id FROM main_team WHERE organization_id = $1`},
 		{"main.credential", `SELECT id FROM main_credential WHERE organization_id = $1`},
+		{"main.executionenvironmentbuilder", `SELECT id FROM main_executionenvironmentbuilder WHERE organization_id = $1`},
 	} {
 		rows, err := tx.Query(ctx, sub.sql, id)
 		if err != nil {

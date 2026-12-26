@@ -983,6 +983,11 @@
         "class": "CharField",
         "default": ""
     },
+    "EXECUTION_ENVIRONMENT_BUILDER_CONTAINER_OPTIONS": {
+        "category_slug": "jobs",
+        "class": "StringListField",
+        "default": []
+    },
     "GALAXY_IGNORE_CERTS": {
         "category_slug": "jobs",
         "class": "BooleanField",

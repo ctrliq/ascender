@@ -1,0 +1,137 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+)
+
+// A builder's instance groups: an ordered list like a job template's, kept
+// by a copy, and the preferred groups of the builds it launches; without
+// any, a build has none and runs on the control plane.
+func TestEEBuilderInstanceGroups(t *testing.T) {
+	d, database := newScratchServer(t, "zz-eeb-groups")
+	ctx := context.Background()
+	send := func(method, path string, body any, want int) map[string]any {
+		t.Helper()
+		st, resp := d.do(method, path, body)
+		d.expect(st, resp, want, "")
+		out := map[string]any{}
+		_ = json.Unmarshal([]byte(resp), &out)
+		return out
+	}
+	org := send("POST", "/api/v2/organizations/", map[string]any{"name": "zz-eeb-org"}, http.StatusCreated)["id"]
+	project := send("POST", "/api/v2/projects/", map[string]any{"name": "zz-eeb-project", "organization": org, "scm_type": "git", "scm_url": "https://example.com/zz.git"}, http.StatusCreated)["id"]
+	if _, err := database.Pool.Exec(ctx, `UPDATE main_project SET execution_environment_files = '["ee/execution-environment.yml"]' WHERE unifiedjobtemplate_ptr_id = $1`, project); err != nil {
+		t.Fatal(err)
+	}
+	b := send("POST", "/api/v2/execution_environment_builders/", map[string]any{"name": "zz-eeb", "organization": org, "project": project,
+		"execution_environment_file": "ee/execution-environment.yml", "image": "registry.example.com/zz/ee", "tag": "v1"}, http.StatusCreated)
+	path := fmt.Sprintf("/api/v2/execution_environment_builders/%v/", b["id"])
+	if got := b["related"].(map[string]any)["instance_groups"]; got != path+"instance_groups/" {
+		t.Errorf("related instance_groups = %v", got)
+	}
+	first := send("POST", "/api/v2/instance_groups/", map[string]any{"name": "zz-eeb-first"}, http.StatusCreated)["id"]
+	second := send("POST", "/api/v2/instance_groups/", map[string]any{"name": "zz-eeb-second"}, http.StatusCreated)["id"]
+
+	groups := func(p string) []any {
+		t.Helper()
+		var ids []any
+		for _, g := range send("GET", p+"instance_groups/", nil, http.StatusOK)["results"].([]any) {
+			ids = append(ids, g.(map[string]any)["id"])
+		}
+		return ids
+	}
+	cache := func(build map[string]any) string {
+		t.Helper()
+		var raw *string
+		if err := database.Pool.QueryRow(ctx, `SELECT preferred_instance_groups_cache::text FROM main_unifiedjob WHERE id = $1`, build["id"]).Scan(&raw); err != nil {
+			t.Fatal(err)
+		}
+		if raw == nil {
+			return "NULL"
+		}
+		return *raw
+	}
+
+	if got := groups(path); len(got) != 0 {
+		t.Fatalf("a new builder has groups %v", got)
+	}
+	if got := cache(send("POST", path+"launch/", map[string]any{}, http.StatusCreated)); got != "NULL" {
+		t.Errorf("a build of a builder without groups prefers %s, want NULL", got)
+	}
+	send("POST", path+"instance_groups/", map[string]any{"id": second}, http.StatusNoContent)
+	send("POST", path+"instance_groups/", map[string]any{"id": first}, http.StatusNoContent)
+	if got := groups(path); fmt.Sprint(got) != fmt.Sprint([]any{second, first}) {
+		t.Errorf("groups %v, want [%v %v] in the order added", got, second, first)
+	}
+	if got, want := cache(send("POST", path+"launch/", map[string]any{}, http.StatusCreated)), fmt.Sprintf("[%v, %v]", second, first); got != want {
+		t.Errorf("a build prefers %s, want %s", got, want)
+	}
+	cp := send("POST", path+"copy/", map[string]any{"name": "zz-eeb copy"}, http.StatusCreated)
+	if got := groups(fmt.Sprintf("/api/v2/execution_environment_builders/%v/", cp["id"])); fmt.Sprint(got) != fmt.Sprint([]any{second, first}) {
+		t.Errorf("the copy's groups are %v", got)
+	}
+	send("POST", path+"instance_groups/", map[string]any{"id": second, "disassociate": true}, http.StatusNoContent)
+	if got := groups(path); fmt.Sprint(got) != fmt.Sprint([]any{first}) {
+		t.Errorf("after a disassociate, groups %v", got)
+	}
+	// Deleting a group takes it out of the builder's list.
+	send("DELETE", fmt.Sprintf("/api/v2/instance_groups/%v/", first), nil, http.StatusNoContent)
+	if got := groups(path); len(got) != 0 {
+		t.Errorf("a deleted group is still listed: %v", got)
+	}
+}
+
+// Deleting an organization deletes its builders, with their roles, and is
+// refused while a build of one of them runs, even one started while the
+// builder belonged to another organization.
+func TestEEBuilderOrganizationDelete(t *testing.T) {
+	d, database := newScratchServer(t, "zz-eeb-orgdel")
+	ctx := context.Background()
+	send := func(method, path string, body any, want int) map[string]any {
+		t.Helper()
+		st, resp := d.do(method, path, body)
+		d.expect(st, resp, want, "")
+		out := map[string]any{}
+		_ = json.Unmarshal([]byte(resp), &out)
+		return out
+	}
+	first := send("POST", "/api/v2/organizations/", map[string]any{"name": "zz-eeb-org-first"}, http.StatusCreated)["id"]
+	second := send("POST", "/api/v2/organizations/", map[string]any{"name": "zz-eeb-org-second"}, http.StatusCreated)["id"]
+	project := send("POST", "/api/v2/projects/", map[string]any{"name": "zz-eeb-orgdel-project", "organization": first, "scm_type": "git", "scm_url": "https://example.com/zz.git"}, http.StatusCreated)["id"]
+	if _, err := database.Pool.Exec(ctx, `UPDATE main_project SET execution_environment_files = '["execution-environment.yml"]' WHERE unifiedjobtemplate_ptr_id = $1`, project); err != nil {
+		t.Fatal(err)
+	}
+	b := send("POST", "/api/v2/execution_environment_builders/", map[string]any{"name": "zz-eeb-orgdel", "organization": first, "project": project,
+		"execution_environment_file": "execution-environment.yml", "image": "registry.example.com/zz/ee", "tag": "v1"}, http.StatusCreated)
+	path := fmt.Sprintf("/api/v2/execution_environment_builders/%v/", b["id"])
+	build := send("POST", path+"launch/", map[string]any{}, http.StatusCreated)["id"]
+	if _, err := database.Pool.Exec(ctx, `UPDATE main_unifiedjob SET status = 'running' WHERE id = $1`, build); err != nil {
+		t.Fatal(err)
+	}
+	user := send("POST", "/api/v2/users/", map[string]any{"username": "zz-eeb-orgdel-user", "password": "zz-Password-1"}, http.StatusCreated)["id"]
+	admin := b["summary_fields"].(map[string]any)["object_roles"].(map[string]any)["admin_role"].(map[string]any)["id"]
+	send("POST", fmt.Sprintf("/api/v2/users/%v/roles/", user), map[string]any{"id": admin}, http.StatusNoContent)
+
+	send("PATCH", path, map[string]any{"organization": second}, http.StatusOK)
+	send("DELETE", fmt.Sprintf("/api/v2/organizations/%v/", second), nil, http.StatusConflict)
+	if _, err := database.Pool.Exec(ctx, `UPDATE main_unifiedjob SET status = 'successful' WHERE id = $1`, build); err != nil {
+		t.Fatal(err)
+	}
+	send("DELETE", fmt.Sprintf("/api/v2/organizations/%v/", second), nil, http.StatusNoContent)
+	send("GET", path, nil, http.StatusNotFound)
+	var roles, members int
+	if err := database.Pool.QueryRow(ctx, `SELECT count(*) FROM main_rbac_roles r JOIN django_content_type ct ON ct.id = r.content_type_id
+		WHERE ct.app_label = 'main' AND ct.model = 'executionenvironmentbuilder' AND r.object_id = $1`, b["id"]).Scan(&roles); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Pool.QueryRow(ctx, `SELECT count(*) FROM main_rbac_roles_members WHERE role_id = $1`, admin).Scan(&members); err != nil {
+		t.Fatal(err)
+	}
+	if roles != 0 || members != 0 {
+		t.Errorf("the deleted builder left %d roles and %d memberships", roles, members)
+	}
+}

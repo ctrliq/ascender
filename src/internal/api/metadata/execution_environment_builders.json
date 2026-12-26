@@ -1,0 +1,186 @@
+{
+    "name": "Execution Environment Builder List",
+    "description": "# List Execution Environment Builders:\n\nMake a GET request to this resource to retrieve the list of\nexecution environment builders.\n\n# Create an Execution Environment Builder:\n\nMake a POST request to this resource to create a new\nexecution environment builder.\n",
+    "renders": [
+        "application/json",
+        "text/html"
+    ],
+    "parses": [
+        "application/json"
+    ],
+    "actions": {
+        "POST": {
+            "name": {
+                "type": "string",
+                "required": true,
+                "label": "Name",
+                "max_length": 512,
+                "help_text": "Name of this execution environment builder.",
+                "filterable": true
+            },
+            "description": {
+                "type": "string",
+                "required": false,
+                "label": "Description",
+                "help_text": "Optional description of this execution environment builder.",
+                "filterable": true,
+                "default": ""
+            },
+            "organization": {
+                "type": "id",
+                "required": true,
+                "label": "Organization",
+                "help_text": "The organization used to determine access to this execution environment builder.",
+                "filterable": true
+            },
+            "project": {
+                "type": "id",
+                "required": true,
+                "label": "Project",
+                "help_text": "The project containing the execution environment definition file.",
+                "filterable": true
+            },
+            "execution_environment_file": {
+                "type": "string",
+                "required": true,
+                "label": "Execution environment file",
+                "help_text": "The execution environment definition file, relative to the project root.",
+                "max_length": 1024,
+                "filterable": true
+            },
+            "image": {
+                "type": "string",
+                "required": true,
+                "label": "Image",
+                "help_text": "The image name, including the container registry, to tag and push the build as.",
+                "max_length": 1024,
+                "filterable": true
+            },
+            "tag": {
+                "type": "string",
+                "required": false,
+                "label": "Tag",
+                "help_text": "The image tag to push the build as.",
+                "max_length": 128,
+                "filterable": true,
+                "default": "latest"
+            },
+            "credential": {
+                "type": "id",
+                "required": false,
+                "label": "Credential",
+                "help_text": "The container registry credential used to push the image.",
+                "filterable": true
+            }
+        },
+        "GET": {
+            "id": {
+                "type": "integer",
+                "label": "ID",
+                "help_text": "Database ID for this execution environment.",
+                "filterable": true
+            },
+            "type": {
+                "type": "choice",
+                "label": "Type",
+                "help_text": "Data type for this execution environment builder.",
+                "choices": [
+                    ["execution_environment_builder", "Execution Environment Builder"]
+                ]
+            },
+            "url": {
+                "type": "string",
+                "label": "Url",
+                "help_text": "URL for this execution environment.",
+                "filterable": false
+            },
+            "related": {
+                "type": "object",
+                "label": "Related",
+                "help_text": "Data structure with URLs of related resources.",
+                "filterable": false
+            },
+            "summary_fields": {
+                "type": "object",
+                "label": "Summary fields",
+                "help_text": "Data structure with name/description for related resources.  The output for some objects may be limited for performance reasons.",
+                "filterable": false
+            },
+            "created": {
+                "type": "datetime",
+                "label": "Created",
+                "help_text": "Timestamp when this execution environment was created.",
+                "filterable": true
+            },
+            "modified": {
+                "type": "datetime",
+                "label": "Modified",
+                "help_text": "Timestamp when this execution environment was last modified.",
+                "filterable": true
+            },
+            "name": {
+                "type": "string",
+                "label": "Name",
+                "help_text": "Name of this execution environment builder.",
+                "filterable": true
+            },
+            "description": {
+                "type": "string",
+                "label": "Description",
+                "help_text": "Optional description of this execution environment builder.",
+                "filterable": true
+            },
+            "organization": {
+                "type": "id",
+                "label": "Organization",
+                "help_text": "The organization used to determine access to this execution environment builder.",
+                "filterable": true
+            },
+            "project": {
+                "type": "id",
+                "label": "Project",
+                "help_text": "The project containing the execution environment definition file.",
+                "filterable": true
+            },
+            "execution_environment_file": {
+                "type": "string",
+                "label": "Execution environment file",
+                "help_text": "The execution environment definition file, relative to the project root.",
+                "filterable": true
+            },
+            "image": {
+                "type": "string",
+                "label": "Image",
+                "help_text": "The image name, including the container registry, to tag and push the build as.",
+                "filterable": true
+            },
+            "tag": {
+                "type": "string",
+                "label": "Tag",
+                "help_text": "The image tag to push the build as.",
+                "filterable": true
+            },
+            "credential": {
+                "type": "id",
+                "label": "Credential",
+                "help_text": "The container registry credential used to push the image.",
+                "filterable": true
+            }
+        }
+    },
+    "types": [
+        "execution_environment_builder"
+    ],
+    "search_fields": [
+        "description",
+        "name"
+    ],
+    "related_search_fields": [
+        "credential__search",
+        "organization__search",
+        "project__search",
+        "modified_by__search",
+        "created_by__search"
+    ],
+    "max_page_size": 200
+}

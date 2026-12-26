@@ -22,7 +22,7 @@ var pageScripts = map[string]struct{ markers, needs []string }{
 	"credential-plugins": {markers: []string{"data-credential-form"}},
 	"instances-k8s":      {markers: []string{"data-instance-remove", "data-instance-remove-selected", "data-peer-associate", "data-peer-disassociate"}},
 	"templates": {markers: []string{"data-cancel-job", "data-project-sync", "data-source-sync", "data-cancel-selected", "data-relaunch", "data-launch", "data-output-scroll-container",
-		"data-job-template-form", "data-tag-select", "data-survey-toolbar", "data-survey-question-form", "data-wf-nav", "data-notification-toggle", "data-schedule-prompt"}, needs: []string{"limit-picker"}},
+		"data-job-template-form", "data-ee-build", "data-eeb-form", "data-tag-select", "data-survey-toolbar", "data-survey-question-form", "data-wf-nav", "data-notification-toggle", "data-schedule-prompt"}, needs: []string{"limit-picker"}},
 	"limit-picker":        {markers: []string{"data-limit-field"}},
 	"schedules":           {markers: []string{"data-schedule-toggle", "data-occurrence-toggle", "data-schedule-form"}},
 	"workflow-visualizer": {markers: []string{"data-wf-visualizer", "data-wf-output", "data-workflow-relaunch"}, needs: []string{"templates"}},

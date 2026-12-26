@@ -610,7 +610,7 @@ var activityTypeGroups = []struct {
 	{"Views", [][2]string{{"all", "Dashboard (all activity)"}, {"job", "Jobs"}, {"schedule", "Schedules"}, {"workflow_approval", "Workflow Approvals"}}},
 	{"Resources", [][2]string{{"job_template,workflow_job_template,workflow_job_template_node", "Templates"}, {"credential", "Credentials"}, {"project", "Projects"}, {"inventory", "Inventories"}, {"host", "Hosts"}}},
 	{"Access", [][2]string{{"organization", "Organizations"}, {"user", "Users"}, {"team", "Teams"}}},
-	{"Administration", [][2]string{{"credential_type", "Credential Types"}, {"notification_template", "Notification Templates"}, {"instance", "Instances"}, {"instance_group", "Instance Groups"}, {"o_auth2_application,o_auth2_access_token", "Applications & Tokens"}, {"execution_environment", "Execution Environments"}}},
+	{"Administration", [][2]string{{"credential_type", "Credential Types"}, {"notification_template", "Notification Templates"}, {"instance", "Instances"}, {"instance_group", "Instance Groups"}, {"o_auth2_application,o_auth2_access_token", "Applications & Tokens"}, {"execution_environment", "Execution Environments"}, {"execution_environment_builder", "Execution Environment Builders"}}},
 	{"Settings", [][2]string{{"setting", "Settings"}}},
 }
 

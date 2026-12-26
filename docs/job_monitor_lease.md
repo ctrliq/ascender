@@ -17,9 +17,10 @@ lease, shutdown handling) and `src/internal/tasks/monitor_resume.go`
 
 | Run | Lease |
 |---|---|
-| Job, ad hoc command or inventory update on an execution node | yes |
-| Job, ad hoc command or inventory update in a container group (directly, or behind a mesh node) | yes |
+| Job, ad hoc command, inventory update or execution environment build on an execution node | yes |
+| Job, ad hoc command, inventory update or execution environment build in a container group (directly, or behind a mesh node) | yes |
 | Project update as a `local` work unit (on Kubernetes) | yes, but it is never resumed: on shutdown it is stopped and re-queued |
+| Execution environment build as a `local` work unit (on Kubernetes) | yes |
 | Any run on the `ascender-task`'s own node through the container runtime | no |
 | System jobs (run inside `ascender-task`) and workflow jobs | no |
 
@@ -156,8 +157,8 @@ Other outcomes of the plan:
 - A project update is never resumed: its unit is cancelled and released and
   the update re-queued, or failed if it is an inline sync.
 
-Only jobs, ad hoc commands and inventory updates are resumed
-(`prepareResume`).
+Only jobs, ad hoc commands, inventory updates and execution environment
+builds are resumed (`prepareResume`).
 
 **Reading the output again.** A resumed read builds a new private data
 directory for the worker's artifacts and points `AWX_PRIVATE_DATA_DIR` in

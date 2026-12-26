@@ -44,6 +44,16 @@ func (b *blockRig) source(inventory int64) int64 {
 	return id
 }
 
+// builder adds an execution environment builder.
+func (b *blockRig) builder() int64 {
+	b.n++
+	org := insertRow(b.t, b.db, "main_organization", map[string]any{"name": fmt.Sprintf("zz-block-%d", b.n), "description": "", "max_hosts": 0,
+		"created": time.Now(), "modified": time.Now()})
+	return insertRow(b.t, b.db, "main_executionenvironmentbuilder", map[string]any{"name": fmt.Sprintf("zz-block-%d", b.n), "description": "",
+		"image": "zz/ee", "tag": "latest", "execution_environment_file": "execution-environment.yml", "organization_id": org,
+		"created": time.Now(), "modified": time.Now()})
+}
+
 func (b *blockRig) jobTemplate() int64 {
 	id := b.ujt("main.jobtemplate")
 	insertRow(b.t, b.db, "main_jobtemplate", map[string]any{"unifiedjobtemplate_ptr_id": id, "survey_spec": "{}"})
@@ -60,7 +70,8 @@ func (b *blockRig) task(ctype, status, launchType string, age time.Duration, ujt
 	}
 	id := insertRow(b.t, b.db, "main_unifiedjob", set)
 	table := map[string]string{"main.job": "main_job", "main.adhoccommand": "main_adhoccommand", "main.inventoryupdate": "main_inventoryupdate",
-		"main.projectupdate": "main_projectupdate", "main.systemjob": "main_systemjob", "main.workflowjob": "main_workflowjob"}[ctype]
+		"main.projectupdate": "main_projectupdate", "main.systemjob": "main_systemjob", "main.workflowjob": "main_workflowjob",
+		"main.executionenvironmentbuilderbuild": "main_executionenvironmentbuilderbuild"}[ctype]
 	cols := map[string]any{"unifiedjob_ptr_id": id}
 	switch ctype {
 	case "main.job":
@@ -116,6 +127,7 @@ func TestClaimBlockingRules(t *testing.T) {
 	srcX, srcAllow := b.source(x), b.source(allow)
 	proj := b.project()
 	jt := b.jobTemplate()
+	builderA, builderB := b.builder(), b.builder()
 	old := time.Minute
 
 	for _, c := range []struct {
@@ -221,6 +233,27 @@ func TestClaimBlockingRules(t *testing.T) {
 			func() int64 {
 				return b.task("main.inventoryupdate", "pending", "manual", 0, srcX, map[string]any{"inventory_source_id": srcX, "inventory_id": x})
 			}, true},
+		{"execution environment build blocks a build of its builder",
+			func() int64 {
+				return b.task("main.executionenvironmentbuilderbuild", "running", "manual", old, 0, map[string]any{"execution_environment_builder_id": builderA})
+			},
+			func() int64 {
+				return b.task("main.executionenvironmentbuilderbuild", "pending", "manual", 0, 0, map[string]any{"execution_environment_builder_id": builderA})
+			}, true},
+		{"execution environment build does not block a build of another builder",
+			func() int64 {
+				return b.task("main.executionenvironmentbuilderbuild", "running", "manual", old, 0, map[string]any{"execution_environment_builder_id": builderA})
+			},
+			func() int64 {
+				return b.task("main.executionenvironmentbuilderbuild", "pending", "manual", 0, 0, map[string]any{"execution_environment_builder_id": builderB})
+			}, false},
+		{"project update does not block a build",
+			func() int64 {
+				return b.task("main.projectupdate", "running", "manual", old, proj, map[string]any{"project_id": proj})
+			},
+			func() int64 {
+				return b.task("main.executionenvironmentbuilderbuild", "pending", "manual", 0, 0, map[string]any{"execution_environment_builder_id": builderB})
+			}, false},
 	} {
 		b.reset()
 		c.blocker()

@@ -13,6 +13,7 @@ import (
 // stream names them (sender.__module__ + "." + sender.__name__).
 const (
 	ujtInstanceGroupRel       = "ascender.main.models.ha.UnifiedJobTemplateInstanceGroupMembership"
+	eeBuilderInstanceGroupRel = "ascender.main.models.ha.ExecutionEnvironmentBuilderInstanceGroupMembership"
 	inventoryInstanceGroupRel = "ascender.main.models.ha.InventoryInstanceGroupMembership"
 	scheduleInstanceGroupRel  = "ascender.main.models.ha.ScheduleInstanceGroupMembership"
 	nodeInstanceGroupRel      = "ascender.main.models.ha.WorkflowJobTemplateNodeBaseInstanceGroupMembership"

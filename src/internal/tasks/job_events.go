@@ -39,6 +39,9 @@ type jobEventSink struct {
 	// projectUpdate stores ProjectUpdateEvents: the playbook event rules,
 	// no hosts, and only the host status counts from the stats event.
 	projectUpdate bool
+	// eeBuild stores ExecutionEnvironmentBuilderBuildEvents: with
+	// projectUpdate set too, the project update's rules in their own table.
+	eeBuild bool
 	// observe sees every event as it arrives (RunnerCallback subclasses'
 	// event_handler).
 	observe func(event string, data map[string]any)
@@ -377,6 +380,11 @@ func (s *jobEventSink) flush(final bool) bool {
 	}
 	insert := func(e *sinkEvent) eventInsert {
 		data := e.data
+		if s.eeBuild {
+			return eventInsert{`INSERT INTO main_executionenvironmentbuilderbuildevent (created, modified, event, event_data, failed, changed, uuid, parent_uuid, playbook, play, role, task, counter, stdout, verbosity, start_line, end_line, execution_environment_builder_build_id, job_created)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) ON CONFLICT DO NOTHING RETURNING id`,
+				[]any{e.Created, e.Modified, e.Event, data, e.Failed, e.Changed, e.UUID, e.ParentUUID, e.Playbook, e.Play, e.Role, e.Task, e.Counter, e.Stdout, e.Verbosity, e.StartLine, e.EndLine, e.JobID, e.JobCreated}}
+		}
 		if s.projectUpdate {
 			return eventInsert{`INSERT INTO main_projectupdateevent (created, modified, event, event_data, failed, changed, uuid, playbook, play, role, task, counter, stdout, verbosity, start_line, end_line, project_update_id, job_created)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) ON CONFLICT DO NOTHING RETURNING id`,
@@ -428,6 +436,8 @@ func (s *jobEventSink) flush(final bool) bool {
 	table := "main_jobevent"
 	if s.adHoc {
 		table = "main_adhoccommandevent"
+	} else if s.eeBuild {
+		table = "main_executionenvironmentbuilderbuildevent"
 	} else if s.projectUpdate {
 		table = "main_projectupdateevent"
 	}

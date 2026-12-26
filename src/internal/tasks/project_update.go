@@ -336,7 +336,12 @@ func (r *puRun) galaxyCredentials() ([]*credentialData, error) {
 	if r.project == nil || r.project.OrganizationID == nil {
 		return nil, nil
 	}
-	rows, err := r.d.DB.Pool.Query(r.ctx, `SELECT credential_id FROM main_organizationgalaxycredentialmembership WHERE organization_id = $1 ORDER BY position, id`, *r.project.OrganizationID)
+	return r.d.galaxyCredentials(r.ctx, *r.project.OrganizationID)
+}
+
+// galaxyCredentials are the organization's Galaxy credentials in order.
+func (d *Dispatcher) galaxyCredentials(ctx context.Context, orgID int64) ([]*credentialData, error) {
+	rows, err := d.DB.Pool.Query(ctx, `SELECT credential_id FROM main_organizationgalaxycredentialmembership WHERE organization_id = $1 ORDER BY position, id`, orgID)
 	if err != nil {
 		return nil, err
 	}
@@ -353,7 +358,7 @@ func (r *puRun) galaxyCredentials() ([]*credentialData, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	return r.d.loadCredentials(r.ctx, ids)
+	return d.loadCredentials(ctx, ids)
 }
 
 // fingerprint is _fingerprint: sha256 of json.dumps(sort_keys=True).
@@ -666,7 +671,9 @@ func (r *puRun) finish(status string) error {
 		path := models.ProjectPath(d.Cfg.ProjectsRoot, project.LocalPath)
 		pb, _ := json.Marshal(models.ProjectPlaybooks(path, d.Settings.Bool(ctx, "ASCENDER_SHOW_PLAYBOOK_LINKS")))
 		inv, _ := json.Marshal(models.InventoryFiles(path))
-		_, err := tx.Exec(ctx, `UPDATE main_project SET scm_revision = $2, playbook_files = $3::jsonb, inventory_files = $4::jsonb WHERE unifiedjobtemplate_ptr_id = $1`, project.ID, revision, string(pb), string(inv))
+		eeFiles, _ := json.Marshal(models.ExecutionEnvironmentDefinitions(path))
+		_, err := tx.Exec(ctx, `UPDATE main_project SET scm_revision = $2, playbook_files = $3::jsonb, inventory_files = $4::jsonb, execution_environment_files = $5::jsonb WHERE unifiedjobtemplate_ptr_id = $1`,
+			project.ID, revision, string(pb), string(inv), string(eeFiles))
 		return err
 	})
 }

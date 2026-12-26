@@ -28,14 +28,18 @@ import (
 //     transaction (CREATE INDEX CONCURRENTLY cannot run in one) and a
 //     migration interrupted part-way runs again from the start;
 //   - names its objects ascender_*, so they never meet Django's (a column
-//     added to one of Django's tables aside).
+//     added to one of Django's tables aside, and the tables of a model the
+//     API serves the way it serves Django's, with a content type, an
+//     activity stream link and main_* names: execution environment
+//     builders).
 //
 // A file whose first line is "-- ascender: required" adds what the
 // application cannot run without, columns its queries name. The others run
 // in the background, behind index builds that can take long; EnsureSchema
-// applies these before anything reads the database. So it must be quick
-// whatever the size of the tables, and stand without the migrations before
-// it.
+// applies these before anything reads the database, in one transaction. So
+// it must be quick whatever the size of the tables, and stand without the
+// migrations before it. Its indexes are built in the transaction, not
+// CONCURRENTLY: only on tables it creates itself, which are empty.
 //
 // A file whose first line is "-- ascender: optional" may fail (pg_trgm
 // cannot be created everywhere): it is logged, not recorded, retried at the

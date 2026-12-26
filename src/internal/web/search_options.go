@@ -13,6 +13,7 @@ var searchOptions = map[string][][2]string{
 		{"ad_hoc_command", "Command"},
 		{"system_job", "Management Job"},
 		{"workflow_job", "Workflow Job"},
+		{"execution_environment_builder_build", "Execution Environment Build"},
 	},
 	// JobList's Status.
 	"job_status": {

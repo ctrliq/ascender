@@ -234,6 +234,8 @@ func (d *Dispatcher) eventTable(ctype int64) (string, string) {
 		return "main_projectupdateevent", "project_update_id"
 	case d.CT.ID("main.systemjob"):
 		return "main_systemjobevent", "system_job_id"
+	case d.CT.ID("main.executionenvironmentbuilderbuild"):
+		return "main_executionenvironmentbuilderbuildevent", "execution_environment_builder_build_id"
 	}
 	return "", ""
 }
@@ -397,16 +399,20 @@ func (d *Dispatcher) isInlineSync(j *monitoredJob) bool {
 }
 
 // jobCanRepeat is job_can_repeat: a project or inventory update run again
-// from the start produces the same result; a playbook run partly does not.
+// from the start produces the same result, as does an execution
+// environment build (it pushes the same image again); a playbook run
+// partly does not.
 func (d *Dispatcher) jobCanRepeat(j *monitoredJob) bool {
 	if j.ctype == d.CT.ID("main.projectupdate") {
 		return !d.isInlineSync(j)
 	}
-	return j.ctype == d.CT.ID("main.inventoryupdate")
+	return j.ctype == d.CT.ID("main.inventoryupdate") || j.ctype == d.CT.ID("main.executionenvironmentbuilderbuild")
 }
 
 // jobCanDetach is job_can_detach: a project update's output is never left
-// for another task, since it works under the lock on its project.
+// for another task, since it works under the lock on its project. An
+// execution environment build holds that lock only for its inline sync,
+// before its work starts, and is resumed as a job is.
 func (d *Dispatcher) jobCanDetach(ctype int64) bool {
 	return ctype != d.CT.ID("main.projectupdate")
 }

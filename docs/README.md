@@ -35,7 +35,8 @@ and user guides are the documentation site in `docsite/`, which
   [instance groups on inventory sources](inventory_source_instance_groups.md)
 - [Execution settings of an instance group](instance_group_execution_settings.md)
 - [Container groups](container_groups/README.md)
-- [Execution environments](execution_environments.md)
+- [Execution environments](execution_environments.md) and
+  [execution environment builders](execution_environment_builder.md)
 - [Websockets](websockets.md) and [subsystem metrics](subsystem_metrics.md)
 
 ## Content

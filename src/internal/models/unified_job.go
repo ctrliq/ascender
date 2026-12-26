@@ -63,6 +63,8 @@ func JobTypeForContentType(cts *ContentTypes, ct int64) string {
 		return "workflow_job"
 	case "main.workflowapproval":
 		return "workflow_approval"
+	case "main.executionenvironmentbuilderbuild":
+		return "execution_environment_builder_build"
 	}
 	return "unified_job"
 }
@@ -84,6 +86,8 @@ func JobDetailURL(typ string, id int64) string {
 		return apiURL("workflow_jobs", id)
 	case "workflow_approval":
 		return apiURL("workflow_approvals", id)
+	case "execution_environment_builder_build":
+		return apiURL("builds", id)
 	}
 	return apiURL("unified_jobs", id)
 }

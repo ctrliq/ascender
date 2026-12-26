@@ -58,7 +58,7 @@ Running `LISTEN ascender_websocket;` in `psql` shows the traffic.
 | --- | --- | --- |
 | `jobs-status_changed` | both | A unified job's status changes: `pending` when it is launched (web) or re-queued by the monitor (task), `waiting`, `running` and the finished status (task), `canceled` on a cancel through the API (web). |
 | `workflow_events-<workflow job id>` | both | The same status message for a job a workflow spawned, sent to its workflow job's group. |
-| `job_events-<id>`, `ad_hoc_command_events-<id>`, `project_update_events-<id>`, `inventory_update_events-<id>`, `system_job_events-<id>` | task | Each job event once it is stored. |
+| `job_events-<id>`, `ad_hoc_command_events-<id>`, `project_update_events-<id>`, `inventory_update_events-<id>`, `system_job_events-<id>`, `execution_environment_builder_build_events-<id>` | task | Each job event once it is stored. |
 | `jobs-summary` | task | A job's events are all stored; carries `final_counter`. |
 | `schedules-changed` | both | A schedule is saved through the API, or the scheduler pass in `ascender-task` changes its next run. |
 | `inventories-status_changed` | web | An inventory is marked `pending_deletion`, and again when it is `deleted`. |
@@ -195,6 +195,7 @@ sending a JSON object with an `xrftoken` and a `groups` object:
     "project_update_events": [ids...],
     "inventory_update_events": [ids...],
     "system_job_events": [ids...],
+    "execution_environment_builder_build_events": [ids...],
     "control": ["limit_reached_<user_id>"]
   }
 }
@@ -234,6 +235,7 @@ The event groups are checked per id when subscribing:
 | `project_update_events` | a project update |
 | `inventory_update_events` | an inventory update |
 | `system_job_events` | a system job |
+| `execution_environment_builder_build_events` | an execution environment build |
 
 and the user must be able to see it, which is the same check as the job
 appearing in the user's `/api/v2/unified_jobs/` list. An id that fails is

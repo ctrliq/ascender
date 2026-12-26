@@ -31,7 +31,9 @@ func TestMigrationsParse(t *testing.T) {
 			if strings.HasPrefix(up, "ALTER") && !strings.Contains(up, "IF EXISTS") {
 				t.Fatalf("%s: not idempotent: %q", m.Name, s)
 			}
-			if strings.HasPrefix(up, "CREATE INDEX") && !concurrentIndexRe.MatchString(s) {
+			// A required migration runs in a transaction, and indexes only
+			// the tables it creates.
+			if strings.HasPrefix(up, "CREATE INDEX") && !concurrentIndexRe.MatchString(s) && !m.Required {
 				t.Fatalf("%s: indexes are built CONCURRENTLY: %q", m.Name, s)
 			}
 		}

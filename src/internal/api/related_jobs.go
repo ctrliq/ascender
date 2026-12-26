@@ -21,8 +21,11 @@ const (
 	// Project: its jobs and project updates.
 	projectJobsCond = `id IN (SELECT unifiedjob_ptr_id FROM main_job WHERE project_id = $1
 	UNION ALL SELECT unifiedjob_ptr_id FROM main_projectupdate WHERE project_id = $1)`
-	// Organization: the unified jobs that name it.
-	organizationJobsCond = `organization_id = $1`
+	// Organization: the unified jobs that name it, and the builds of its
+	// execution environment builders (deleted with it), which keep the
+	// organization their builder had when they started.
+	organizationJobsCond = `(organization_id = $1 OR id IN (SELECT b.unifiedjob_ptr_id FROM main_executionenvironmentbuilderbuild b
+	JOIN main_executionenvironmentbuilder eb ON eb.id = b.execution_environment_builder_id WHERE eb.organization_id = $1))`
 	// JobTemplate and WorkflowApprovalTemplate: the jobs made from them.
 	templateJobsCond = `unified_job_template_id = $1`
 	// WorkflowJobTemplate: its workflow jobs.
@@ -36,11 +39,12 @@ const (
 // eventTables are the event table and its parent column of each kind of
 // unified job that has events (get_event_queryset).
 var eventTables = map[string][2]string{
-	"main.job":             {"main_jobevent", "job_id"},
-	"main.inventoryupdate": {"main_inventoryupdateevent", "inventory_update_id"},
-	"main.adhoccommand":    {"main_adhoccommandevent", "ad_hoc_command_id"},
-	"main.projectupdate":   {"main_projectupdateevent", "project_update_id"},
-	"main.systemjob":       {"main_systemjobevent", "system_job_id"},
+	"main.job":                              {"main_jobevent", "job_id"},
+	"main.inventoryupdate":                  {"main_inventoryupdateevent", "inventory_update_id"},
+	"main.adhoccommand":                     {"main_adhoccommandevent", "ad_hoc_command_id"},
+	"main.projectupdate":                    {"main_projectupdateevent", "project_update_id"},
+	"main.systemjob":                        {"main_systemjobevent", "system_job_id"},
+	"main.executionenvironmentbuilderbuild": {"main_executionenvironmentbuilderbuildevent", "execution_environment_builder_build_id"},
 }
 
 // checkRelatedActiveJobs is RelatedJobsPreventDeleteMixin.check_related_active_jobs

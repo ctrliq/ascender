@@ -722,6 +722,8 @@ func (d *Dispatcher) prepareResume(ctx context.Context, j *monitoredJob, taskID 
 		return d.prepareJobResume(ctx, j, taskID)
 	case d.CT.ID("main.inventoryupdate"):
 		return d.prepareInventoryUpdateResume(ctx, j, taskID)
+	case d.CT.ID("main.executionenvironmentbuilderbuild"):
+		return d.prepareEEBuildResume(ctx, j, taskID)
 	}
 	return nil, fmt.Errorf("unified job %d: this task runner does not resume its kind of job", j.id)
 }
@@ -918,3 +920,67 @@ func (d *Dispatcher) prepareInventoryUpdateResume(ctx context.Context, j *monito
 
 // isEOF reports a stream that ended as streams do.
 func isEOF(err error) bool { return err == nil || errors.Is(err, io.EOF) }
+
+// eeBuildResume reads an execution environment build on resume.
+type eeBuildResume struct {
+	resumeBase
+	r    *eeBuildRun
+	sink *jobEventSink
+}
+
+func (x *eeBuildResume) handle(ev runnerEvent) { x.sink.handle(ev) }
+func (x *eeBuildResume) tally() resumeTally    { return x.sink.resumeTally() }
+func (x *eeBuildResume) abandon() {
+	x.sink.abandon()
+	x.cleanup()
+}
+
+func (x *eeBuildResume) finish(status string, artifactsProcessed bool) {
+	r := x.r
+	defer x.cleanup()
+	if err := x.sink.close(); err != nil {
+		r.traceback = "Failed to save job events: " + err.Error()
+	}
+	_, _ = r.d.DB.Pool.Exec(r.ctx, `UPDATE main_unifiedjob SET emitted_events = $2 WHERE id = $1`, r.id, x.sink.count)
+	r.recordAnsibleVersion()
+	finished := time.Now()
+	if t := clampedWrapup(x.sink.wrapupCreated(), r.started); t != nil {
+		finished = *t
+	}
+	if err := r.finishUnified(status, finished, nil, status, nil); err != nil {
+		r.d.Log.Error("resumed execution environment build finish", "id", r.id, "err", err)
+	}
+}
+
+// prepareEEBuildResume is configure_for_resume for an execution
+// environment build on an execution node or in a container group: a
+// private data directory for the artifacts, and the events already saved.
+func (d *Dispatcher) prepareEEBuildResume(ctx context.Context, j *monitoredJob, taskID string) (resumable, error) {
+	build, err := models.GetExecutionEnvironmentBuild(ctx, d.DB.Pool, j.id)
+	if err != nil {
+		return nil, err
+	}
+	uj, err := models.ScanUnifiedJob(d.DB.Pool.QueryRow(ctx, `SELECT `+models.UnifiedJobColumns+` FROM main_unifiedjob uj WHERE uj.id = $1`, j.id))
+	if err != nil {
+		return nil, err
+	}
+	r := &eeBuildRun{baseRun: baseRun{d: d, ctx: ctx, id: j.id, logKey: "execution_environment_builder_build", started: time.Now()}, uj: uj, build: build}
+	if j.started != nil {
+		r.started = *j.started
+	}
+	r.hold = &monitorHold{d: d, jobID: j.id, ctype: j.ctype, owner: taskID, resuming: true, leased: true}
+	pdd, err := d.resumePDD(ctx, j.id)
+	if err != nil {
+		return nil, err
+	}
+	r.pdd = pdd
+	persisted, err := d.persistedCounters(ctx, j)
+	if err != nil {
+		_ = os.RemoveAll(pdd)
+		return nil, err
+	}
+	sink := newJobEventSink(ctx, d, &models.Job{UnifiedJob: models.UnifiedJob{ID: j.id, Created: uj.Created}}, nil, "", nil)
+	sink.projectUpdate, sink.eeBuild = true, true
+	sink.resumeFrom(persisted)
+	return &eeBuildResume{resumeBase: resumeBase{&r.baseRun}, r: r, sink: sink}, nil
+}

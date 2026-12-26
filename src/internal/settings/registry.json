@@ -1152,6 +1152,23 @@
   "required": false
  },
  {
+  "key": "EXECUTION_ENVIRONMENT_BUILDER_CONTAINER_OPTIONS",
+  "type": "list",
+  "label": "Execution Environment Builder Container Options",
+  "help_text": "List of options to pass to podman run for execution environment builds, in addition to the container run options. When empty (the default), builds run with --privileged. Set this to use a tighter set where the container runtime and kernel allow it, example: ['--cap-add=SYS_ADMIN', '--cap-add=MKNOD', '--device=/dev/fuse', '--security-opt=seccomp=unconfined']",
+  "category": "Jobs",
+  "category_slug": "jobs",
+  "defined_in_file": false,
+  "child": {
+   "type": "string",
+   "required": true,
+   "read_only": false
+  },
+  "read_only": false,
+  "default": [],
+  "required": false
+ },
+ {
   "key": "RECEPTOR_RELEASE_WORK",
   "type": "boolean",
   "label": "Release Receptor Work",

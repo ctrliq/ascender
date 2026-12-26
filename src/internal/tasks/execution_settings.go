@@ -15,6 +15,9 @@ type executionSettings struct {
 	runOptions []string
 	showPaths  []string
 	taskEnv    map[string]string
+	// extraRunOptions follow the run options for one run, wherever it
+	// runs (an execution environment build's privileges); not a group's.
+	extraRunOptions []string
 }
 
 // executionSettingsFor reads the settings of group igID; no group follows
@@ -43,12 +46,16 @@ func (d *Dispatcher) executionSettingsFor(ctx context.Context, igID *int64) (es 
 }
 
 // containerRunOptions are the group's podman options, or
-// DEFAULT_CONTAINER_RUN_OPTIONS.
+// DEFAULT_CONTAINER_RUN_OPTIONS, then the run's own extra options.
 func (d *Dispatcher) containerRunOptions(ctx context.Context, es executionSettings) []string {
-	if es.runOptions != nil {
-		return es.runOptions
+	opts := es.runOptions
+	if opts == nil {
+		opts = d.settingStrings(ctx, "DEFAULT_CONTAINER_RUN_OPTIONS")
 	}
-	return d.settingStrings(ctx, "DEFAULT_CONTAINER_RUN_OPTIONS")
+	if len(es.extraRunOptions) == 0 {
+		return opts
+	}
+	return append(append([]string{}, opts...), es.extraRunOptions...)
 }
 
 // isolationShowPaths are the host paths the group's jobs see, or
