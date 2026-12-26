@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -214,6 +215,13 @@ func (s *Server) eeBuilderOptionsAllow(r *http.Request, u *auth.User, method str
 	return err == nil && s.NewSerCtx(r, true).HasRole(b.AdminRoleID)
 }
 
+// imageHasTag reports an image name that ends in a tag or a digest: a
+// colon in its last path component (one before the first slash is a
+// registry's port), or an @.
+func imageHasTag(image string) bool {
+	return strings.Contains(image, "@") || strings.Contains(image[strings.LastIndex(image, "/")+1:], ":")
+}
+
 // imageTagRe is the builder's tag validator.
 var imageTagRe = regexp.MustCompile(`^[\w][\w.-]{0,127}$`)
 
@@ -240,6 +248,9 @@ func (s *Server) eeBuilderFromForm(r *http.Request, f *Form, b *models.Execution
 	image := f.String("image", true, 1024, b.Image)
 	if f.Has("image") && !f.Errs.Has("image") && !containerImageRe.MatchString(image) {
 		f.Errs.Add("image", fmt.Sprintf("The container image name %s is not valid", image))
+	} else if f.Has("image") && !f.Errs.Has("image") && imageHasTag(image) {
+		// The build appends the builder's tag to the image.
+		f.Errs.Add("image", fmt.Sprintf("The container image name %s includes a tag or digest; set the tag in the tag field.", image))
 	} else {
 		b.Image = image
 	}

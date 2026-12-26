@@ -32,6 +32,10 @@ func TestEEBuilderInstanceGroups(t *testing.T) {
 	b := send("POST", "/api/v2/execution_environment_builders/", map[string]any{"name": "zz-eeb", "organization": org, "project": project,
 		"execution_environment_file": "ee/execution-environment.yml", "image": "registry.example.com/zz/ee", "tag": "v1"}, http.StatusCreated)
 	path := fmt.Sprintf("/api/v2/execution_environment_builders/%v/", b["id"])
+	// The tag goes in its own field: the build appends it to the image.
+	if got := fmt.Sprint(send("PATCH", path, map[string]any{"image": "registry.example.com/zz/ee:v2"}, http.StatusBadRequest)["image"]); got != "[The container image name registry.example.com/zz/ee:v2 includes a tag or digest; set the tag in the tag field.]" {
+		t.Errorf("an image with a tag: %s", got)
+	}
 	if got := b["related"].(map[string]any)["instance_groups"]; got != path+"instance_groups/" {
 		t.Errorf("related instance_groups = %v", got)
 	}

@@ -14,7 +14,7 @@ A builder has:
 | `organization`               | Who manages it and who reads it (below). Required; deleting the organization deletes it.      |
 | `project`                    | The project holding the definition. Required; a builder whose project was deleted can't build. |
 | `execution_environment_file` | The definition, relative to the project root: a version 3 `execution-environment.yml`.        |
-| `image`                      | The image to tag and push, registry included, without the tag (`quay.io/my-org/my-ee`).        |
+| `image`                      | The image to tag and push, registry included, without a tag or digest (`quay.io/my-org/my-ee`); one with either is refused. |
 | `tag`                        | The tag to give it, `latest` by default.                                                      |
 | `credential`                 | A Container Registry credential to push with, optional. Deleting it leaves the builder.       |
 
