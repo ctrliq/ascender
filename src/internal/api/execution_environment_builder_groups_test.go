@@ -76,6 +76,13 @@ func TestEEBuilderInstanceGroups(t *testing.T) {
 	if got, want := cache(send("POST", path+"launch/", map[string]any{}, http.StatusCreated)), fmt.Sprintf("[%v, %v]", second, first); got != want {
 		t.Errorf("a build prefers %s, want %s", got, want)
 	}
+	// The build list filters on a build's own fields, as its OPTIONS says.
+	if got := send("GET", fmt.Sprintf("/api/v2/builds/?execution_environment_builder=%v&source_project_update__isnull=true&scm_revision=", b["id"]), nil, http.StatusOK)["count"]; fmt.Sprint(got) != "2" {
+		t.Errorf("builds of the builder: %v, want 2", got)
+	}
+	if got := send("GET", path+"builds/?scm_revision=zz-none", nil, http.StatusOK)["count"]; fmt.Sprint(got) != "0" {
+		t.Errorf("builds of another revision: %v, want 0", got)
+	}
 	cp := send("POST", path+"copy/", map[string]any{"name": "zz-eeb copy"}, http.StatusCreated)
 	if got := groups(fmt.Sprintf("/api/v2/execution_environment_builders/%v/", cp["id"])); fmt.Sprint(got) != fmt.Sprint([]any{second, first}) {
 		t.Errorf("the copy's groups are %v", got)

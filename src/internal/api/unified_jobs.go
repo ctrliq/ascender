@@ -292,7 +292,13 @@ func (s *Server) unifiedJobList(w http.ResponseWriter, r *http.Request) error {
 
 // unifiedJobListWith lists unified jobs of every type with an extra filter.
 func (s *Server) unifiedJobListWith(w http.ResponseWriter, r *http.Request, extra func(q *Query)) error {
-	spec := ListSpec{Model: "UnifiedJob", From: "main_unifiedjob uj", Columns: "uj.id, uj.polymorphic_ctype_id", PK: "uj.id", Fields: unifiedJobListFields, DefaultOrder: []string{"id"}, Access: s.unifiedJobAccess}
+	return s.unifiedJobListFrom(w, r, "main_unifiedjob uj", unifiedJobListFields, extra)
+}
+
+// unifiedJobListFrom is unifiedJobListWith over from, a join of
+// main_unifiedjob uj with a subclass's table, whose fields filter.
+func (s *Server) unifiedJobListFrom(w http.ResponseWriter, r *http.Request, from string, fields *FieldSet, extra func(q *Query)) error {
+	spec := ListSpec{Model: "UnifiedJob", From: from, Columns: "uj.id, uj.polymorphic_ctype_id", PK: "uj.id", Fields: fields, DefaultOrder: []string{"id"}, Access: s.unifiedJobAccess}
 	// UnifiedJobAccess left workflow approvals out of every unified job
 	// list (workflowapproval__isnull=True), for superusers too.
 	approvalCT := s.CT.ID("main.workflowapproval")

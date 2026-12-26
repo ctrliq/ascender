@@ -613,8 +613,8 @@ func (s *Server) eeBuilderBuilds(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	id := b.ID
-	return s.unifiedJobListWith(w, r, func(q *Query) {
-		q.And("uj.id IN (SELECT unifiedjob_ptr_id FROM main_executionenvironmentbuilderbuild WHERE execution_environment_builder_id = " + q.Arg(id) + ")")
+	return s.unifiedJobListFrom(w, r, "main_unifiedjob uj JOIN main_executionenvironmentbuilderbuild eebb ON eebb.unifiedjob_ptr_id = uj.id", eeBuildListFields, func(q *Query) {
+		q.And("eebb.execution_environment_builder_id = " + q.Arg(id))
 	})
 }
 
@@ -663,9 +663,20 @@ var eeBuildObj = &pathObject[*eeBuildRow]{
 	readable: func(c *SerCtx, b *eeBuildRow) bool { return c.HasRole(b.builder.ReadRoleID) },
 }
 
+// eeBuildListFields are the build list's filters: a unified job's, and
+// the build's own (its builder, revision and source project update).
+var eeBuildListFields = func() *FieldSet {
+	fs := unifiedJobListFields.With(map[string]Field{
+		"execution_environment_builder": {SQL: "eebb.execution_environment_builder_id", Kind: KindFK},
+		"scm_revision":                  {SQL: "eebb.scm_revision"},
+		"source_project_update":         {SQL: "eebb.source_project_update_id", Kind: KindFK},
+	})
+	fs.Model = "ExecutionEnvironmentBuilderBuild"
+	return fs
+}()
+
 func (s *Server) eeBuildList(w http.ResponseWriter, r *http.Request) error {
-	ct := s.CT.ID("main.executionenvironmentbuilderbuild")
-	return s.unifiedJobListWith(w, r, func(q *Query) { q.And("uj.polymorphic_ctype_id = " + q.Arg(ct)) })
+	return s.unifiedJobListFrom(w, r, "main_unifiedjob uj JOIN main_executionenvironmentbuilderbuild eebb ON eebb.unifiedjob_ptr_id = uj.id", eeBuildListFields, nil)
 }
 
 func (s *Server) eeBuildDetail(w http.ResponseWriter, r *http.Request) error {
