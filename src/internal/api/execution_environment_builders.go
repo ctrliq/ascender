@@ -875,7 +875,6 @@ func (s *Server) serializeEEBuilds(c *SerCtx, ids []int64, mode eeBuildMode) ([]
 	ctx := c.Ctx()
 	type extra struct {
 		build      models.ExecutionEnvironmentBuild
-		builder    *models.ExecutionEnvironmentBuilder
 		args, cwd  string
 		env, hosts []byte
 		traceback  string
