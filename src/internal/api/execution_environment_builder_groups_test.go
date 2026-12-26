@@ -191,3 +191,39 @@ func TestEEBuilderCreateByOrgAdmin(t *testing.T) {
 	builder["name"], builder["project"] = "zz-eeb-orgadmin-other", other["id"]
 	send("POST", "/api/v2/execution_environment_builders/", builder, http.StatusForbidden)
 }
+
+// A build's events carry the parent each was stored with, which the job
+// output uses to collapse a play or a task.
+func TestEEBuildEventsParent(t *testing.T) {
+	d, database := newScratchServer(t, "zz-eeb-events")
+	ctx := context.Background()
+	send := func(method, path string, body any, want int) map[string]any {
+		t.Helper()
+		st, resp := d.do(method, path, body)
+		d.expect(st, resp, want, "")
+		out := map[string]any{}
+		_ = json.Unmarshal([]byte(resp), &out)
+		return out
+	}
+	org := send("POST", "/api/v2/organizations/", map[string]any{"name": "zz-eeb-events-org"}, http.StatusCreated)["id"]
+	project := send("POST", "/api/v2/projects/", map[string]any{"name": "zz-eeb-events-project", "organization": org, "scm_type": "git", "scm_url": "https://example.com/zz.git"}, http.StatusCreated)["id"]
+	if _, err := database.Pool.Exec(ctx, `UPDATE main_project SET execution_environment_files = '["execution-environment.yml"]' WHERE unifiedjobtemplate_ptr_id = $1`, project); err != nil {
+		t.Fatal(err)
+	}
+	b := send("POST", "/api/v2/execution_environment_builders/", map[string]any{"name": "zz-eeb-events", "organization": org, "project": project,
+		"execution_environment_file": "execution-environment.yml", "image": "registry.example.com/zz/ee", "tag": "v1"}, http.StatusCreated)
+	build := int64(send("POST", fmt.Sprintf("/api/v2/execution_environment_builders/%v/launch/", b["id"]), map[string]any{}, http.StatusCreated)["id"].(float64))
+	const table, col = "main_executionenvironmentbuilderbuildevent", "execution_environment_builder_build_id"
+	scratchEvent(t, d, database, table, col, build, map[string]any{"event": "playbook_on_play_start", "counter": 1, "uuid": "zz-play", "event_data": "{}"})
+	scratchEvent(t, d, database, table, col, build, map[string]any{"event": "playbook_on_task_start", "counter": 2, "uuid": "zz-task", "parent_uuid": "zz-play", "event_data": "{}"})
+	results := send("GET", fmt.Sprintf("/api/v2/builds/%d/events/", build), nil, http.StatusOK)["results"].([]any)
+	if len(results) != 2 {
+		t.Fatalf("%d events, want 2", len(results))
+	}
+	if got := results[1].(map[string]any)["parent_uuid"]; got != "zz-play" {
+		t.Errorf("the task's parent_uuid is %v, want zz-play", got)
+	}
+	if got := send("GET", fmt.Sprintf("/api/v2/builds/%d/events/?parent_uuid=zz-play", build), nil, http.StatusOK)["count"]; fmt.Sprint(got) != "1" {
+		t.Errorf("events under the play: %v, want 1", got)
+	}
+}

@@ -780,7 +780,7 @@ var eeBuildEventFields = &FieldSet{
 	Model: "ExecutionEnvironmentBuilderBuildEvent",
 	Fields: map[string]Field{
 		"id": {SQL: "e.id", Kind: KindInt}, "event": {SQL: "e.event"}, "counter": {SQL: "e.counter", Kind: KindInt}, "stdout": {SQL: "e.stdout"},
-		"failed": {SQL: "e.failed", Kind: KindBool}, "changed": {SQL: "e.changed", Kind: KindBool}, "uuid": {SQL: "e.uuid"}, "playbook": {SQL: "e.playbook"},
+		"failed": {SQL: "e.failed", Kind: KindBool}, "changed": {SQL: "e.changed", Kind: KindBool}, "uuid": {SQL: "e.uuid"}, "parent_uuid": {SQL: "e.parent_uuid"}, "playbook": {SQL: "e.playbook"},
 		"play": {SQL: "e.play"}, "task": {SQL: "e.task"}, "role": {SQL: "e.role"}, "verbosity": {SQL: "e.verbosity", Kind: KindInt},
 		"start_line": {SQL: "e.start_line", Kind: KindInt}, "end_line": {SQL: "e.end_line", Kind: KindInt}, "created": {SQL: "e.created", Kind: KindDateTime},
 		"modified": {SQL: "e.modified", Kind: KindDateTime}, "execution_environment_builder_build": {SQL: "e.execution_environment_builder_build_id", Kind: KindFK},
@@ -795,7 +795,7 @@ func (s *Server) eeBuildEvents(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	spec := ListSpec{Model: "ExecutionEnvironmentBuilderBuildEvent", From: "main_executionenvironmentbuilderbuildevent e", Columns: eventColumns + ", e.execution_environment_builder_build_id",
+	spec := ListSpec{Model: "ExecutionEnvironmentBuilderBuildEvent", From: "main_executionenvironmentbuilderbuildevent e", Columns: eventColumns + ", e.execution_environment_builder_build_id, e.parent_uuid",
 		PK: "e.id", Fields: eeBuildEventFields, DefaultOrder: []string{"id"}}
 	// ?limit= selects the limit paginator, as for the other event lists.
 	if limit := r.URL.Query().Get("limit"); limit != "" {
@@ -813,7 +813,12 @@ func (s *Server) eeBuildEvents(w http.ResponseWriter, r *http.Request) error {
 		q.And("e.execution_environment_builder_build_id = " + q.Arg(b.ID) + " AND e.job_created = " + q.Arg(b.Created))
 	}, func(rows pgx.Rows) (any, error) {
 		var jid int64
-		return scanEvent(rows, &jid)
+		var parent string
+		e, err := scanEvent(rows, &jid, &parent)
+		if e != nil {
+			e.ParentUUID = parent
+		}
+		return e, err
 	})
 	if err != nil {
 		return err
@@ -833,7 +838,9 @@ func (s *Server) eeBuildEvents(w http.ResponseWriter, r *http.Request) error {
 			lvl = t.Level
 		}
 		host, _ := e.EventData["host"].(string)
-		o.Set("event_level", lvl).Set("failed", e.Failed).Set("changed", e.Changed).Set("uuid", e.UUID)
+		// The parent, which a project update event has none of, lets the
+		// output collapse a play or a task.
+		o.Set("event_level", lvl).Set("failed", e.Failed).Set("changed", e.Changed).Set("uuid", e.UUID).Set("parent_uuid", e.ParentUUID)
 		o.Set("host_name", host).Set("playbook", e.Playbook).Set("play", e.Play).Set("task", e.Task).Set("role", e.Role)
 		o.Set("stdout", redact.URIs(e.Stdout)).Set("start_line", e.StartLine).Set("end_line", e.EndLine).Set("verbosity", e.Verbosity)
 		o.Set("execution_environment_builder_build", b.ID)

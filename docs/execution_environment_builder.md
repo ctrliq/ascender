@@ -38,7 +38,9 @@ A builder has:
 
 Builds are also in `/api/v2/unified_jobs/` (type
 `execution_environment_builder_build`), and their events reach the websocket
-group `execution_environment_builder_build_events`.
+group `execution_environment_builder_build_events`. A build's events carry
+their `parent_uuid`, as a job's do (a project update's have none), so the
+output collapses a play or a task.
 
 The definition file must be one the project offers: a source control project
 lists the files named `execution-environment.yml` or `execution-environment.yaml`
