@@ -69,6 +69,8 @@ var backends = map[string]Backend{
 	"onepassword_connect":           onePasswordConnectBackend,
 	"doppler":                       dopplerBackend,
 	"doppler_service_token":         dopplerServiceTokenBackend,
+	"infisical":                     infisicalBackend,
+	"infisical_oidc":                infisicalOIDCBackend,
 }
 
 // Lookup runs the backend of the plugin namespace names.
@@ -107,8 +109,9 @@ func (e *HTTPError) Error() string {
 type Exception struct {
 	Class string
 	Msg   string
-	// Reason is str(ConnectTimeoutError) for a connect timeout, which the
-	// credential test reports instead of the class name.
+	// Reason is what the credential test reports instead of the class
+	// name: str(ConnectTimeoutError) for a connect timeout, or a plugin's
+	// own message.
 	Reason string
 	// awsDetail is "<error code> from <operation>" for a botocore
 	// ClientError.

@@ -9,6 +9,7 @@ leaves `tools/` out of the build context).
 |------|-----|
 | [Bitwarden](bitwarden/README.md) | The `bitwarden_sm` credential plugin (a Secrets Manager emulator) |
 | [Doppler](doppler/README.md) | The `doppler` and `doppler_service_token` credential plugins (a Doppler API emulator) |
+| [Infisical](infisical/README.md) | The `infisical` and `infisical_oidc` credential plugins (a real Infisical) |
 | [NetBox](netbox/README.md) | The `netbox` inventory source |
 | [1Password](onepassword/README.md) | The `onepassword_connect` credential plugin (a Connect emulator, or a real Connect server) |
 

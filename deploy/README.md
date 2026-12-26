@@ -146,7 +146,8 @@ Services to develop integrations against (a NetBox for the `netbox`
 inventory source, a Bitwarden Secrets Manager emulator for the `bitwarden_sm`
 credential plugin, a 1Password Connect emulator for the `onepassword_connect`
 credential plugin, a Doppler emulator for the `doppler` and
-`doppler_service_token` credential plugins) run beside these containers from
+`doppler_service_token` credential plugins, an Infisical for the `infisical`
+and `infisical_oidc` credential plugins) run beside these containers from
 `tools/`, which has its own Makefile and `.env`: see `tools/README.md`.
 
 ## Running the binaries directly

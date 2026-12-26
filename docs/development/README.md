@@ -194,7 +194,7 @@ whose header gives the server image and the `ldapadd` command.
 `tools/` at the top level holds services to develop and test integrations
 against, each run beside the development stack as a compose project of its
 own and driven by `tools/Makefile` (run from `tools/`; `make help` there
-lists the targets). There are four so far:
+lists the targets). There are five so far:
 
 - **NetBox**, for the `netbox` inventory source: a NetBox with an estate to
   sync, and an execution environment that has the `netbox.netbox`
@@ -209,6 +209,10 @@ lists the targets). There are four so far:
   plugins: an emulator of the Doppler API's secret reads and service token
   endpoints, with a service token, a personal token that may make service
   tokens, and secrets to look up.
+- **Infisical**, for the `infisical` and `infisical_oidc` credential
+  plugins: a real Infisical, with a project, secrets to look up, and a
+  machine identity for each way of logging in (a client ID and secret, or a
+  token Ascender signs for the job).
 
 See [the tools' README](../../tools/README.md), which links to each tool's
 own.

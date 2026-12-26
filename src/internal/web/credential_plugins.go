@@ -23,7 +23,7 @@ type pluginInput struct {
 
 // workloadIdentityLookups are the lookups that log in as the job, and
 // workloadIdentityTypes every type the platform signs tokens for.
-var workloadIdentityLookups = map[string]bool{"hashivault_kv_oidc": true, "hashivault_ssh_oidc": true}
+var workloadIdentityLookups = map[string]bool{"hashivault_kv_oidc": true, "hashivault_ssh_oidc": true, "infisical_oidc": true}
 
 func isWorkloadIdentityType(ns string) bool {
 	return workloadIdentityLookups[ns] || ns == "oidc_workload_identity" || ns == "gcp_workload_identity"

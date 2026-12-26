@@ -17,6 +17,7 @@ Users and admins upload machine and cloud credentials so that automation can acc
 - [GitHub App Installation Access Token Lookup](#github-app-installation-access-token-lookup)
 - [HashiCorp Vault Secret Lookup](#hashicorp-vault-secret-lookup) (KV)
 - [HashiCorp Vault Signed SSH](#hashicorp-vault-signed-ssh)
+- [Infisical Secrets Lookup](#infisical-secrets-lookup)
 - [Microsoft Azure Key Vault](#microsoft-azure-key-vault) (KMS)
 - [Thycotic DevOps Secrets Vault](#thycotic-devops-secrets-vault)
 - [Thycotic Secret Server](#thycotic-secret-server)
@@ -44,6 +45,7 @@ Use the Ascender User Interface to configure and use each of the supported 3rd-p
    - [GitHub App Installation Access Token Lookup](#github-app-installation-access-token-lookup)
    - [HashiCorp Vault Secret Lookup](#hashicorp-vault-secret-lookup)
    - [HashiCorp Vault Signed SSH](#hashicorp-vault-signed-ssh)
+   - [Infisical Secrets Lookup](#infisical-secrets-lookup)
    - [Microsoft Azure Key Vault](#microsoft-azure-key-vault)
    - [Thycotic DevOps Secrets Vault](#thycotic-devops-secrets-vault)
    - [Thycotic Secret Server](#thycotic-secret-server)
@@ -90,6 +92,11 @@ Use the Ascender User Interface to configure and use each of the supported 3rd-p
    | | Path to Auth | The path where the authentication method is mounted, for example `approle`. Leave it empty to use the credential's **Path to Auth**. |
    | | Role Name (required) | The name of the Vault role used to sign the key. A role is a collection of SSH settings and parameters stored in Vault, so you can have, for example, a role allowed to get a certificate signed for root and other, less privileged ones. |
    | | Valid Principals | The users or hostnames the certificate should be signed for. Leave it empty to use the role's default. |
+   | *Infisical Secrets Lookup* | Project ID (required) | The ID of the project that holds the secret: the **Project ID** under **Settings** > **General** in the Infisical project. The project's name or slug is not accepted. |
+   | | Environment (required) | The slug of the environment, in the **Slug** column under **Settings** > **Environments** in the Infisical project, for example `dev`, `staging` or `prod`. |
+   | | Secret Path | The folder that holds the secret, for example `/app/database`. Leave it empty for the root of the environment, `/`. |
+   | | Secret Name (required) | The name of the secret, in its exact case, for example `DB_PASSWORD`. |
+   | | Secret Version | Specify a version of the secret, if necessary; otherwise, leave it empty to use the latest version. |
    | *Microsoft Azure Key Vault* | Secret Name (required) | The name of the secret to look up, as it is referenced in the Azure key vault. |
    | | Secret Version | Specify a version of the secret, if necessary; otherwise, leave it empty to use the latest version. |
    | *Thycotic DevOps Secrets Vault* | Secret Path (required) | The path of the secret, for example `/test/secret1`. |
@@ -98,7 +105,7 @@ Use the Ascender User Interface to configure and use each of the supported 3rd-p
    | *Thycotic Secret Server* | Secret ID (required) | The integer ID of the secret. |
    | | Secret Field (required) | The field to extract from the secret. |
 
-   The OIDC variants of the two HashiCorp Vault types (*HashiCorp Vault Secret Lookup (OIDC)* and *HashiCorp Vault Signed SSH (OIDC)*) take the same metadata; their **Path to Auth** is where the JWT authentication method is mounted, for example `jwt`.
+   The OIDC variants of the two HashiCorp Vault types (*HashiCorp Vault Secret Lookup (OIDC)* and *HashiCorp Vault Signed SSH (OIDC)*) take the same metadata; their **Path to Auth** is where the JWT authentication method is mounted, for example `jwt`. *Infisical Secrets Lookup (OIDC)* takes the same metadata as *Infisical Secrets Lookup*.
 
    This example shows the Metadata prompt for HashiVault Secret Lookup.
 
@@ -359,6 +366,46 @@ The **Test** button asks for a job template: the test logs in with a token carry
 ### HashiCorp Vault Signed SSH (OIDC)
 
 Works like **HashiCorp Vault Signed SSH**, logging in to Vault as the job instead of with a stored secret. It takes the same fields as **HashiCorp Vault Secret Lookup (OIDC)** except **API Version**, and the same metadata as **HashiCorp Vault Signed SSH**. See [Workload Identity](/admin-guide/workload-identity).
+
+### Infisical Secrets Lookup
+
+This plugin reads secrets from [Infisical](https://infisical.com/), either Infisical Cloud or an Infisical you host yourself, with or without a license.
+
+Ascender logs in to Infisical as a *machine identity*. Before configuring the lookup, in Infisical:
+
+1. In the project that holds the secrets, go to **Access control** > **Machine identities** and add a machine identity with the **Viewer** role. The role is **No Access** unless you change it. To read several projects with one identity, create it under the organization's **Access control** instead and add it to each project.
+2. On the identity's page, open **Universal Auth** and copy the **Client ID**.
+3. Under **Client secrets**, create a client secret and copy it when it is shown: Infisical shows it only once. Each lookup is one use of it: a client secret created with a **TTL** or a **Max number of uses** has to be replaced in Ascender before it runs out.
+
+When **Infisical Secrets Lookup** is selected for **Credential Type**, provide the following attributes to properly configure your lookup:
+
+- **Infisical URL** (required): `https://app.infisical.com` for Infisical Cloud (US), `https://eu.infisical.com` for its EU region, or the URL of your own Infisical
+- **Client ID** (required): the client ID of the identity's Universal Auth
+- **Client Secret** (required): the client secret
+- **Sub-Organization Slug**: only when the secrets are in a sub-organization of the identity's organization (Infisical Enterprise)
+- **CA Certificate**: the CA certificate used to verify the certificate of your own Infisical, when it is not signed by a publicly trusted authority
+
+When linking a field to the credential, give the **Project ID**, the **Environment** and the **Secret Name**, and the **Secret Path** when the secret is in a folder. Infisical resolves references to other secrets (`${OTHER_SECRET}`) in the value before it is returned.
+
+A lookup that fails reports why, with Infisical's own explanation when it gives one: that the project, environment, folder or secret does not exist, that the identity is not a member of the project or has no access to its secrets, or that the client ID and secret are not valid.
+
+<Hint type="warning">
+
+Give Ascender a machine identity of its own. After three failed logins, Infisical locks an identity's Universal Auth for five minutes (its defaults), for everything that logs in as that identity.
+
+</Hint>
+
+### Infisical Secrets Lookup (OIDC)
+
+Works like **Infisical Secrets Lookup**, but stores no secret to log in to Infisical with: each job logs in as itself, with a short-lived token Ascender signs for it, through the JWT Auth method of a machine identity. Workload identity has to be turned on, and Infisical set up to trust Ascender, as described in [Workload Identity](/admin-guide/workload-identity).
+
+- **Infisical URL** (required): the URL of Infisical. It is also the audience of the token, so it has to match the **Audiences** of the identity's JWT Auth exactly
+- **Identity ID** (required): the ID of the machine identity, shown under **Details** on its page in Infisical
+- **Sub-Organization Slug** and **CA Certificate**: as for **Infisical Secrets Lookup**
+
+The metadata of a lookup is the same as for **Infisical Secrets Lookup**.
+
+The **Test** button asks for a job template: the test logs in with a token carrying the claims of that template, and shows the claims that were sent.
 
 ### Microsoft Azure Key Vault
 

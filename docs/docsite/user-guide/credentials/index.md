@@ -77,7 +77,7 @@ A credential with a set of permissions associated with one organization will rem
 
 The following credential types are supported with Ascender.
 
-The credential types associated with 1Password Connect, AWS Secrets Manager, Bitwarden Secrets Manager, Centrify, CyberArk, Doppler, GitHub App, HashiCorp Vault, Microsoft Azure Key Management System (KMS), and Thycotic are part of the credential plugins capability that allows an external system to look up your secrets information. See the [Secret Management System](../secret-management) section for further detail.
+The credential types associated with 1Password Connect, AWS Secrets Manager, Bitwarden Secrets Manager, Centrify, CyberArk, Doppler, GitHub App, HashiCorp Vault, Infisical, Microsoft Azure Key Management System (KMS), and Thycotic are part of the credential plugins capability that allows an external system to look up your secrets information. See the [Secret Management System](../secret-management) section for further detail.
 
 ### 1Password Connect Server Lookup
 
@@ -412,6 +412,14 @@ This is considered part of the secret management capability. It logs in to Vault
 ### HashiCorp Vault Signed SSH (OIDC)
 
 This is considered part of the secret management capability. It logs in to Vault as the job, with no stored secret. See [HashiCorp Vault Signed SSH (OIDC)](../secret-management#hashicorp-vault-signed-ssh-oidc) for more detail.
+
+### Infisical Secrets Lookup
+
+This is considered part of the secret management capability. See [Infisical Secrets Lookup](../secret-management#infisical-secrets-lookup) for more detail.
+
+### Infisical Secrets Lookup (OIDC)
+
+This is considered part of the secret management capability. See [Infisical Secrets Lookup (OIDC)](../secret-management#infisical-secrets-lookup-oidc) for more detail.
 
 ### Machine
 
