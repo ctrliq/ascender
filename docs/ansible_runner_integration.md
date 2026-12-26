@@ -213,7 +213,9 @@ execution node it also holds the podman parameters (`eeWorkerParams`):
 `container_image`, `process_isolation_executable: podman`,
 `container_options` (`--user=root`, `DEFAULT_CONTAINER_RUN_OPTIONS`,
 `--pull`), `container_auth_data` from the registry credential and
-`container_volume_mounts` from `ASCENDER_ISOLATION_SHOW_PATHS`. The SSH key
+`container_volume_mounts` from `ASCENDER_ISOLATION_SHOW_PATHS`. An instance
+group can set its own run options and paths, here and in the command above
+(see [Execution Settings of an Instance Group](./instance_group_execution_settings.md)). The SSH key
 travels in the zip as `env/ssh_key` and is removed from the local directory
 once the zip is written. The zip is built in a temporary file beside the
 private data directory and removed after the run.

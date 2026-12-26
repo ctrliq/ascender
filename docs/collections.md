@@ -131,7 +131,9 @@ Installed roles and collections are also kept for reuse across project
 revisions in a folder keyed by a SHA-256 of the requirements files, the
 project's `ansible.cfg`, whether roles and collections are enabled, the
 organization's Galaxy credentials (their URLs, and a fingerprint of their
-URLs, auth URLs and tokens), the `GALAXY_TASK_ENV`, `ASCENDER_TASK_ENV` and
+URLs, auth URLs and tokens), the `GALAXY_TASK_ENV`, `ASCENDER_TASK_ENV` (with the
+control plane group's own `task_env`, see
+[Execution Settings of an Instance Group](./instance_group_execution_settings.md)) and
 `GALAXY_IGNORE_CERTS` settings, and the latest refresh (see below):
 
 ```

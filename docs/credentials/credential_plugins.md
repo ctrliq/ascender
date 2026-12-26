@@ -168,6 +168,9 @@ Listing or showing credentials runs no lookup.
 
 Lookups run with the **Extra Environment Variables** setting
 (`ASCENDER_TASK_ENV`, **Settings > Jobs**) laid over the process environment.
+A lookup belongs to no instance group, so a group's own `task_env` does not
+apply to it (see
+[Execution Settings of an Instance Group](../instance_group_execution_settings.md)).
 That is where a lookup takes its proxy (`HTTPS_PROXY`, `HTTP_PROXY`,
 `ALL_PROXY`, `NO_PROXY`) and, for a plugin with no CA certificate of its own,
 its CA bundle (`REQUESTS_CA_BUNDLE` or `CURL_CA_BUNDLE`, which replace the

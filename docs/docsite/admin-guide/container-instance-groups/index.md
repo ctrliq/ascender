@@ -147,6 +147,33 @@ For container groups, using the `max_forks` value is useful given that all jobs 
 
 To set the maximum values for the concurrent jobs and forks in an instance group, see [Create an instance group](/user-guide/instance-groups#create-an-instance-group) in the [Ascender user guides](/user-guide).
 
+### Execution settings per instance group
+
+Three of the **Jobs** settings shape the container a job runs in: **Container Run Options** (`DEFAULT_CONTAINER_RUN_OPTIONS`), **Paths to expose to isolated jobs** (`ASCENDER_ISOLATION_SHOW_PATHS`) and **Extra Environment Variables** (`ASCENDER_TASK_ENV`). They apply to every job, which gets in the way when the execution nodes are not all alike. A common case is podman: newer releases use `pasta` for rootless networking and may not ship `slirp4netns` at all, while the default Container Run Options ask for `slirp4netns`. Changing the global setting for the new nodes breaks the jobs on the old ones.
+
+Each instance group can set its own value for any of the three, under **Execution settings** in the instance group and container group forms or through the API. A group that leaves one unset (`null`, the default) follows the global setting.
+
+- `container_run_options`: A list of options for `podman run`. It replaces the global Container Run Options for the jobs of the group. An empty list passes no options at all. Container groups run their jobs in pods rather than through podman, so they do not take this field; [customize the pod spec](#customize-the-pod-spec) instead.
+- `isolation_show_paths`: A list of paths in the `HOST-DIR[:CONTAINER-DIR[:OPTIONS]]` format. It replaces the global list for the jobs of the group. Container groups mount these paths in their pods only when `ASCENDER_MOUNT_ISOLATED_PATHS_ON_K8S` is enabled, as they do the global list.
+- `task_env`: A dictionary of environment variables. Unlike the other two, it is added on top of the global Extra Environment Variables, and a variable set on the group wins over the global one. A group cannot remove a global variable, only give it another value.
+
+For example, with the execution nodes upgraded to podman 5 in a group of their own:
+
+```text
+PATCH /api/v2/instance_groups/<id>/
+{"container_run_options": ["--network", "pasta"]}
+```
+
+The groups with the older nodes keep the global `slirp4netns` options. Setting `container_run_options` back to `null` makes the group follow the global setting again.
+
+The group a job runs in decides which values it gets, for playbook runs, inventory updates and ad hoc commands alike. Project updates always run on the control plane, so they take the values of the `controlplane` group, including the project sync that a job or an inventory update starts before it runs. Credential lookups use the global Extra Environment Variables only.
+
+<Hint type="note">
+
+These settings become podman flags, host mounts and environment variables on the execution nodes, so only system administrators can change them, even on groups that other users administer. Only system administrators and system auditors can see them, as with the global Jobs settings.
+
+</Hint>
+
 ### Deprovision Instance Groups
 
 Instances are not removed automatically when they go away, since Ascender cannot tell an instance taken offline intentionally from one that failed. To remove an instance from the cluster:

@@ -154,6 +154,33 @@
                 "label": "Pod spec override",
                 "filterable": true
             },
+            "container_run_options": {
+                "type": "json",
+                "label": "Container Run Options",
+                "help_text": "Options passed to podman run for the jobs of this group, used instead of the global Container Run Options. Null uses the global setting, an empty list passes none.",
+                "filterable": false,
+                "child": {
+                    "type": "string"
+                }
+            },
+            "isolation_show_paths": {
+                "type": "json",
+                "label": "Paths to expose to isolated jobs",
+                "help_text": "Paths exposed to the jobs of this group, used instead of the global setting. The supported format is HOST-DIR[:CONTAINER-DIR[:OPTIONS]]. Null uses the global setting, an empty list exposes none.",
+                "filterable": false,
+                "child": {
+                    "type": "string"
+                }
+            },
+            "task_env": {
+                "type": "json",
+                "label": "Extra Environment Variables",
+                "help_text": "Environment variables for the jobs of this group, added on top of the global Extra Environment Variables. A variable set here wins.",
+                "filterable": false,
+                "child": {
+                    "type": "string"
+                }
+            },
             "summary_fields": {
                 "type": "object",
                 "label": "Summary fields",

@@ -133,8 +133,9 @@ group behind a mesh node cannot do this: a pull secret has to exist in that
 cluster already and be named in the override.
 
 With the `ASCENDER_MOUNT_ISOLATED_PATHS_ON_K8S` setting on, the paths of
-`ASCENDER_ISOLATION_SHOW_PATHS` are mounted into the pod as `hostPath`
-volumes. With `ASCENDER_RUNNER_KEEPALIVE_SECONDS` above 0, the worker is
+`ASCENDER_ISOLATION_SHOW_PATHS`, or the group's own `isolation_show_paths`
+(see [Execution Settings of an Instance Group](../instance_group_execution_settings.md)),
+are mounted into the pod as `hostPath` volumes. With `ASCENDER_RUNNER_KEEPALIVE_SECONDS` above 0, the worker is
 given `ANSIBLE_RUNNER_KEEPALIVE_SECONDS` and sends a message that often, to
 keep idle connections open.
 

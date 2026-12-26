@@ -526,12 +526,8 @@ func (r *puRun) writeExtraVars(cred *credentialData) error {
 			galaxyTaskEnv = m
 		}
 	}
-	taskEnv := map[string]any{}
-	if v, ok := d.Settings.Get(ctx, "ASCENDER_TASK_ENV"); ok {
-		if m, ok := v.(map[string]any); ok {
-			taskEnv = m
-		}
-	}
+	// The environment baseEnv gives the update, ansible-galaxy included.
+	taskEnv := d.taskEnv(ctx, r.settings)
 	projectsRoot := strings.TrimRight(d.Cfg.ProjectsRoot, "/")
 	set("projects_root", projectsRoot)
 	set("local_path", filepath.Base(project.LocalPath))

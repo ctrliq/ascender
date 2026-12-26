@@ -48,6 +48,8 @@ type baseRun struct {
 	// localWork: the run is `local` work of this node's own receptor (a
 	// project update on Kubernetes), not a container this process starts.
 	localWork bool
+	// settings are the execution settings of the group whose nodes run it.
+	settings executionSettings
 }
 
 // newBaseRun is the state of a run of unified job id, of model ctype
@@ -212,7 +214,10 @@ func (r *baseRun) placeOnGroup(igID *int64) (string, error) {
 type runSteps struct {
 	// what names the run in log lines ("job", "inventory update").
 	what string
-	// group is the instance group the run is recorded in.
+	// group is the instance group the run is recorded in, and whose
+	// execution settings it takes. A project update's is always the
+	// control plane group, where it runs, even for the sync of a job
+	// recorded in the job's group.
 	group *int64
 	// template is the unified job template marked running, if any.
 	template *int64
@@ -258,6 +263,12 @@ func (r *baseRun) runTask(jobCtx context.Context, s runSteps) error {
 		}
 		execNode = node
 	}
+	settings, err := d.executionSettingsFor(ctx, s.group)
+	if err != nil {
+		r.explain(err.Error())
+		return s.finish("error")
+	}
+	r.settings = settings
 	// The group chosen when the task was claimed stands.
 	if _, err := d.DB.Pool.Exec(ctx, `UPDATE main_unifiedjob SET status = 'running', started = $2, execution_node = $5, controller_node = $3, instance_group_id = COALESCE(instance_group_id, $4),
 		start_args = CASE WHEN $6 THEN '' ELSE start_args END, modified = now() WHERE id = $1`,
@@ -345,7 +356,7 @@ func (r *baseRun) preparePDD(subdirs ...string) (cleanup func(), err error) {
 // --- environment and container -------------------------------------------------
 
 // baseEnv is BaseTask.build_env: the ansible defaults, ASCENDER_TASK_ENV
-// and the private data directory.
+// with the instance group's own variables, and the private data directory.
 func (r *baseRun) baseEnv() map[string]string {
 	d, ctx := r.d, r.ctx
 	env := map[string]string{
@@ -355,12 +366,8 @@ func (r *baseRun) baseEnv() map[string]string {
 		"ANSIBLE_PARAMIKO_RECORD_HOST_KEYS": "False",
 		"ANSIBLE_FACT_CACHE_TIMEOUT":        fmt.Sprint(d.Settings.Int(ctx, "ANSIBLE_FACT_CACHE_TIMEOUT")),
 	}
-	if taskEnv, ok := d.Settings.Get(ctx, "ASCENDER_TASK_ENV"); ok {
-		if m, ok := taskEnv.(map[string]any); ok {
-			for k, v := range m {
-				env[k] = pyStr(v)
-			}
-		}
+	for k, v := range d.taskEnv(ctx, r.settings) {
+		env[k] = pyStr(v)
 	}
 	env["AWX_PRIVATE_DATA_DIR"] = r.pdd
 	return env
@@ -391,7 +398,7 @@ type containerOptions struct {
 	// and its variables are set only then, as for an inventory update,
 	// which ansible-inventory runs without it.
 	optionalCallback bool
-	// mounts are volumes beyond ASCENDER_ISOLATION_SHOW_PATHS.
+	// mounts are volumes beyond the exposed paths (isolationShowPaths).
 	mounts []string
 }
 
@@ -416,10 +423,7 @@ type containerRun struct {
 func (r *baseRun) prepareContainer(jobCtx context.Context, env, safeEnv map[string]string, timeout int64, o containerOptions) (*containerRun, string, error) {
 	d, ctx := r.d, r.ctx
 	rt := d.containerRuntime()
-	opts := []string{"--user=root"}
-	for _, opt := range d.Settings.List(ctx, "DEFAULT_CONTAINER_RUN_OPTIONS") {
-		opts = append(opts, fmt.Sprint(opt))
-	}
+	opts := append([]string{"--user=root"}, d.containerRunOptions(ctx, r.settings)...)
 	opts = filterRuntimeOptions(rt, opts)
 	// The execution environment's registry login, for a local pull: a
 	// file beside the private data directory, never inside it (that is
@@ -471,8 +475,8 @@ func (r *baseRun) prepareContainer(jobCtx context.Context, env, safeEnv map[stri
 		opts = append(opts, "--pull="+r.ee.Pull)
 	}
 	var mounts []string
-	for _, p := range d.Settings.List(ctx, "ASCENDER_ISOLATION_SHOW_PATHS") {
-		mounts = append(mounts, showPathMount(fmt.Sprint(p)))
+	for _, p := range d.isolationShowPaths(ctx, r.settings) {
+		mounts = append(mounts, showPathMount(p))
 	}
 	mounts = append(mounts, o.mounts...)
 	ident := fmt.Sprint(r.id)
@@ -557,9 +561,9 @@ func (r *baseRun) recordStart(cfg *runnerConfig, safeEnv map[string]string) erro
 // or in a pod of its container group.
 func (r *baseRun) runWorker(jobCtx context.Context, kw map[string]any, sshKey string, handler func(runnerEvent)) (podResult, error) {
 	if r.remote != "" {
-		return r.d.runRemote(jobCtx, r.ctx, r.hold, r.remote, r.id, r.ee, r.pdd, kw, sshKey, handler, r.log)
+		return r.d.runRemote(jobCtx, r.ctx, r.hold, r.remote, r.id, r.ee, r.settings, r.pdd, kw, sshKey, handler, r.log)
 	}
-	return r.d.runPod(jobCtx, r.ctx, r.hold, r.cg, r.id, r.ee, r.pdd, kw, sshKey, handler, r.log)
+	return r.d.runPod(jobCtx, r.ctx, r.hold, r.cg, r.id, r.ee, r.settings, r.pdd, kw, sshKey, handler, r.log)
 }
 
 // shutdownRequeue is _handle_signal for a local runner a shutdown stopped:

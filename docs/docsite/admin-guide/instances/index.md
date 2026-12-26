@@ -256,3 +256,5 @@ For RHEL-based machines, this could be due to SELinux that is enabled on the sys
 ```python
 DEFAULT_CONTAINER_RUN_OPTIONS = ['--network', 'slirp4netns:enable_ipv6=true', '--security-opt', 'label=disable']
 ```
+
+To change the options for some of the execution nodes only, set them on their instance group. See [Execution settings per instance group](../container-instance-groups#execution-settings-per-instance-group).

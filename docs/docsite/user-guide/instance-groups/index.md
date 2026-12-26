@@ -35,6 +35,7 @@ To create a new instance group:
    - **Policy instance percentage**: Enter the minimum percentage (0-100) of instances to automatically assign to this group when new instances come online.
    - **Max concurrent jobs**: Specify the maximum number of jobs that can run concurrently on this instance group.
    - **Max forks**: Specify the maximum number of forks that can be consumed across all jobs running on this instance group.
+   - **Execution settings** (system administrators only): Give the group its own container run options, exposed paths or environment variables. See [Execution settings per instance group](/admin-guide/container-instance-groups#execution-settings-per-instance-group) in the [Ascender administration guide](/admin-guide).
 4. Click **Save**.
 
 Once the instance group is successfully created, the **Details** tab of the newly created instance group remains, allowing you to review and edit your instance group information. This is the same screen that opens when the **Edit** (pencil) icon is clicked from the **Instance Groups** list view. You can also edit **Instances** and review **Jobs** associated with this instance group.

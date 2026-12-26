@@ -33,6 +33,7 @@ and user guides are the documentation site in `docsite/`, which
 
 - [Clustering](clustering.md), [capacity](capacity.md) and
   [instance groups on inventory sources](inventory_source_instance_groups.md)
+- [Execution settings of an instance group](instance_group_execution_settings.md)
 - [Container groups](container_groups/README.md)
 - [Execution environments](execution_environments.md)
 - [Websockets](websockets.md) and [subsystem metrics](subsystem_metrics.md)

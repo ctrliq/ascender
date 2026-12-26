@@ -139,6 +139,7 @@
 							</div>
 						{{end}}
 					{{end}}
+					{{if not $cg}}{{template "execution_settings" .Data.execSettings}}{{end}}
 					<div>
 						<dt class="ascender-detail-name ascender-detail--break-word" data-cy="user-date-detail-label" id="user-date-detail">
 							{{t "Created"}}
@@ -163,6 +164,7 @@
 							{{end}}
 						</dd>
 					</div>
+					{{if $cg}}{{template "execution_settings" .Data.execSettings}}{{end}}
 					{{if and $cg (has $g.pod_spec_override)}}
 						{{template "variables_detail" (dict "cy" "container-group-detail-pod-spec-override" "name" "pod_spec_override" "label" (t "Pod spec override") "value" (str $g.pod_spec_override) "help" (t "Custom Kubernetes or OpenShift Pod specification.") "rows" 6)}}
 					{{end}}
@@ -233,4 +235,18 @@
 		{{end}}
 	</div>
 </section>
+{{end}}
+{{define "execution_settings"}}
+{{/* list of .cy .label .help .text (execSettingsDetails) */}}
+{{range .}}
+	<div>
+		<dt class="ascender-detail-name ascender-detail-name--full-width" data-cy="{{.cy}}-label" id="{{.cy}}">
+			{{.label}}
+			{{template "help_button" .help}}
+		</dt>
+		<dd class="ascender-detail-value ascender-detail-value--full-width" data-cy="{{.cy}}-value">
+			<pre class="ascender-execution-settings__value" data-cy="{{.cy}}-lines">{{.text}}</pre>
+		</dd>
+	</div>
+{{end}}
 {{end}}

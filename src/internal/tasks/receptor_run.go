@@ -51,12 +51,13 @@ func (d *Dispatcher) remoteExecutionNode(ctx context.Context, id int64) string {
 var workerMountTypes = map[string]bool{"z": true, "O": true, "ro": true, "rw": true}
 
 // eeWorkerParams is build_execution_environment_params: how the worker
-// runs the execution environment with podman.
-func (d *Dispatcher) eeWorkerParams(ctx context.Context, ee *models.ExecutionEnvironment) (map[string]any, error) {
+// runs the execution environment with podman, by the settings of its
+// instance group.
+func (d *Dispatcher) eeWorkerParams(ctx context.Context, ee *models.ExecutionEnvironment, es executionSettings) (map[string]any, error) {
 	p := map[string]any{"container_image": ee.Image, "process_isolation": true, "process_isolation_executable": "podman"}
 	opts := []any{"--user=root"}
-	for _, o := range d.Settings.List(ctx, "DEFAULT_CONTAINER_RUN_OPTIONS") {
-		opts = append(opts, fmt.Sprint(o))
+	for _, o := range d.containerRunOptions(ctx, es) {
+		opts = append(opts, o)
 	}
 	if ee.CredentialID != nil {
 		creds, err := d.loadCredentials(ctx, []int64{*ee.CredentialID})
@@ -77,10 +78,9 @@ func (d *Dispatcher) eeWorkerParams(ctx context.Context, ee *models.ExecutionEnv
 		opts = append(opts, "--pull="+ee.Pull)
 	}
 	p["container_options"] = opts
-	if paths := d.Settings.List(ctx, "ASCENDER_ISOLATION_SHOW_PATHS"); len(paths) > 0 {
+	if paths := d.isolationShowPaths(ctx, es); len(paths) > 0 {
 		mounts := []any{}
-		for _, raw := range paths {
-			path := fmt.Sprint(raw)
+		for _, path := range paths {
 			parts := strings.Split(path, ":")
 			switch len(parts) {
 			case 3:
@@ -101,14 +101,14 @@ func (d *Dispatcher) eeWorkerParams(ctx context.Context, ee *models.ExecutionEnv
 }
 
 // runRemote runs one task's worker on an execution node.
-func (d *Dispatcher) runRemote(jobCtx, ctx context.Context, hold *monitorHold, node string, jobID int64, ee *models.ExecutionEnvironment, pdd string, kw map[string]any, sshKey string, handler func(runnerEvent), log func(string, ...any)) (podResult, error) {
+func (d *Dispatcher) runRemote(jobCtx, ctx context.Context, hold *monitorHold, node string, jobID int64, ee *models.ExecutionEnvironment, es executionSettings, pdd string, kw map[string]any, sshKey string, handler func(runnerEvent), log func(string, ...any)) (podResult, error) {
 	fail := podResult{runnerResult: runnerResult{Status: "error", RC: -1}}
 	rc, err := d.receptorConfig()
 	if err != nil {
 		return fail, err
 	}
 	ctx = d.withWorkload(ctx, jobID, 0)
-	eeParams, err := d.eeWorkerParams(ctx, ee)
+	eeParams, err := d.eeWorkerParams(ctx, ee, es)
 	if err != nil {
 		return fail, err
 	}
@@ -160,14 +160,14 @@ func (d *Dispatcher) runLocalWork(jobCtx, ctx context.Context, hold *monitorHold
 // a mesh node: that node's receptor makes the pod in its own cluster with
 // its own service account (kubernetes-incluster-auth) from the spec sent
 // as a secret parameter, which receptor sends over TLS only.
-func (d *Dispatcher) runMeshPod(jobCtx, ctx context.Context, hold *monitorHold, cg *containerGroup, jobID int64, ee *models.ExecutionEnvironment, pdd string, kw map[string]any, sshKey string, handler func(runnerEvent), log func(string, ...any)) (podResult, error) {
+func (d *Dispatcher) runMeshPod(jobCtx, ctx context.Context, hold *monitorHold, cg *containerGroup, jobID int64, ee *models.ExecutionEnvironment, es executionSettings, pdd string, kw map[string]any, sshKey string, handler func(runnerEvent), log func(string, ...any)) (podResult, error) {
 	fail := podResult{runnerResult: runnerResult{Status: "error", RC: -1}}
 	rc, err := d.receptorConfig()
 	if err != nil {
 		return fail, err
 	}
 	ctx = d.withWorkload(ctx, jobID, 0)
-	spec, err := d.podDefinition(ctx, cg, jobID, ee, nil)
+	spec, err := d.podDefinition(ctx, cg, jobID, ee, es, nil)
 	if err != nil {
 		return podResult{runnerResult: fail.runnerResult, Explanation: err.Error()}, nil
 	}

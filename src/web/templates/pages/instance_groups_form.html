@@ -52,6 +52,67 @@
 						{{template "form_field" (dict "id" "instance-group-max-concurrent-jobs" "name" "max_concurrent_jobs" "label" (t "Max concurrent jobs") "value" $v.max_concurrent_jobs "type" "number" "min" "0" "help" (t "Maximum number of jobs to run concurrently on this group. Zero means no limit will be enforced.") "errors" (index $e "max_concurrent_jobs"))}}
 						{{template "form_field" (dict "id" "instance-group-max-forks" "name" "max_forks" "label" (t "Max forks") "value" $v.max_forks "type" "number" "min" "0" "help" (t "Maximum number of forks to allow across all jobs running concurrently on this group. Zero means no limit will be enforced.") "errors" (index $e "max_forks"))}}
 					{{end}}
+					{{if .Data.execSettings}}
+						<div class="pf-v6-c-form__group">
+							<div class="pf-v6-c-form__group-label">
+								<span class="pf-v6-c-form__label">
+									<span class="pf-v6-c-form__label-text">
+										{{t "Execution settings"}}
+									</span>
+								</span>
+							</div>
+							<div class="pf-v6-c-form__group-control">
+								<div class="ascender-form-checkbox-layout">
+									{{if not $cg}}
+										<div class="pf-v6-c-check">
+											<input class="pf-v6-c-check__input" type="checkbox" id="instance-group-override-container-run-options" name="override_container_run_options" aria-label="{{t "Override container run options"}}"{{if index $v "override_container_run_options"}} checked{{end}} data-subform-toggle="instance-group-container-run-options-subform">
+											<label class="pf-v6-c-check__label" for="instance-group-override-container-run-options">
+												<span>
+													{{t "Override container run options"}}&nbsp;
+													{{template "help_button" (t "Use these podman run options for the jobs of this group instead of the global Container Run Options, for example when its execution nodes run a podman that needs a different network.")}}
+												</span>
+											</label>
+										</div>
+									{{end}}
+									<div class="pf-v6-c-check">
+										<input class="pf-v6-c-check__input" type="checkbox" id="instance-group-override-isolation-show-paths" name="override_isolation_show_paths" aria-label="{{t "Override paths to expose to isolated jobs"}}"{{if index $v "override_isolation_show_paths"}} checked{{end}} data-subform-toggle="instance-group-isolation-show-paths-subform">
+										<label class="pf-v6-c-check__label" for="instance-group-override-isolation-show-paths">
+											<span>
+												{{t "Override paths to expose to isolated jobs"}}&nbsp;
+												{{template "help_button" (cond $cg (t "Mount these host paths in the pods of this group instead of the global ones. They are only mounted when mounting isolated paths on Kubernetes is enabled.") (t "Expose these paths to the jobs of this group instead of the global ones."))}}
+											</span>
+										</label>
+									</div>
+									<div class="pf-v6-c-check">
+										<input class="pf-v6-c-check__input" type="checkbox" id="instance-group-override-task-env" name="override_task_env" aria-label="{{t "Add environment variables"}}"{{if index $v "override_task_env"}} checked{{end}} data-subform-toggle="instance-group-task-env-subform">
+										<label class="pf-v6-c-check__label" for="instance-group-override-task-env">
+											<span>
+												{{t "Add environment variables"}}&nbsp;
+												{{template "help_button" (t "Set these environment variables for the jobs of this group, on top of the global Extra Environment Variables. A variable set here wins over the global one.")}}
+											</span>
+										</label>
+									</div>
+								</div>
+							</div>
+						</div>
+						{{if not $cg}}
+							<div id="instance-group-container-run-options-subform" class="ascender-sub-form-layout"{{if not (index $v "override_container_run_options")}} hidden{{end}}>
+								<div class="ascender-form-full-width-layout">
+									{{template "json_field" (dict "id" "instance-group-container-run-options" "name" "container_run_options" "label" (t "Container run options") "value" (str $v.container_run_options) "help" (t "JSON list of options passed to podman run, for example [\"--network\", \"pasta\"]. An empty list passes none.") "errors" (index $e "container_run_options"))}}
+								</div>
+							</div>
+						{{end}}
+						<div id="instance-group-isolation-show-paths-subform" class="ascender-sub-form-layout"{{if not (index $v "override_isolation_show_paths")}} hidden{{end}}>
+							<div class="ascender-form-full-width-layout">
+								{{template "json_field" (dict "id" "instance-group-isolation-show-paths" "name" "isolation_show_paths" "label" (t "Paths to expose to isolated jobs") "value" (str $v.isolation_show_paths) "help" (t "JSON list of paths in the format HOST-DIR[:CONTAINER-DIR[:OPTIONS]]. An empty list exposes none.") "errors" (index $e "isolation_show_paths"))}}
+							</div>
+						</div>
+						<div id="instance-group-task-env-subform" class="ascender-sub-form-layout"{{if not (index $v "override_task_env")}} hidden{{end}}>
+							<div class="ascender-form-full-width-layout">
+								{{template "json_field" (dict "id" "instance-group-task-env" "name" "task_env" "label" (t "Environment variables") "value" (str $v.task_env) "help" (t "JSON object of environment variables, for example {example}." "example" "{\"HTTPS_PROXY\": \"proxy.example.com:3128\"}") "errors" (index $e "task_env"))}}
+							</div>
+						</div>
+					{{end}}
 					{{template "form_errors" $e}}
 					{{template "form_actions" (cond (has $g) (printf "/instance_groups/%s%s/details" (cond $cg "container_group/" "") (str $g.id)) "/instance_groups")}}
 				</div>

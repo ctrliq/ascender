@@ -12,7 +12,6 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/ctrliq/ascender/internal/api"
 	"github.com/ctrliq/ascender/internal/models"
 )
 
@@ -126,6 +125,7 @@ func (u *UI) igTab(w http.ResponseWriter, r *http.Request, uc *userContext, id, 
 		if container {
 			p.Data["editor"] = true
 		}
+		p.Data["execSettings"] = execSettingsDetails(p, g)
 	case "instances":
 		if err := u.listPage(r, p, "instance", "/api/v2/instance_groups/"+id+"/instances/", url.Values{"order_by": {"hostname"}}, instanceFilterLabels); err != nil {
 			u.api.Log.ErrorContext(r.Context(), "instance group instances", "err", err)
@@ -272,22 +272,7 @@ func igFormPost(r *http.Request, container bool) (map[string]any, map[string]any
 // carried, as JSON text in its key order; the editor turns it into YAML
 // with js-yaml as jsonToYaml did.
 func (u *UI) defaultPodSpec(r *http.Request) string {
-	res, err := u.apiCall(r, "OPTIONS", "/api/v2/instance_groups/", nil)
-	if err != nil || res.Status != 200 {
-		return "{}"
-	}
-	doc, err := api.DecodeOrdered(string(res.Raw))
-	if err != nil {
-		return "{}"
-	}
-	var cur any = doc
-	for _, k := range []string{"actions", "POST", "pod_spec_override", "default"} {
-		m, ok := cur.(*api.OMap)
-		if !ok {
-			return "{}"
-		}
-		cur, _ = m.Get(k)
-	}
+	cur := u.igPostDefaults(r)["pod_spec_override"]
 	if cur == nil {
 		return "{}"
 	}
@@ -316,7 +301,8 @@ func (u *UI) igFormPage(r *http.Request, uc *userContext, title string, containe
 	p := u.newPage(r, uc, title)
 	p.Nav = navigation(uc, "/instance_groups")
 	p.Data["container"] = container
-	p.Data["editor"] = container
+	p.Data["execSettings"] = uc.User.IsSuperuser
+	p.Data["editor"] = container || uc.User.IsSuperuser
 	return p
 }
 
@@ -332,6 +318,12 @@ func (u *UI) igAdd(w http.ResponseWriter, r *http.Request, uc *userContext) {
 		if container && values["override"] == true && samePodSpec(str(values["pod_spec_override"]), u.defaultPodSpec(r)) {
 			// getPodSpecValue: the unchanged default is not sent.
 			payload["pod_spec_override"] = nil
+		}
+		if uc.User.IsSuperuser {
+			if errs := execSettingsForm(r, p, container, payload, values); len(errs) > 0 {
+				u.renderForm(w, r, p, "instance_groups_form", values, errs)
+				return
+			}
 		}
 		u.submitForm(w, r, p, "instance_groups_form", "POST", "/api/v2/instance_groups/", payload, values, igBase(container)+"{id}/details")
 		return
@@ -350,6 +342,9 @@ func (u *UI) igAdd(w http.ResponseWriter, r *http.Request, uc *userContext) {
 				values["credential"] = map[string]any{"id": str(c["id"]), "name": str(c["name"])}
 			}
 		}
+	}
+	if uc.User.IsSuperuser {
+		u.execSettingsValues(r, nil, values)
 	}
 	p.Data["values"] = values
 	u.render(w, r, "instance_groups_form", p)
@@ -372,6 +367,12 @@ func (u *UI) igEdit(w http.ResponseWriter, r *http.Request, uc *userContext, id 
 	p.Data["ig"] = g
 	if r.Method == http.MethodPost {
 		payload, values := igFormPost(r, container)
+		if uc.User.IsSuperuser {
+			if errs := execSettingsForm(r, p, container, payload, values); len(errs) > 0 {
+				u.renderForm(w, r, p, "instance_groups_form", values, errs)
+				return
+			}
+		}
 		u.submitForm(w, r, p, "instance_groups_form", "PATCH", "/api/v2/instance_groups/"+id+"/", payload, values, igBase(container)+id+"/details")
 		return
 	}
@@ -387,6 +388,9 @@ func (u *UI) igEdit(w http.ResponseWriter, r *http.Request, uc *userContext, id 
 		values["pod_spec_override"] = spec
 		values["credential"] = map[string]any{"id": str(dig(g, "summary_fields", "credential", "id")), "name": str(dig(g, "summary_fields", "credential", "name"))}
 		values["mesh_node"] = map[string]any{"id": str(dig(g, "summary_fields", "mesh_node", "id")), "name": str(dig(g, "summary_fields", "mesh_node", "hostname"))}
+	}
+	if uc.User.IsSuperuser {
+		u.execSettingsValues(r, g, values)
 	}
 	p.Data["values"] = values
 	u.render(w, r, "instance_groups_form", p)
