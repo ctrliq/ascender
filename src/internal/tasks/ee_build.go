@@ -4,14 +4,14 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
-
-	"gopkg.in/yaml.v3"
 
 	"github.com/ctrliq/ascender/internal/models"
 	"github.com/ctrliq/ascender/internal/pyyaml"
@@ -302,8 +302,7 @@ func (r *eeBuildRun) finish(status string) error {
 // names, as they do for a project update. Only that intermediate stage
 // holds the file. An ENV of the tokens themselves would be echoed by
 // buildah into the output; a file is only ever shown as its path. Without
-// Galaxy credentials, or with a definition the playbook will report as
-// wrong, the definition is built as it is.
+// Galaxy credentials the definition is built as it is.
 func (r *eeBuildRun) addGalaxyServers(projectDir string) (string, error) {
 	file := r.builder.ExecutionEnvironmentFile
 	orgID := r.builder.OrganizationID
@@ -317,52 +316,78 @@ func (r *eeBuildRun) addGalaxyServers(projectDir string) (string, error) {
 	if err != nil {
 		return file, err
 	}
-	var doc yaml.Node
-	if err := yaml.Unmarshal(raw, &doc); err != nil || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
-		return file, nil
-	}
-	top := doc.Content[0]
-	buildFiles := mappingValue(top, "additional_build_files")
-	if buildFiles == nil || buildFiles.Kind != yaml.SequenceNode {
-		seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
-		setMappingValue(top, "additional_build_files", seq)
-		buildFiles = seq
-	}
-	entry := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-	setMappingValue(entry, "src", strNode(eeBuildGalaxyConfigName))
-	setMappingValue(entry, "dest", strNode("ascender"))
-	buildFiles.Content = append(buildFiles.Content, entry)
-	steps := mappingValue(top, "additional_build_steps")
-	if steps == nil || steps.Kind != yaml.MappingNode {
-		steps = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-		setMappingValue(top, "additional_build_steps", steps)
-	}
-	galaxy := mappingValue(steps, "prepend_galaxy")
-	switch {
-	case galaxy == nil || (galaxy.Kind == yaml.ScalarNode && galaxy.Tag == "!!null"):
-		galaxy = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
-	case galaxy.Kind == yaml.ScalarNode:
-		galaxy = &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{galaxy}}
-	case galaxy.Kind != yaml.SequenceNode:
-		return file, nil
-	}
-	galaxy.Content = append(galaxy.Content, strNode("ENV ANSIBLE_CONFIG=/build/ascender/"+eeBuildGalaxyConfigName))
-	setMappingValue(steps, "prepend_galaxy", galaxy)
-	var out bytes.Buffer
-	enc := yaml.NewEncoder(&out)
-	enc.SetIndent(2)
-	if err := enc.Encode(&doc); err != nil {
+	out, ok, err := galaxyDefinition(raw)
+	if err != nil || !ok {
 		return file, err
 	}
-	_ = enc.Close()
 	dir := filepath.Dir(defPath)
 	if err := writeJobFile(projectDir, filepath.Join(dir, eeBuildGalaxyConfigName), []byte(r.galaxyConfig(creds)), 0o600); err != nil {
 		return file, err
 	}
-	if err := writeJobFile(projectDir, filepath.Join(dir, eeBuildDefinitionName), out.Bytes(), 0o600); err != nil {
+	if err := writeJobFile(projectDir, filepath.Join(dir, eeBuildDefinitionName), out, 0o600); err != nil {
 		return file, err
 	}
 	return path.Join(path.Dir(file), eeBuildDefinitionName), nil
+}
+
+// galaxyDefinition is raw, a definition, with the Galaxy config file added
+// to its build files and ANSIBLE_CONFIG pointed at it last in its
+// prepend_galaxy steps. It is read as ansible-builder reads it (PyYAML's
+// safe_load: aliases and merge keys followed, a repeated key's last value
+// kept) and written as JSON, which safe_load reads back the same, in the
+// definition's order. ok is false for a definition the playbook will
+// report as wrong, or whose prepend_galaxy is neither a string nor a list,
+// which is built as it is.
+func galaxyDefinition(raw []byte) (out []byte, ok bool, err error) {
+	loaded, err := pyyaml.Load(string(raw))
+	if err != nil {
+		return nil, false, nil
+	}
+	top, isMap := loaded.(*pyyaml.Map)
+	if !isMap {
+		return nil, false, nil
+	}
+	// A value set replaces the one PyYAML kept, the last; the copy's maps
+	// are new, so an alias's other uses keep theirs.
+	top = &pyyaml.Map{Keys: slices.Clone(top.Keys), Vals: slices.Clone(top.Vals)}
+	set := func(m *pyyaml.Map, key string, v any) {
+		for i := len(m.Keys) - 1; i >= 0; i-- {
+			if m.Keys[i] == key {
+				m.Vals[i] = v
+				return
+			}
+		}
+		m.Keys, m.Vals = append(m.Keys, key), append(m.Vals, v)
+	}
+	files, _ := top.Get("additional_build_files")
+	list, _ := files.([]any)
+	set(top, "additional_build_files", append(slices.Clone(list), &pyyaml.Map{Keys: []string{"src", "dest"}, Vals: []any{eeBuildGalaxyConfigName, "ascender"}}))
+	stepsV, _ := top.Get("additional_build_steps")
+	steps, _ := stepsV.(*pyyaml.Map)
+	if steps == nil {
+		steps = &pyyaml.Map{}
+	}
+	steps = &pyyaml.Map{Keys: slices.Clone(steps.Keys), Vals: slices.Clone(steps.Vals)}
+	var galaxy []any
+	switch g, _ := steps.Get("prepend_galaxy"); g := g.(type) {
+	case nil:
+	case string:
+		galaxy = []any{g}
+	case []any:
+		galaxy = slices.Clone(g)
+	default:
+		return nil, false, nil
+	}
+	set(steps, "prepend_galaxy", append(galaxy, "ENV ANSIBLE_CONFIG=/build/ascender/"+eeBuildGalaxyConfigName))
+	set(top, "additional_build_steps", steps)
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(top); err != nil {
+		return nil, false, err
+	}
+	return b.Bytes(), true, nil
 }
 
 // eeBuildContainerProject is where the project copy is in the execution
@@ -524,29 +549,4 @@ func (r *eeBuildRun) galaxyConfig(creds []*credentialData) string {
 		b.WriteString("\n")
 	}
 	return b.String()
-}
-
-func strNode(s string) *yaml.Node {
-	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s}
-}
-
-// mappingValue is the value of key in mapping m, or nil.
-func mappingValue(m *yaml.Node, key string) *yaml.Node {
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		if m.Content[i].Value == key {
-			return m.Content[i+1]
-		}
-	}
-	return nil
-}
-
-// setMappingValue sets key in mapping m, in place or at the end.
-func setMappingValue(m *yaml.Node, key string, v *yaml.Node) {
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		if m.Content[i].Value == key {
-			m.Content[i+1] = v
-			return
-		}
-	}
-	m.Content = append(m.Content, strNode(key), v)
 }

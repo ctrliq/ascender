@@ -115,7 +115,13 @@ carries `ansible-builder` and `buildah`. `src/internal/tasks/ee_build.go`:
    files and points `ANSIBLE_CONFIG` at it in the `prepend_galaxy` step. The
    collections and roles are installed inside the image build, which never
    sees the run's environment; only the intermediate galaxy stage holds the
-   file.
+   file. The definition is read as ansible-builder reads it (PyYAML's rules,
+   `internal/pyyaml`: aliases and merge keys followed, a repeated key's last
+   value kept), so the additions land where ansible-builder looks and keep
+   the build files and steps it already had, and the copy is written as JSON,
+   which reads back the same as YAML, in the definition's order
+   (`galaxyDefinition`). A `prepend_galaxy` that is neither a string nor a
+   list leaves the definition as it is.
 6. Runs the playbook against `localhost`, with the image, tag, definition and
    the registry credential's host, username, password and `verify_ssl` as
    extra vars, all marked `!unsafe`.

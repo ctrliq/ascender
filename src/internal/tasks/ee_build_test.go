@@ -115,7 +115,22 @@ exit 1
 	if cfg := read("project/ee/.ascender_galaxy.cfg"); cfg != "[galaxy]\nserver_list = server0\n\n[galaxy_server.server0]\nurl = https://galaxy.example.com/\ntoken = zz-token\n\n" {
 		t.Errorf("galaxy config:\n%s", cfg)
 	}
-	want := "version: 3\nadditional_build_steps:\n  prepend_galaxy:\n    - RUN true\n    - ENV ANSIBLE_CONFIG=/build/ascender/.ascender_galaxy.cfg\nadditional_build_files:\n  - src: .ascender_galaxy.cfg\n    dest: ascender\n"
+	want := `{
+  "version": 3,
+  "additional_build_steps": {
+    "prepend_galaxy": [
+      "RUN true",
+      "ENV ANSIBLE_CONFIG=/build/ascender/.ascender_galaxy.cfg"
+    ]
+  },
+  "additional_build_files": [
+    {
+      "src": ".ascender_galaxy.cfg",
+      "dest": "ascender"
+    }
+  ]
+}
+`
 	if got := read("project/ee/.ascender-execution-environment.yml"); got != want {
 		t.Errorf("definition:\n%s\nwant:\n%s", got, want)
 	}
