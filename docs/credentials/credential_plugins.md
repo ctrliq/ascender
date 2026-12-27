@@ -330,7 +330,8 @@ App Service and Container Apps (`IDENTITY_ENDPOINT` and `IDENTITY_HEADER`),
 Workload Identity (`AZURE_AUTHORITY_HOST`, `AZURE_TENANT_ID` and
 `AZURE_FEDERATED_TOKEN_FILE`, with `AZURE_CLIENT_ID` when `client` is empty),
 or else the instance metadata service (`AZURE_POD_IDENTITY_AUTHORITY_HOST` or
-169.254.169.254), asked once more after a failure. Service Fabric, Azure Arc,
+169.254.169.254), asked once more after a failure, each attempt
+limited to 10 seconds from connecting to the end of the answer. Service Fabric, Azure Arc,
 Azure Machine Learning and Cloud Shell identities are refused as unsupported.
 The controller's identity is only ever asked for a Key Vault token
 (`https://vault.azure.net/.default`, or the same for the China, US Government

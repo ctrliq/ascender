@@ -510,6 +510,17 @@ func TestAzureKeyVaultManagedIdentity(t *testing.T) {
 		case "flaky":
 			w.WriteHeader(503)
 			return
+		case "stalled":
+			<-r.Context().Done()
+			return
+		case "trickle":
+			// Headers at once, then a body that never ends.
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(200)
+			_, _ = w.Write([]byte(`{"access_token": "`))
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+			return
 		default:
 			writeJSON(w, 400, map[string]any{"error": "invalid_request", "error_description": "Identity not found"})
 			return
@@ -628,6 +639,19 @@ func TestAzureKeyVaultManagedIdentity(t *testing.T) {
 	wantClass(t, "azure imds flaky", err, "ManagedIdentityUnavailable")
 	if n := imdsRequests.Load(); n != 2 {
 		t.Errorf("azure imds requests for a failing endpoint: %d, want 2", n)
+	}
+	// An endpoint that stalls, before its headers or in its body, costs
+	// each attempt its timeout and no more.
+	defer func(d time.Duration) { azureIdentityAttemptTimeout = d }(azureIdentityAttemptTimeout)
+	azureIdentityAttemptTimeout = 300 * time.Millisecond
+	for _, c := range []string{"stalled", "trickle"} {
+		imdsRequests.Store(0)
+		start := time.Now()
+		_, err = lookup(t, "azure_kv", imdsEnv, kw.with("client", c))
+		wantClass(t, "azure imds "+c, err, "ManagedIdentityUnavailable")
+		if n, d := imdsRequests.Load(), time.Since(start); n != 2 || d > 3*time.Second {
+			t.Errorf("azure imds %s: %d requests in %v, want 2 bounded by the attempt timeout", c, n, d)
+		}
 	}
 	// No identity endpoint at all, as on a host outside Azure.
 	_, err = lookup(t, "azure_kv", Env{AllowAzureManagedIdentity: true, TaskEnv: map[string]string{"AZURE_POD_IDENTITY_AUTHORITY_HOST": "http://127.0.0.1:1"}}, kw)

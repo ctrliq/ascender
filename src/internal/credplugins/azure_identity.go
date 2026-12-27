@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 )
 
 // azureManagedIdentityRetries is retry_total=1: the SDK's default of five
@@ -13,6 +14,12 @@ import (
 // test on a host with no identity, and one retry still rides out a transient
 // error from the identity endpoint.
 const azureManagedIdentityRetries = 1
+
+// azureIdentityAttemptTimeout bounds one request to the identity endpoint,
+// from connecting to the end of the body: an endpoint that accepts the
+// connection and then stalls must not hold a lookup, and an API worker with
+// it, for longer. It is a variable for the tests.
+var azureIdentityAttemptTimeout = 10 * time.Second
 
 // azureManagedIdentityLookup is _managed_identity_lookup: the lookup as the
 // controller's Azure identity, ManagedIdentityCredential. The credential's
@@ -191,14 +198,16 @@ func azureIdentityEndpointToken(ctx context.Context, endpoint, apiVersion string
 	// The endpoint is the controller's own, never a user's: no proxy, past
 	// the metadata guard. Nor a redirect: the identity header goes nowhere
 	// else.
-	s, err := directSession(2, 300)
+	s, err := directSession(2, azureIdentityAttemptTimeout.Seconds())
 	if err != nil {
 		return "", unavailable
 	}
 	s.hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	var resp *response
 	for attempt := 0; ; attempt++ {
-		resp, err = s.do(ctx, "GET", u.String(), header, nil)
+		actx, cancel := context.WithTimeout(ctx, azureIdentityAttemptTimeout)
+		resp, err = s.do(actx, "GET", u.String(), header, nil)
+		cancel()
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
