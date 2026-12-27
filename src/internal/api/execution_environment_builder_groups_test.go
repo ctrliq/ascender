@@ -346,3 +346,55 @@ func TestEEBuildFilterByBuilder(t *testing.T) {
 		}
 	}
 }
+
+// role_level keeps the builders on whose role of that name the user holds
+// one, as for any model with roles.
+func TestEEBuilderRoleLevel(t *testing.T) {
+	d, database := newScratchServer(t, "zz-eeb-rolelevel")
+	ctx := context.Background()
+	send := func(method, path string, body any, want int) map[string]any {
+		t.Helper()
+		st, resp := d.do(method, path, body)
+		d.expect(st, resp, want, "")
+		out := map[string]any{}
+		_ = json.Unmarshal([]byte(resp), &out)
+		return out
+	}
+	org := send("POST", "/api/v2/organizations/", map[string]any{"name": "zz-eeb-rl-org"}, http.StatusCreated)["id"]
+	project := send("POST", "/api/v2/projects/", map[string]any{"name": "zz-eeb-rl-project", "organization": org, "scm_type": "git", "scm_url": "https://example.com/zz.git"}, http.StatusCreated)["id"]
+	if _, err := database.Pool.Exec(ctx, `UPDATE main_project SET execution_environment_files = '["execution-environment.yml"]' WHERE unifiedjobtemplate_ptr_id = $1`, project); err != nil {
+		t.Fatal(err)
+	}
+	builder := func(name string) map[string]any {
+		return send("POST", "/api/v2/execution_environment_builders/", map[string]any{"name": name, "organization": org, "project": project,
+			"execution_environment_file": "execution-environment.yml", "image": "registry.example.com/zz/ee", "tag": "v1"}, http.StatusCreated)
+	}
+	admin, read := builder("zz-eeb-rl-admin"), builder("zz-eeb-rl-read")
+	user := send("POST", "/api/v2/users/", map[string]any{"username": "zz-eeb-rl-user", "password": "zz-Password-1"}, http.StatusCreated)["id"]
+	role := func(o map[string]any, n string) any {
+		return o["summary_fields"].(map[string]any)["object_roles"].(map[string]any)[n].(map[string]any)["id"]
+	}
+	send("POST", fmt.Sprintf("/api/v2/users/%v/roles/", user), map[string]any{"id": role(admin, "admin_role")}, http.StatusNoContent)
+	send("POST", fmt.Sprintf("/api/v2/users/%v/roles/", user), map[string]any{"id": role(read, "read_role")}, http.StatusNoContent)
+	superuser := d.user
+	u, err := auth.UserByID(ctx, database.Pool, int64(user.(float64)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.user = u
+	defer func() { d.user = superuser }()
+	names := func(level string) string {
+		t.Helper()
+		var out []string
+		for _, r := range send("GET", "/api/v2/execution_environment_builders/?order_by=name&role_level="+level, nil, http.StatusOK)["results"].([]any) {
+			out = append(out, r.(map[string]any)["name"].(string))
+		}
+		return strings.Join(out, ",")
+	}
+	if got := names("admin_role"); got != "zz-eeb-rl-admin" {
+		t.Errorf("role_level=admin_role: %s", got)
+	}
+	if got := names("read_role"); got != "zz-eeb-rl-admin,zz-eeb-rl-read" {
+		t.Errorf("role_level=read_role: %s", got)
+	}
+}

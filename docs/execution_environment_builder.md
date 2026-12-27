@@ -36,6 +36,10 @@ A builder has:
 | `/api/v2/builds/<id>/cancel/`, `relaunch/`                 | Cancel or rebuild                                    |
 | `/api/v2/builds/<id>/stdout/`, `events/`                   | Its output                                           |
 
+The builder list takes `?role_level=<role>` (`admin_role`, `read_role`), as
+any list of a model with roles does: the builders on whose role of that
+name the user holds one.
+
 A build's filters follow its builder into the builder's own fields
 (`?execution_environment_builder__name__icontains=`, or through the unified
 job list `?executionenvironmentbuilderbuild__execution_environment_builder__name=`),

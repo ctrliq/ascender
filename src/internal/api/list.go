@@ -176,16 +176,17 @@ func (s *Server) AccessibleFilter(q *Query, u *auth.User, pk, ctKey, roleField s
 // and UnifiedJobTemplate's over its subclasses with roles), by the content
 // types their roles are on.
 var roleLevelModels = map[string][]string{
-	"Organization":          {"main.organization"},
-	"Team":                  {"main.team"},
-	"Project":               {"main.project"},
-	"Inventory":             {"main.inventory"},
-	"Credential":            {"main.credential"},
-	"JobTemplate":           {"main.jobtemplate"},
-	"WorkflowJobTemplate":   {"main.workflowjobtemplate"},
-	"InstanceGroup":         {"main.instancegroup"},
-	"CustomInventoryScript": {"main.custominventoryscript"},
-	"UnifiedJobTemplate":    {"main.jobtemplate", "main.project", "main.workflowjobtemplate", "main.workflowapprovaltemplate"},
+	"Organization":                {"main.organization"},
+	"Team":                        {"main.team"},
+	"Project":                     {"main.project"},
+	"Inventory":                   {"main.inventory"},
+	"Credential":                  {"main.credential"},
+	"JobTemplate":                 {"main.jobtemplate"},
+	"WorkflowJobTemplate":         {"main.workflowjobtemplate"},
+	"InstanceGroup":               {"main.instancegroup"},
+	"ExecutionEnvironmentBuilder": {"main.executionenvironmentbuilder"},
+	"CustomInventoryScript":       {"main.custominventoryscript"},
+	"UnifiedJobTemplate":          {"main.jobtemplate", "main.project", "main.workflowjobtemplate", "main.workflowapprovaltemplate"},
 }
 
 // errRoleLevel is FieldLookupBackend's answer to role_level on a list
