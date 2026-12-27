@@ -274,7 +274,8 @@ var unifiedJobListFields = &FieldSet{
 
 // unifiedJobAccess: jobs of readable templates and administered
 // organizations, project updates of readable projects, inventory updates
-// of readable inventories, workflow jobs of readable workflow templates.
+// of readable inventories, workflow jobs of readable workflow templates,
+// builds of readable builders.
 func (s *Server) unifiedJobAccess(q *Query, u *auth.User) {
 	orgs := `SELECT o.id FROM main_organization o JOIN main_rbac_roles_members m ON m.role_id IN (o.admin_role_id, o.auditor_role_id) WHERE m.user_id = ` + q.Arg(u.ID)
 	q.And("(uj.id IN (SELECT j.unifiedjob_ptr_id FROM main_job j WHERE j.job_template_id IN (" + accessibleSQL(q, u.ID, s.CT.ID("main.jobtemplate"), "read_role") + "))" +
@@ -283,7 +284,9 @@ func (s *Server) unifiedJobAccess(q *Query, u *auth.User) {
 		" OR uj.id IN (SELECT wj.unifiedjob_ptr_id FROM main_workflowjob wj WHERE wj.workflow_job_template_id IN (" + accessibleSQL(q, u.ID, s.CT.ID("main.workflowjobtemplate"), "read_role") + ") OR wj.job_template_id IN (" + accessibleSQL(q, u.ID, s.CT.ID("main.jobtemplate"), "read_role") + "))" +
 		" OR uj.id IN (SELECT ah.unifiedjob_ptr_id FROM main_adhoccommand ah WHERE ah.inventory_id IN (" + accessibleSQL(q, u.ID, s.CT.ID("main.inventory"), "read_role") + "))" +
 		" OR uj.id IN (SELECT eb.unifiedjob_ptr_id FROM main_executionenvironmentbuilderbuild eb WHERE eb.execution_environment_builder_id IN (" + accessibleSQL(q, u.ID, s.CT.ID("main.executionenvironmentbuilder"), "read_role") + "))" +
-		" OR uj.organization_id IN (" + orgs + "))")
+		// A build follows its builder's read role alone, as its detail does:
+		// the organization it was launched in may since have lost the builder.
+		" OR (uj.organization_id IN (" + orgs + ") AND uj.polymorphic_ctype_id <> " + q.Arg(s.CT.ID("main.executionenvironmentbuilderbuild")) + "))")
 }
 
 func (s *Server) unifiedJobList(w http.ResponseWriter, r *http.Request) error {

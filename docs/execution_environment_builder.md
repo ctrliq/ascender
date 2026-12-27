@@ -40,7 +40,10 @@ Builds are also in `/api/v2/unified_jobs/` (type
 `execution_environment_builder_build`), and their events reach the websocket
 group `execution_environment_builder_build_events`. A build's events carry
 their `parent_uuid`, as a job's do (a project update's have none), so the
-output collapses a play or a task.
+output collapses a play or a task. There, as everywhere, a build is visible
+only to those who may read its builder: unlike a job, it is not also visible
+to the admins and auditors of the organization it was launched in, which
+the builder may since have left.
 
 The definition file must be one the project offers: a source control project
 lists the files named `execution-environment.yml` or `execution-environment.yaml`

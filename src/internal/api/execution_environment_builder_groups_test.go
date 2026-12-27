@@ -255,3 +255,54 @@ func TestEEBuildEventsParent(t *testing.T) {
 		t.Errorf("events under the play: %v, want 1", got)
 	}
 }
+
+// A build is listed, and so followed over the websocket, only for those who
+// may read its builder: once the builder moves to another organization,
+// the first one's admins see its builds no more, as its detail refuses them.
+func TestEEBuildAccessAfterMove(t *testing.T) {
+	d, database := newScratchServer(t, "zz-eeb-move")
+	ctx := context.Background()
+	send := func(method, path string, body any, want int) map[string]any {
+		t.Helper()
+		st, resp := d.do(method, path, body)
+		d.expect(st, resp, want, "")
+		out := map[string]any{}
+		_ = json.Unmarshal([]byte(resp), &out)
+		return out
+	}
+	first := send("POST", "/api/v2/organizations/", map[string]any{"name": "zz-eeb-move-first"}, http.StatusCreated)
+	second := send("POST", "/api/v2/organizations/", map[string]any{"name": "zz-eeb-move-second"}, http.StatusCreated)["id"]
+	project := send("POST", "/api/v2/projects/", map[string]any{"name": "zz-eeb-move-project", "organization": first["id"], "scm_type": "git", "scm_url": "https://example.com/zz.git"}, http.StatusCreated)["id"]
+	if _, err := database.Pool.Exec(ctx, `UPDATE main_project SET execution_environment_files = '["execution-environment.yml"]' WHERE unifiedjobtemplate_ptr_id = $1`, project); err != nil {
+		t.Fatal(err)
+	}
+	b := send("POST", "/api/v2/execution_environment_builders/", map[string]any{"name": "zz-eeb-move", "organization": first["id"], "project": project,
+		"execution_environment_file": "execution-environment.yml", "image": "registry.example.com/zz/ee", "tag": "v1"}, http.StatusCreated)
+	path := fmt.Sprintf("/api/v2/execution_environment_builders/%v/", b["id"])
+	build := send("POST", path+"launch/", map[string]any{}, http.StatusCreated)["id"]
+	user := send("POST", "/api/v2/users/", map[string]any{"username": "zz-eeb-move-user", "password": "zz-Password-1"}, http.StatusCreated)["id"]
+	orgAdmin := first["summary_fields"].(map[string]any)["object_roles"].(map[string]any)["admin_role"].(map[string]any)["id"]
+	send("POST", fmt.Sprintf("/api/v2/users/%v/roles/", user), map[string]any{"id": orgAdmin}, http.StatusNoContent)
+
+	admin := d.user
+	u, err := auth.UserByID(ctx, database.Pool, int64(user.(float64)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := func() float64 {
+		t.Helper()
+		d.user = u
+		defer func() { d.user = admin }()
+		return send("GET", fmt.Sprintf("/api/v2/unified_jobs/?id=%v", build), nil, http.StatusOK)["count"].(float64)
+	}
+	if n := listed(); n != 1 {
+		t.Fatalf("the organization's admin sees %v of its builder's builds, want 1", n)
+	}
+	send("PATCH", path, map[string]any{"organization": second}, http.StatusOK)
+	if n := listed(); n != 0 {
+		t.Errorf("the first organization's admin still sees %v builds of the moved builder", n)
+	}
+	d.user = u
+	send("GET", fmt.Sprintf("/api/v2/builds/%v/", build), nil, http.StatusForbidden)
+	d.user = admin
+}
