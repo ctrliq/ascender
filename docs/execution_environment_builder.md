@@ -191,4 +191,7 @@ The Execution Environments screen has two tabs: **Execution Environments**
 A builder's page has **Details**, with **Build**, and **Builds**; a build
 opens as a job at `/jobs/build/<id>`. The builder form's definition file
 select lists what the chosen project offers, and its **Instance Groups**
-lookup sets the builder's groups in the order chosen (drag to reorder).
+lookup sets the builder's groups in the order chosen (drag to reorder). The
+lookup offers only the groups the user may use (`role_level=use_role`): the
+builder is saved before its groups are attached, so a group the API refused
+would leave it saved and the form's retry refused as a duplicate name.
