@@ -24,7 +24,9 @@ func TestCheckBuildSources(t *testing.T) {
 		{"requirements outside", "version: 3\ndependencies:\n  python: ../../env/extravars\n", nil, "python requirements file ../../env/extravars"},
 		{"absolute requirements", "version: 3\ndependencies:\n  galaxy: /runner/env/extravars\n", nil, "galaxy requirements file /runner/env/extravars"},
 		{"build file outside", "version: 3\nadditional_build_files:\n  - src: ../../env/*\n    dest: configs\n", nil, "build file ../../env/*"},
-		{"unparsable definition", "version: [3\n", nil, ""},
+		{"unparsable definition", "version: [3\n", nil, "is not valid YAML"},
+		// PyYAML keeps a repeated key's last value; the check reads it so.
+		{"repeated key", "version: 3\nversion: 3\ndependencies:\n  python: ../../env/extravars\n", nil, "python requirements file ../../env/extravars"},
 		// A link's target that reads as inside but goes out through
 		// another link.
 		{"link out through a link", "version: 3\n", map[string]string{"ee/up": "..", "ee/requirements.txt": "up/../env/extravars"}, "link ee/requirements.txt"},

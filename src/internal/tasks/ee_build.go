@@ -14,6 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/ctrliq/ascender/internal/models"
+	"github.com/ctrliq/ascender/internal/pyyaml"
 )
 
 // This file runs an execution environment build
@@ -395,14 +396,16 @@ func checkBuildSources(projectDir, file string) string {
 	if err != nil {
 		return fmt.Sprintf("The execution environment file %s could not be read within the project.", file)
 	}
-	var def struct {
-		Dependencies         map[string]any   `yaml:"dependencies"`
-		AdditionalBuildFiles []map[string]any `yaml:"additional_build_files"`
+	// Read as ansible-builder reads it (PyYAML's safe_load, where a
+	// repeated key keeps its last value), and a definition that cannot be
+	// read so is refused: what it names could not be checked.
+	loaded, err := pyyaml.Load(string(raw))
+	if err != nil {
+		return fmt.Sprintf("The execution environment file %s is not valid YAML: %v", file, err)
 	}
-	// A definition the playbook will report as wrong names nothing to check.
-	if yaml.Unmarshal(raw, &def) != nil {
-		return ""
-	}
+	def, _ := pyyaml.Plain(loaded).(map[string]any)
+	deps, _ := def["dependencies"].(map[string]any)
+	buildFiles, _ := def["additional_build_files"].([]any)
 	// Named files are relative to the definition's directory, as named: not
 	// cleaned, since a link in it changes what a later .. means.
 	dir := path.Dir(file)
@@ -413,13 +416,14 @@ func checkBuildSources(projectDir, file string) string {
 		return ""
 	}
 	for _, key := range []string{"galaxy", "python", "system"} {
-		if v, ok := def.Dependencies[key].(string); ok {
+		if v, ok := deps[key].(string); ok {
 			if msg := named("the "+key+" requirements file", v); msg != "" {
 				return msg
 			}
 		}
 	}
-	for _, f := range def.AdditionalBuildFiles {
+	for _, f := range buildFiles {
+		f, _ := f.(map[string]any)
 		if v, ok := f["src"].(string); ok {
 			if msg := named("the build file", v); msg != "" {
 				return msg
