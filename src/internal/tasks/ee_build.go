@@ -186,6 +186,11 @@ func (r *eeBuildRun) execute(jobCtx context.Context) (status string, err error) 
 	b := r.builder
 	vars := []kv{{"execution_environment_image", b.Image}, {"execution_environment_tag", b.Tag},
 		{"execution_environment_file", b.ExecutionEnvironmentFile}, {"execution_environment_build_file", buildFile}}
+	// Local work shares the receptor's container, and so its buildah
+	// storage, with other builds: keep this one's images to itself.
+	if r.localWork {
+		vars = append(vars, kv{"execution_environment_private_storage", true})
+	}
 	if b.CredentialID != nil {
 		creds, err := d.loadCredentials(ctx, []int64{*b.CredentialID})
 		if err != nil {

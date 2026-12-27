@@ -130,7 +130,15 @@ in `containers/` of its private data directory, beside the project copy
 under Kubernetes builds run side by side in the receptor's container and
 share its HOME. buildah is given the auth file with `--authfile` and the
 `registries.conf` in `CONTAINERS_REGISTRIES_CONF`, so one build's settings
-never reach another's. A credential without **Verify SSL** marks only its own
+never reach another's. Its images, too, are its own: a build that runs in a
+container of its own (a job's, a pod's, an execution node's worker's) leaves
+them in that container's storage, which goes with it, and a build that runs
+as local work of the receptor under Kubernetes, beside other builds, is
+given `execution_environment_private_storage`, so buildah keeps them in
+`containers/storage` and `containers/run` of its private data directory and
+removes them (`buildah rmi --all`) when the build and push are done or have
+failed. Another build of the same image and tag can then never retag the
+image between this build's `bud` and its push. A credential without **Verify SSL** marks only its own
 registry insecure, in the build's `registries.conf` (plain HTTP, or a
 certificate that is not checked): the base image and anything else the
 build pulls from other registries is still verified. buildah is given no

@@ -11,6 +11,12 @@
 #   execution_environment_tag    the tag to give it
 #   registry_credential          host, username, password and verify_ssl of the
 #                                builder's registry credential, when it has one
+#   execution_environment_private_storage
+#                                true when the build shares its container with
+#                                others (local work of the receptor under
+#                                Kubernetes): buildah then keeps its images in
+#                                the build's private data directory, and
+#                                removes them when it is done
 
 - hosts: localhost
   gather_facts: false
@@ -27,6 +33,12 @@
     config_dir: "{{ playbook_dir | dirname }}/containers"
     auth_file: "{{ config_dir }}/auth.json"
     registries_conf: "{{ config_dir }}/registries.conf"
+    # buildah's global options: its storage, the container's own unless the
+    # container is shared, where another build of the same image and tag
+    # could retag it between this build's bud and push.
+    buildah_global: "{{ ['--storage-driver=vfs']
+                        + (['--root', config_dir ~ '/storage', '--runroot', config_dir ~ '/run']
+                           if execution_environment_private_storage | default(false) | bool else []) }}"
     # The registry the credential names, without a scheme or a trailing slash.
     registry_location: "{{ (registry_credential.host | default('')) | regex_replace('^[a-zA-Z][a-zA-Z0-9+.-]*://', '') | regex_replace('/+$', '') }}"
   tasks:
@@ -141,18 +153,31 @@
           - ./context
           - -v3
 
-    - name: Run buildah to build the EE image
-      ansible.builtin.command:
-        argv: "{{ ['buildah', '--storage-driver=vfs', 'bud', '--network=host']
-                  + (['--authfile', auth_file] if registry_credential is defined else [])
-                  + ['--tag', image_reference, './context'] }}"
-      environment:
-        CONTAINERS_REGISTRIES_CONF: "{{ registries_conf }}"
+    - name: Build and push the EE image
+      block:
+        - name: Run buildah to build the EE image
+          ansible.builtin.command:
+            argv: "{{ ['buildah'] + buildah_global + ['bud', '--network=host']
+                      + (['--authfile', auth_file] if registry_credential is defined else [])
+                      + ['--tag', image_reference, './context'] }}"
+          environment:
+            CONTAINERS_REGISTRIES_CONF: "{{ registries_conf }}"
 
-    - name: Push the EE image
-      ansible.builtin.command:
-        argv: "{{ ['buildah', '--storage-driver=vfs', 'push']
-                  + (['--authfile', auth_file] if registry_credential is defined else [])
-                  + [image_reference, 'docker://' ~ image_reference] }}"
-      environment:
-        CONTAINERS_REGISTRIES_CONF: "{{ registries_conf }}"
+        - name: Push the EE image
+          ansible.builtin.command:
+            argv: "{{ ['buildah'] + buildah_global + ['push']
+                      + (['--authfile', auth_file] if registry_credential is defined else [])
+                      + [image_reference, 'docker://' ~ image_reference] }}"
+          environment:
+            CONTAINERS_REGISTRIES_CONF: "{{ registries_conf }}"
+      always:
+        # buildah removes what it stored itself, whatever owners its files
+        # have; the private data directory takes the rest.
+        - name: Remove the build's images
+          ansible.builtin.command:
+            argv: "{{ ['buildah'] + buildah_global + ['rmi', '--all', '--force'] }}"
+          environment:
+            CONTAINERS_REGISTRIES_CONF: "{{ registries_conf }}"
+          failed_when: false
+          changed_when: false
+          when: execution_environment_private_storage | default(false) | bool
