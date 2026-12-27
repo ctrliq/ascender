@@ -198,4 +198,5 @@ select lists what the chosen project offers, and its **Instance Groups**
 lookup sets the builder's groups in the order chosen (drag to reorder). The
 lookup offers only the groups the user may use (`role_level=use_role`): the
 builder is saved before its groups are attached, so a group the API refused
-would leave it saved and the form's retry refused as a duplicate name.
+would leave it saved and the form's retry refused as a duplicate name. Its **Registry credential** lookup likewise offers only the registry
+credentials the user may use, which saving a builder with one requires.
