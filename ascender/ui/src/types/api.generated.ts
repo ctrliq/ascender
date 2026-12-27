@@ -11304,6 +11304,12 @@ export interface components {
        */
       AWS_SECRETS_MANAGER_ALLOW_DEFAULT_CREDENTIALS: boolean;
       /**
+       * Allow Azure Key Vault Lookups Without a Client Secret
+       * @description When enabled, a Microsoft Azure Key Vault lookup saved without a client secret authenticates as an Azure identity of the Ascender controller: its Workload Identity on AKS or its Managed Identity on other Azure hosts. The lookup's Client ID can select any user-assigned identity available to the controller. Every user can create such a lookup and use it in their own credentials and jobs, so enabling this gives all of them those identities' Key Vault permissions. The setting is a single switch: Ascender cannot limit it to some users or some secrets, so scope those identities to only the secrets meant to be shared this way. When disabled, a lookup without a client secret fails without contacting Azure. Lookups with a client secret are not affected.
+       * @default false
+       */
+      AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY: boolean;
+      /**
        * Base URL of the service
        * Format: uri
        * @description This setting is used by services like notifications to render a valid url to the service.
@@ -14561,6 +14567,12 @@ export interface components {
        */
       AWS_SECRETS_MANAGER_ALLOW_DEFAULT_CREDENTIALS: boolean;
       /**
+       * Allow Azure Key Vault Lookups Without a Client Secret
+       * @description When enabled, a Microsoft Azure Key Vault lookup saved without a client secret authenticates as an Azure identity of the Ascender controller: its Workload Identity on AKS or its Managed Identity on other Azure hosts. The lookup's Client ID can select any user-assigned identity available to the controller. Every user can create such a lookup and use it in their own credentials and jobs, so enabling this gives all of them those identities' Key Vault permissions. The setting is a single switch: Ascender cannot limit it to some users or some secrets, so scope those identities to only the secrets meant to be shared this way. When disabled, a lookup without a client secret fails without contacting Azure. Lookups with a client secret are not affected.
+       * @default false
+       */
+      AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY: boolean;
+      /**
        * Base URL of the service
        * Format: uri
        * @description This setting is used by services like notifications to render a valid url to the service.
@@ -16836,6 +16848,12 @@ export interface components {
        * @default false
        */
       AWS_SECRETS_MANAGER_ALLOW_DEFAULT_CREDENTIALS: boolean;
+      /**
+       * Allow Azure Key Vault Lookups Without a Client Secret
+       * @description When enabled, a Microsoft Azure Key Vault lookup saved without a client secret authenticates as an Azure identity of the Ascender controller: its Workload Identity on AKS or its Managed Identity on other Azure hosts. The lookup's Client ID can select any user-assigned identity available to the controller. Every user can create such a lookup and use it in their own credentials and jobs, so enabling this gives all of them those identities' Key Vault permissions. The setting is a single switch: Ascender cannot limit it to some users or some secrets, so scope those identities to only the secrets meant to be shared this way. When disabled, a lookup without a client secret fails without contacting Azure. Lookups with a client secret are not affected.
+       * @default false
+       */
+      AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY: boolean;
       /**
        * Base URL of the service
        * Format: uri
