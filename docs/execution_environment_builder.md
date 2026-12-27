@@ -36,6 +36,11 @@ A builder has:
 | `/api/v2/builds/<id>/cancel/`, `relaunch/`                 | Cancel or rebuild                                    |
 | `/api/v2/builds/<id>/stdout/`, `events/`                   | Its output                                           |
 
+A build's filters follow its builder into the builder's own fields
+(`?execution_environment_builder__name__icontains=`, or through the unified
+job list `?executionenvironmentbuilderbuild__execution_environment_builder__name=`),
+as the builder list's follow its project and organization.
+
 Builds are also in `/api/v2/unified_jobs/` (type
 `execution_environment_builder_build`), and their events reach the websocket
 group `execution_environment_builder_build_events`. A build's events carry

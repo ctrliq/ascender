@@ -306,3 +306,43 @@ func TestEEBuildAccessAfterMove(t *testing.T) {
 	send("GET", fmt.Sprintf("/api/v2/builds/%v/", build), nil, http.StatusForbidden)
 	d.user = admin
 }
+
+// Builds filter on their builder's fields, through the build list and the
+// unified job list alike.
+func TestEEBuildFilterByBuilder(t *testing.T) {
+	d, database := newScratchServer(t, "zz-eeb-filter")
+	ctx := context.Background()
+	send := func(method, path string, body any, want int) map[string]any {
+		t.Helper()
+		st, resp := d.do(method, path, body)
+		d.expect(st, resp, want, "")
+		out := map[string]any{}
+		_ = json.Unmarshal([]byte(resp), &out)
+		return out
+	}
+	org := send("POST", "/api/v2/organizations/", map[string]any{"name": "zz-eeb-filter-org"}, http.StatusCreated)["id"]
+	project := send("POST", "/api/v2/projects/", map[string]any{"name": "zz-eeb-filter-project", "organization": org, "scm_type": "git", "scm_url": "https://example.com/zz.git"}, http.StatusCreated)["id"]
+	if _, err := database.Pool.Exec(ctx, `UPDATE main_project SET execution_environment_files = '["execution-environment.yml"]' WHERE unifiedjobtemplate_ptr_id = $1`, project); err != nil {
+		t.Fatal(err)
+	}
+	b := send("POST", "/api/v2/execution_environment_builders/", map[string]any{"name": "zz-eeb-filter-builder", "organization": org, "project": project,
+		"execution_environment_file": "execution-environment.yml", "image": "registry.example.com/zz/ee", "tag": "v1"}, http.StatusCreated)
+	send("POST", fmt.Sprintf("/api/v2/execution_environment_builders/%v/launch/", b["id"]), map[string]any{}, http.StatusCreated)
+	for _, c := range []struct {
+		query string
+		want  float64
+	}{
+		{"/api/v2/builds/?execution_environment_builder__name__icontains=eeb-filter-builder", 1},
+		{"/api/v2/builds/?execution_environment_builder__name__icontains=zz-no-such", 0},
+		{"/api/v2/builds/?execution_environment_builder__organization__name=zz-eeb-filter-org", 1},
+		{"/api/v2/builds/?execution_environment_builder__project__name=zz-eeb-filter-project", 1},
+		{"/api/v2/unified_jobs/?executionenvironmentbuilderbuild__execution_environment_builder__name__icontains=eeb-filter-builder", 1},
+		{"/api/v2/unified_jobs/?executionenvironmentbuilderbuild__execution_environment_builder__name__icontains=zz-no-such", 0},
+		{fmt.Sprintf("/api/v2/execution_environment_builders/%v/builds/?execution_environment_builder__name=zz-eeb-filter-builder", b["id"]), 1},
+		{"/api/v2/execution_environment_builders/?project__name=zz-eeb-filter-project", 1},
+	} {
+		if n := send("GET", c.query, nil, http.StatusOK)["count"]; n != c.want {
+			t.Errorf("%s: count %v, want %v", c.query, n, c.want)
+		}
+	}
+}

@@ -31,22 +31,40 @@ import (
 // and registry credential too.
 
 // eeBuilderFields are a builder's filterable fields under alias eb.
-var eeBuilderFields = &FieldSet{Model: "ExecutionEnvironmentBuilder", Fields: map[string]Field{
-	"id": {SQL: "eb.id", Kind: KindInt}, "name": {SQL: "eb.name"}, "description": {SQL: "eb.description"},
-	"image": {SQL: "eb.image"}, "tag": {SQL: "eb.tag"}, "execution_environment_file": {SQL: "eb.execution_environment_file"},
-	"created": {SQL: "eb.created", Kind: KindDateTime}, "modified": {SQL: "eb.modified", Kind: KindDateTime},
-	"organization": {SQL: "eb.organization_id", Kind: KindFK, Rel: &Relation{Alias: "ebo", Join: "LEFT JOIN main_organization ebo ON ebo.id = eb.organization_id", Target: func() *FieldSet { return orgFieldsAlias("ebo") }}},
-	"credential":   {SQL: "eb.credential_id", Kind: KindFK, Rel: &Relation{Alias: "ebc", Join: "LEFT JOIN main_credential ebc ON ebc.id = eb.credential_id", Target: func() *FieldSet { return credentialFieldsAlias("ebc") }}},
-	"project":      {SQL: "eb.project_id", Kind: KindFK, Rel: &Relation{Alias: "ebp", Join: "LEFT JOIN main_unifiedjobtemplate ebp ON ebp.id = eb.project_id", Target: func() *FieldSet { return namedFieldsAlias("ebp", "project") }}},
-	"created_by":   {SQL: "eb.created_by_id", Kind: KindFK, Rel: &Relation{Alias: "ebcb", Join: "LEFT JOIN auth_user ebcb ON ebcb.id = eb.created_by_id", Target: func() *FieldSet { return userFieldsAlias("ebcb") }}},
-	"modified_by":  {SQL: "eb.modified_by_id", Kind: KindFK, Rel: &Relation{Alias: "ebmb", Join: "LEFT JOIN auth_user ebmb ON ebmb.id = eb.modified_by_id", Target: func() *FieldSet { return userFieldsAlias("ebmb") }}},
-}, SearchFields: []string{"name", "description"}}
+var eeBuilderFields = eeBuilderFieldsAlias("eb")
+
+// eeBuilderFieldsAlias are a builder's filterable fields under alias a,
+// its relations' joins under aliases that start with a: a build's
+// filters follow its builder with them.
+func eeBuilderFieldsAlias(a string) *FieldSet {
+	join := func(alias, table, col string) string {
+		return "LEFT JOIN " + table + " " + alias + " ON " + alias + ".id = " + a + "." + col
+	}
+	return &FieldSet{Model: "ExecutionEnvironmentBuilder", Fields: map[string]Field{
+		"id": {SQL: a + ".id", Kind: KindInt}, "name": {SQL: a + ".name"}, "description": {SQL: a + ".description"},
+		"image": {SQL: a + ".image"}, "tag": {SQL: a + ".tag"}, "execution_environment_file": {SQL: a + ".execution_environment_file"},
+		"created": {SQL: a + ".created", Kind: KindDateTime}, "modified": {SQL: a + ".modified", Kind: KindDateTime},
+		"organization": {SQL: a + ".organization_id", Kind: KindFK, Rel: &Relation{Alias: a + "o", Join: join(a+"o", "main_organization", "organization_id"), Target: func() *FieldSet { return orgFieldsAlias(a + "o") }}},
+		"credential":   {SQL: a + ".credential_id", Kind: KindFK, Rel: &Relation{Alias: a + "c", Join: join(a+"c", "main_credential", "credential_id"), Target: func() *FieldSet { return credentialFieldsAlias(a + "c") }}},
+		"project":      {SQL: a + ".project_id", Kind: KindFK, Rel: &Relation{Alias: a + "p", Join: join(a+"p", "main_unifiedjobtemplate", "project_id"), Target: func() *FieldSet { return namedFieldsAlias(a+"p", "project") }}},
+		"created_by":   {SQL: a + ".created_by_id", Kind: KindFK, Rel: &Relation{Alias: a + "cb", Join: join(a+"cb", "auth_user", "created_by_id"), Target: func() *FieldSet { return userFieldsAlias(a + "cb") }}},
+		"modified_by":  {SQL: a + ".modified_by_id", Kind: KindFK, Rel: &Relation{Alias: a + "mb", Join: join(a+"mb", "auth_user", "modified_by_id"), Target: func() *FieldSet { return userFieldsAlias(a + "mb") }}},
+	}, SearchFields: []string{"name", "description"}}
+}
+
+// eeBuildBuilderField is a build's builder, its column b's, followed into
+// the builder's fields under alias b+"b".
+func eeBuildBuilderField(b string) Field {
+	return Field{SQL: b + ".execution_environment_builder_id", Kind: KindFK, Rel: &Relation{Alias: b + "b",
+		Join:   "LEFT JOIN main_executionenvironmentbuilder " + b + "b ON " + b + "b.id = " + b + ".execution_environment_builder_id",
+		Target: func() *FieldSet { return eeBuilderFieldsAlias(b + "b") }}}
+}
 
 // eeBuildFieldsAlias are a build's fields under the given aliases.
 func eeBuildFieldsAlias(uj, b string) *FieldSet {
 	f := unifiedJobFieldsAlias(uj).Fields
 	f["scm_revision"] = Field{SQL: b + ".scm_revision"}
-	f["execution_environment_builder"] = Field{SQL: b + ".execution_environment_builder_id", Kind: KindFK}
+	f["execution_environment_builder"] = eeBuildBuilderField(b)
 	f["source_project_update"] = Field{SQL: b + ".source_project_update_id", Kind: KindFK}
 	return &FieldSet{Model: "ExecutionEnvironmentBuilderBuild", Fields: f, SearchFields: []string{"description", "name"}}
 }
@@ -659,7 +677,7 @@ var eeBuildObj = &pathObject[*eeBuildRow]{
 // the build's own (its builder, revision and source project update).
 var eeBuildListFields = func() *FieldSet {
 	fs := unifiedJobListFields.With(map[string]Field{
-		"execution_environment_builder": {SQL: "eebb.execution_environment_builder_id", Kind: KindFK},
+		"execution_environment_builder": eeBuildBuilderField("eebb"),
 		"scm_revision":                  {SQL: "eebb.scm_revision"},
 		"source_project_update":         {SQL: "eebb.source_project_update_id", Kind: KindFK},
 	})
