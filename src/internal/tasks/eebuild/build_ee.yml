@@ -19,7 +19,12 @@
   vars:
     image_reference: "{{ execution_environment_image }}:{{ execution_environment_tag }}"
     tls_verify: "{{ registry_credential.verify_ssl | default(true) | bool }}"
-    auth_file: "{{ lookup('env', 'HOME') }}/.config/containers/auth.json"
+    # The build's own container configuration, in its private data directory
+    # beside the project copy, which goes with it: under Kubernetes builds
+    # run side by side in one container and share its HOME. Outside the
+    # project, so no definition can name it as a build file.
+    config_dir: "{{ playbook_dir | dirname }}/containers"
+    auth_file: "{{ config_dir }}/auth.json"
     # The registry the credential names, without a scheme or a trailing slash.
     registry_location: "{{ (registry_credential.host | default('')) | regex_replace('^[a-zA-Z][a-zA-Z0-9+.-]*://', '') | regex_replace('/+$', '') }}"
   tasks:
@@ -113,6 +118,12 @@
       when:
         - buildah_check.rc != 0
         - microdnf_check.rc != 0
+
+    - name: Ensure the build's container config directory exists
+      ansible.builtin.file:
+        path: "{{ config_dir }}"
+        state: directory
+        mode: '0700'
 
     - name: Create registry auth file
       ansible.builtin.copy:

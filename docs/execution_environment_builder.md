@@ -123,7 +123,10 @@ The playbook checks the definition is version 3, installs `ansible-builder`
 and `buildah` when the execution environment lacks them, runs
 `ansible-builder create`, `buildah bud` and `buildah push` (with the
 `vfs` storage driver and host networking), and logs in with the credential
-when there is one. A credential without **Verify SSL** marks only its own
+when there is one, through an auth file of the build's own in `containers/`
+of its private data directory, beside the project copy (outside it, so no
+definition can name it, and gone with the directory): under Kubernetes builds
+run side by side in the receptor's container and share its HOME. A credential without **Verify SSL** marks only its own
 registry insecure, in the run's `registries.conf` (plain HTTP, or a
 certificate that is not checked): the base image and anything else the
 build pulls from other registries is still verified. buildah is given no
