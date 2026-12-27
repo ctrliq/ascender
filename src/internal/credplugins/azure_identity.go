@@ -28,9 +28,19 @@ func azureManagedIdentityLookup(ctx context.Context, env Env, kw Kwargs) (any, e
 	if clientID != "" {
 		identity = "identity " + clientID
 	}
-	token, err := azureManagedIdentity(env, clientID)
+	source, err := azureManagedIdentity(env, clientID)
 	if err != nil {
 		return nil, err
+	}
+	// The vault URL is the user's, and so is the resource its challenge
+	// names: the controller's identity gets a token only for Key Vault,
+	// which is all the setting allows, never for another resource whose
+	// domain the URL happens to belong to.
+	token := func(ctx context.Context, s *session, scope, challengeTenant string) (string, error) {
+		if !azureKeyVaultScope(scope) {
+			return "", exc("ManagedIdentityLookupError", "Azure Key Vault lookup as %s failed: the vault asked for a token for %s, which is not Azure Key Vault.", identity, scope)
+		}
+		return source(ctx, s, scope, challengeTenant)
 	}
 	v, err := azureGetSecret(ctx, env, kw, token)
 	if err == nil {
@@ -59,6 +69,26 @@ func azureManagedIdentityLookup(ctx context.Context, env Env, kw Kwargs) (any, e
 	// the ValueError of a challenge for another domain) carries no Azure
 	// text and passes through, as it did.
 	return nil, e
+}
+
+// azureKeyVaultResources are the Key Vault resources of the clouds in
+// azureAuthorityHosts.
+var azureKeyVaultResources = map[string]bool{
+	"vault.azure.net":         true,
+	"vault.azure.cn":          true,
+	"vault.usgovcloudapi.net": true,
+	"vault.microsoftazure.de": true,
+}
+
+// azureKeyVaultScope reports whether scope, from a vault's challenge, is
+// Key Vault's own: https://vault.azure.net/.default and its sovereign
+// cloud counterparts.
+func azureKeyVaultScope(scope string) bool {
+	u, err := url.Parse(scope)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	return azureKeyVaultResources[strings.ToLower(u.Host)] && (u.Path == "/.default" || u.Path == "//.default")
 }
 
 // azureManagedIdentity picks the identity source as ManagedIdentityCredential

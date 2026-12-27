@@ -528,6 +528,9 @@ func TestAzureKeyVaultManagedIdentity(t *testing.T) {
 				return
 			}
 			writeJSON(w, 200, map[string]any{"access_token": "wi-token", "token_type": "Bearer", "expires_in": 3600})
+		case r.Host == "lookup.example.com":
+			w.Header().Set("WWW-Authenticate", `Bearer authorization="https://login.microsoftonline.com/tid-1", resource="https://example.com"`)
+			w.WriteHeader(401)
 		case r.Host == "zz.vault.azure.net":
 			auth := r.Header.Get("Authorization")
 			if auth != "Bearer mi-token" && auth != "Bearer uami-token" && auth != "Bearer wi-token" {
@@ -547,7 +550,7 @@ func TestAzureKeyVaultManagedIdentity(t *testing.T) {
 			w.WriteHeader(418)
 		}
 	}))
-	cert, pool := testCertificate(t, "zz.vault.azure.net", "login.microsoftonline.com")
+	cert, pool := testCertificate(t, "zz.vault.azure.net", "login.microsoftonline.com", "lookup.example.com")
 	srv.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
 	srv.StartTLS()
 	defer srv.Close()
@@ -602,6 +605,23 @@ func TestAzureKeyVaultManagedIdentity(t *testing.T) {
 	}
 	_, err = lookup(t, "azure_kv", imdsEnv, Kwargs{"url": "https://zz.vault.azure.net/"})
 	wantClass(t, "azure imds no secret_field", err, "KeyError")
+	// A vault URL whose challenge names another resource, under whose
+	// domain the URL is: no token is asked for.
+	imdsRequests.Store(0)
+	_, err = lookup(t, "azure_kv", imdsEnv, kw.with("url", "https://lookup.example.com/"))
+	if err == nil || err.Error() != "ManagedIdentityLookupError: Azure Key Vault lookup as the default identity of the environment failed: the vault asked for a token for https://example.com/.default, which is not Azure Key Vault." {
+		t.Errorf("azure imds other resource: %v", err)
+	}
+	if n := imdsRequests.Load(); n != 0 {
+		t.Errorf("azure imds asked for a token for another resource: %d requests", n)
+	}
+	for scope, want := range map[string]bool{"https://vault.azure.net/.default": true, "https://VAULT.usgovcloudapi.net/.default": true, "https://vault.azure.net//.default": true,
+		"https://vault.azure.net:8443/.default": false, "https://vault.azure.net/x/.default": false, "http://vault.azure.net/.default": false,
+		"https://management.azure.com/.default": false, "https://vault.azure.net.example.com/.default": false} {
+		if azureKeyVaultScope(scope) != want {
+			t.Errorf("azureKeyVaultScope(%q) = %v", scope, !want)
+		}
+	}
 	// One retry, no more.
 	imdsRequests.Store(0)
 	_, err = lookup(t, "azure_kv", imdsEnv, kw.with("client", "flaky"))

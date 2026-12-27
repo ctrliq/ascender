@@ -332,6 +332,10 @@ Workload Identity (`AZURE_AUTHORITY_HOST`, `AZURE_TENANT_ID` and
 or else the instance metadata service (`AZURE_POD_IDENTITY_AUTHORITY_HOST` or
 169.254.169.254), asked once more after a failure. Service Fabric, Azure Arc,
 Azure Machine Learning and Cloud Shell identities are refused as unsupported.
+The controller's identity is only ever asked for a Key Vault token
+(`https://vault.azure.net/.default`, or the same for the China, US Government
+and German clouds): a vault URL whose challenge names any other resource
+fails with `ManagedIdentityLookupError` before a token is requested.
 The identity endpoint is reached directly, past the metadata guard and any
 proxy, and without following redirects. Failures carry messages of their own,
 never Azure's error text, which could describe the controller's identity:
