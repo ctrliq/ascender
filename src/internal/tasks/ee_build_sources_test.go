@@ -67,3 +67,44 @@ func TestCheckBuildSources(t *testing.T) {
 		})
 	}
 }
+
+// An absolute link to /runner/project leads somewhere only in the execution
+// environment; the controller follows it within the project instead, so a
+// definition reached through one is read, and the names the build keeps are
+// looked for where the link leads.
+func TestCheckBuildSourcesAbsoluteDefinitionLink(t *testing.T) {
+	for _, c := range []struct {
+		name, link, target, file, taken, want string
+	}{
+		{"definition", "ee.yml", "/runner/project/defs/ee.yml", "ee.yml", "", ""},
+		{"directory", "ee", "/runner/project/defs", "ee/ee.yml", "", ""},
+		{"directory, name taken", "ee", "/runner/project/defs", "ee/ee.yml", ".ascender_galaxy.cfg", "defs/.ascender_galaxy.cfg, a name"},
+		{"directory, names outside", "ee", "/runner/project/defs", "ee/ee.yml", "", "python requirements file ../../x"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			project := t.TempDir()
+			if err := os.MkdirAll(filepath.Join(project, "defs"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			def := "version: 3\ndependencies:\n  python: requirements.txt\n"
+			if strings.Contains(c.want, "../../x") {
+				def = "version: 3\ndependencies:\n  python: ../../x\n"
+			}
+			if err := os.WriteFile(filepath.Join(project, "defs", "ee.yml"), []byte(def), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if c.taken != "" {
+				if err := os.WriteFile(filepath.Join(project, "defs", c.taken), nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Symlink(c.target, filepath.Join(project, c.link)); err != nil {
+				t.Fatal(err)
+			}
+			got := checkBuildSources(project, c.file)
+			if c.want == "" && got != "" || c.want != "" && !strings.Contains(got, c.want) {
+				t.Errorf("checkBuildSources = %q, want %q", got, c.want)
+			}
+		})
+	}
+}

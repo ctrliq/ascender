@@ -36,11 +36,16 @@ exit 1
 	projects := t.TempDir()
 	d.Cfg.ContainerRuntime, d.Cfg.ProjectsRoot, d.Cfg.JobOutputRoot = podman, projects, t.TempDir()
 	r.settle(t, map[string]any{"ASCENDER_ISOLATION_BASE_PATH": t.TempDir()})
-	if err := os.MkdirAll(filepath.Join(projects, "zz_ee", "ee"), 0o755); err != nil {
+	// The definition's directory is a link only the execution environment
+	// can follow: the controller reads and writes where it leads.
+	if err := os.MkdirAll(filepath.Join(projects, "zz_ee", "defs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/runner/project/defs", filepath.Join(projects, "zz_ee", "ee")); err != nil {
 		t.Fatal(err)
 	}
 	definition := "version: 3\nadditional_build_steps:\n  prepend_galaxy: RUN true\n"
-	if err := os.WriteFile(filepath.Join(projects, "zz_ee", "ee", "execution-environment.yml"), []byte(definition), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(projects, "zz_ee", "defs", "execution-environment.yml"), []byte(definition), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -107,12 +112,12 @@ exit 1
 	}
 	extra := read("env/extravars")
 	for _, want := range []string{"!unsafe 'execution_environment_image': !unsafe 'registry.example.com/zz/ee'\n", "!unsafe 'execution_environment_tag': !unsafe 'v1'\n",
-		"!unsafe 'execution_environment_build_file': !unsafe 'ee/.ascender-execution-environment.yml'\n"} {
+		"!unsafe 'execution_environment_build_file': !unsafe 'defs/.ascender-execution-environment.yml'\n"} {
 		if !strings.Contains(extra, want) {
 			t.Errorf("extra vars lack %q:\n%s", want, extra)
 		}
 	}
-	if cfg := read("project/ee/.ascender_galaxy.cfg"); cfg != "[galaxy]\nserver_list = server0\n\n[galaxy_server.server0]\nurl = https://galaxy.example.com/\ntoken = zz-token\n\n" {
+	if cfg := read("project/defs/.ascender_galaxy.cfg"); cfg != "[galaxy]\nserver_list = server0\n\n[galaxy_server.server0]\nurl = https://galaxy.example.com/\ntoken = zz-token\n\n" {
 		t.Errorf("galaxy config:\n%s", cfg)
 	}
 	want := `{
@@ -131,10 +136,10 @@ exit 1
   ]
 }
 `
-	if got := read("project/ee/.ascender-execution-environment.yml"); got != want {
+	if got := read("project/defs/.ascender-execution-environment.yml"); got != want {
 		t.Errorf("definition:\n%s\nwant:\n%s", got, want)
 	}
-	if got := read("project/ee/execution-environment.yml"); got != definition {
+	if got := read("project/defs/execution-environment.yml"); got != definition {
 		t.Errorf("the definition itself changed:\n%s", got)
 	}
 

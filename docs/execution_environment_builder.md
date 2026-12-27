@@ -120,13 +120,17 @@ carries `ansible-builder` and `buildah`. `src/internal/tasks/ee_build.go`:
    project's may already be at the two names the build writes beside the
    definition (`.ascender_galaxy.cfg` and
    `.ascender-execution-environment.yml`): a link from the definition to one
-   of them would otherwise read the Galaxy tokens.
+   of them would otherwise read the Galaxy tokens. An absolute link under
+   `/runner/project` leads somewhere only in the execution environment, so
+   the controller reads the definition, and looks for those two names, where
+   the links on its path lead within the copy (`definitionPaths`).
    Otherwise the build fails, saying which link or file is outside, before
    anything reads them (`checkBuildSources`).
 4. Writes `build_ee.yml` (`src/internal/tasks/eebuild/build_ee.yml`) into the
    copy as `.ascender_build_ee.yml`.
 5. When the builder's organization has Galaxy credentials, writes a copy of
-   the definition beside it, `.ascender-execution-environment.yml`, that adds
+   the definition beside it (in the directory its path's links lead to, the
+   copy then being what the build is given), `.ascender-execution-environment.yml`, that adds
    an `ansible.cfg` naming those servers (`.ascender_galaxy.cfg`) to its build
    files and points `ANSIBLE_CONFIG` at it in the `prepend_galaxy` step. The
    collections and roles are installed inside the image build, which never

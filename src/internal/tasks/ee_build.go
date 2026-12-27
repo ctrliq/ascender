@@ -310,9 +310,13 @@ func (r *eeBuildRun) addGalaxyServers(projectDir string) (string, error) {
 	if err != nil || len(creds) == 0 {
 		return file, err
 	}
-	defPath := filepath.Join(projectDir, filepath.FromSlash(file))
-	// Read within the copy only: a link in the project never reaches out.
-	raw, err := readJobFile(projectDir, defPath, 1<<20)
+	// Read and written where the links lead (checkBuildSources has made
+	// sure that is within the copy), and within the copy only.
+	realFile, realDir, ok := definitionPaths(projectDir, file)
+	if !ok {
+		return file, fmt.Errorf("the execution environment file %s is not within the project", file)
+	}
+	raw, err := readJobFile(projectDir, filepath.Join(projectDir, filepath.FromSlash(realFile)), 1<<20)
 	if err != nil {
 		return file, err
 	}
@@ -320,14 +324,29 @@ func (r *eeBuildRun) addGalaxyServers(projectDir string) (string, error) {
 	if err != nil || !ok {
 		return file, err
 	}
-	dir := filepath.Dir(defPath)
+	dir := filepath.Join(projectDir, filepath.FromSlash(realDir))
 	if err := writeJobFile(projectDir, filepath.Join(dir, eeBuildGalaxyConfigName), []byte(r.galaxyConfig(creds)), 0o600); err != nil {
 		return file, err
 	}
 	if err := writeJobFile(projectDir, filepath.Join(dir, eeBuildDefinitionName), out, 0o600); err != nil {
 		return file, err
 	}
-	return path.Join(path.Dir(file), eeBuildDefinitionName), nil
+	return path.Join(realDir, eeBuildDefinitionName), nil
+}
+
+// definitionPaths is where file, the definition, and its directory are in
+// the project once every link on the way is followed (projectPath): the
+// controller reads and writes there, since an absolute link to
+// /runner/project leads somewhere only in the execution environment. The
+// directory is the same one, so the files the definition names mean what
+// they did.
+func definitionPaths(projectDir, file string) (realFile, realDir string, ok bool) {
+	realFile, ok = projectPath(projectDir, file)
+	if !ok {
+		return "", "", false
+	}
+	realDir, ok = projectPath(projectDir, path.Dir(file))
+	return realFile, realDir, ok
 }
 
 // galaxyDefinition is raw, a definition, with the Galaxy config file added
@@ -431,16 +450,20 @@ func checkBuildSources(projectDir, file string) string {
 	// The build writes the Galaxy config and the definition's copy beside
 	// the definition: nothing of the project's may be there already, or a
 	// link to one of them could read the Galaxy tokens as the definition.
+	realFile, realDir, ok := definitionPaths(projectDir, file)
+	if !ok {
+		return outside("itself as", file)
+	}
 	if root, err := os.OpenRoot(projectDir); err == nil {
 		defer root.Close()
 		for _, name := range []string{eeBuildGalaxyConfigName, eeBuildDefinitionName} {
-			rel := path.Join(path.Dir(file), name)
+			rel := path.Join(realDir, name)
 			if _, err := root.Lstat(filepath.FromSlash(rel)); err == nil {
 				return fmt.Sprintf("The project has %s, a name an execution environment build keeps for a file of its own beside the execution environment file.", rel)
 			}
 		}
 	}
-	raw, err := readJobFile(projectDir, filepath.Join(projectDir, filepath.FromSlash(file)), 1<<20)
+	raw, err := readJobFile(projectDir, filepath.Join(projectDir, filepath.FromSlash(realFile)), 1<<20)
 	if err != nil {
 		return fmt.Sprintf("The execution environment file %s could not be read within the project.", file)
 	}
@@ -490,6 +513,14 @@ func checkBuildSources(projectDir, file string) string {
 // it is. A glob component (ansible-builder globs a build file's src) may
 // match a link, so a .. after one is never taken to stay inside.
 func resolveInProject(projectDir, rel string) bool {
+	_, ok := projectPath(projectDir, rel)
+	return ok
+}
+
+// projectPath follows rel as resolveInProject does and returns where it
+// ends, slash-separated from the project's root, and whether that is
+// inside the project.
+func projectPath(projectDir, rel string) (string, bool) {
 	cur := projectDir
 	rest := strings.Split(rel, "/")
 	globbed := false
@@ -501,7 +532,7 @@ func resolveInProject(projectDir, rel string) bool {
 			continue
 		case "..":
 			if globbed {
-				return false
+				return "", false
 			}
 			cur = filepath.Dir(cur)
 			continue
@@ -516,25 +547,28 @@ func resolveInProject(projectDir, rel string) bool {
 			continue
 		}
 		if hops++; hops > 255 {
-			return false // a loop, or a chain no build needs
+			return "", false // a loop, or a chain no build needs
 		}
 		target, err := os.Readlink(next)
 		if err != nil {
-			return false
+			return "", false
 		}
 		target = filepath.ToSlash(target)
 		if path.IsAbs(target) {
 			// The rest of the target is followed as it is, not cleaned.
 			r, ok := strings.CutPrefix(target, eeBuildContainerProject)
 			if !ok || (r != "" && !strings.HasPrefix(r, "/")) {
-				return false
+				return "", false
 			}
 			cur, target = projectDir, r
 		}
 		rest = append(strings.Split(target, "/"), rest...)
 	}
 	r, err := filepath.Rel(projectDir, cur)
-	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
+	if err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return filepath.ToSlash(r), true
 }
 
 // galaxyConfig is the ansible.cfg pointing ansible-galaxy at the Galaxy
