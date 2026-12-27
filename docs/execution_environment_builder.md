@@ -104,7 +104,11 @@ carries `ansible-builder` and `buildah`. `src/internal/tasks/ee_build.go`:
    in a build file's `src` is refused. The definition is read as
    ansible-builder reads it, with PyYAML's rules (`internal/pyyaml`: a
    repeated key keeps its last value), and one that cannot be read fails
-   the build, since what it names could not be checked.
+   the build, since what it names could not be checked. Nothing of the
+   project's may already be at the two names the build writes beside the
+   definition (`.ascender_galaxy.cfg` and
+   `.ascender-execution-environment.yml`): a link from the definition to one
+   of them would otherwise read the Galaxy tokens.
    Otherwise the build fails, saying which link or file is outside, before
    anything reads them (`checkBuildSources`).
 4. Writes `build_ee.yml` (`src/internal/tasks/eebuild/build_ee.yml`) into the
@@ -126,7 +130,8 @@ carries `ansible-builder` and `buildah`. `src/internal/tasks/ee_build.go`:
    the registry credential's host, username, password and `verify_ssl` as
    extra vars, all marked `!unsafe`.
 
-The playbook checks the definition is version 3, installs `ansible-builder`
+The playbook checks the definition is version 3 (reading it with its
+output hidden, so its content never reaches the build's events), installs `ansible-builder`
 and `buildah` when the execution environment lacks them, runs
 `ansible-builder create`, `buildah bud` and `buildah push` (with the
 `vfs` storage driver and host networking), and logs in with the credential

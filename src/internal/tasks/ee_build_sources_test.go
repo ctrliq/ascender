@@ -34,6 +34,9 @@ func TestCheckBuildSources(t *testing.T) {
 		{"absolute link through a link", "version: 3\n", map[string]string{"ee/up": "/runner/project", "ee/requirements.txt": "/runner/project/ee/up/../env/extravars"}, "link ee/requirements.txt"},
 		{"glob out", "version: 3\nadditional_build_files:\n  - src: u*/../env/*\n    dest: configs\n", map[string]string{"ee/up": ".."}, "build file u*/../env/*"},
 		{"link loop", "version: 3\n", map[string]string{"ee/a": "b", "ee/b": "a"}, "link ee/a"},
+		// The names the build writes beside the definition are its own.
+		{"galaxy config taken", "version: 3\n", map[string]string{"ee/.ascender_galaxy.cfg": "execution-environment.yml"}, "ee/.ascender_galaxy.cfg, a name"},
+		{"definition copy taken", "version: 3\n", map[string]string{"ee/.ascender-execution-environment.yml": "execution-environment.yml"}, "ee/.ascender-execution-environment.yml, a name"},
 		{"chain within the project", "version: 3\ndependencies:\n  python: up/ee/requirements.txt\n", map[string]string{"ee/up": "..", "ee/requirements.txt": "up/ee/real.txt"}, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {

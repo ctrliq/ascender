@@ -61,6 +61,8 @@
       ansible.builtin.slurp:
         src: "{{ execution_environment_file }}"
       register: ee_file_raw
+      # Its content would be shown in the build's output.
+      no_log: true
 
     - name: Validate execution environment definition is version 3
       ansible.builtin.assert:

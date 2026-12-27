@@ -428,6 +428,18 @@ func checkBuildSources(projectDir, file string) string {
 	if path.IsAbs(file) || !resolveInProject(projectDir, file) {
 		return outside("itself as", file)
 	}
+	// The build writes the Galaxy config and the definition's copy beside
+	// the definition: nothing of the project's may be there already, or a
+	// link to one of them could read the Galaxy tokens as the definition.
+	if root, err := os.OpenRoot(projectDir); err == nil {
+		defer root.Close()
+		for _, name := range []string{eeBuildGalaxyConfigName, eeBuildDefinitionName} {
+			rel := path.Join(path.Dir(file), name)
+			if _, err := root.Lstat(filepath.FromSlash(rel)); err == nil {
+				return fmt.Sprintf("The project has %s, a name an execution environment build keeps for a file of its own beside the execution environment file.", rel)
+			}
+		}
+	}
 	raw, err := readJobFile(projectDir, filepath.Join(projectDir, filepath.FromSlash(file)), 1<<20)
 	if err != nil {
 		return fmt.Sprintf("The execution environment file %s could not be read within the project.", file)
