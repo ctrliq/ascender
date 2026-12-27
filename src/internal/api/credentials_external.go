@@ -63,7 +63,8 @@ func tokenForCurrentWorkload(ctx context.Context, audience string) (string, erro
 // lookupEnv is what a lookup reads besides its keywords. withTaskEnv is
 // set_environ(**ASCENDER_TASK_ENV), which the credential type test left out.
 func (s *Server) lookupEnv(ctx context.Context, withTaskEnv bool) credplugins.Env {
-	env := credplugins.Env{AllowAWSDefaultCredentials: s.Settings.Bool(ctx, "AWS_SECRETS_MANAGER_ALLOW_DEFAULT_CREDENTIALS")}
+	env := credplugins.Env{AllowAWSDefaultCredentials: s.Settings.Bool(ctx, "AWS_SECRETS_MANAGER_ALLOW_DEFAULT_CREDENTIALS"),
+		AllowAzureManagedIdentity: s.Settings.Bool(ctx, "AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY")}
 	lookupRun(ctx, &env)
 	if !withTaskEnv {
 		return env

@@ -18,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -480,6 +481,182 @@ func TestAzureKeyVault(t *testing.T) {
 	if tokens.Load() != 2 {
 		t.Errorf("azure tokens issued: %d", tokens.Load())
 	}
+}
+
+func TestAzureKeyVaultManagedIdentity(t *testing.T) {
+	// The identity endpoint (IMDS or App Service's) over http, and the
+	// vault and Entra ID over https.
+	var imdsRequests atomic.Int32
+	imds := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		imdsRequests.Add(1)
+		q := r.URL.Query()
+		var token string
+		switch {
+		case r.URL.Path == "/metadata/identity/oauth2/token" && r.Header.Get("Metadata") == "true" && q.Get("api-version") == "2018-02-01":
+		case r.URL.Path == "/msi/token" && r.Header.Get("X-Identity-Header") == "app-header" && q.Get("api-version") == "2019-08-01":
+		default:
+			writeJSON(w, 400, map[string]any{"error": "invalid_request"})
+			return
+		}
+		if q.Get("resource") != "https://vault.azure.net" {
+			writeJSON(w, 400, map[string]any{"error": "invalid_resource"})
+			return
+		}
+		switch q.Get("client_id") {
+		case "":
+			token = "mi-token"
+		case "uami":
+			token = "uami-token"
+		case "flaky":
+			w.WriteHeader(503)
+			return
+		default:
+			writeJSON(w, 400, map[string]any{"error": "invalid_request", "error_description": "Identity not found"})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"access_token": token, "expires_in": "3599", "token_type": "Bearer"})
+	}))
+	defer imds.Close()
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Host == "login.microsoftonline.com" && r.URL.Path == "/tid-1/v2.0/.well-known/openid-configuration":
+			writeJSON(w, 200, map[string]any{"token_endpoint": "https://login.microsoftonline.com/tid-1/oauth2/v2.0/token"})
+		case r.Host == "login.microsoftonline.com" && r.URL.Path == "/tid-1/oauth2/v2.0/token":
+			if r.FormValue("client_assertion") != "sa-jwt" || r.FormValue("client_assertion_type") != "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" ||
+				r.FormValue("client_id") != "wi-default" || r.FormValue("scope") != "https://vault.azure.net/.default" {
+				writeJSON(w, 401, map[string]any{"error": "invalid_client", "error_description": "AADSTS70021: No matching federated identity record found."})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"access_token": "wi-token", "token_type": "Bearer", "expires_in": 3600})
+		case r.Host == "zz.vault.azure.net":
+			auth := r.Header.Get("Authorization")
+			if auth != "Bearer mi-token" && auth != "Bearer uami-token" && auth != "Bearer wi-token" {
+				w.Header().Set("WWW-Authenticate", `Bearer authorization="https://login.microsoftonline.com/tid-1", resource="https://vault.azure.net"`)
+				w.WriteHeader(401)
+				return
+			}
+			switch r.URL.EscapedPath() {
+			case "/secrets/db-password/":
+				writeJSON(w, 200, map[string]any{"value": "kv-secret"})
+			case "/secrets/locked/":
+				writeJSON(w, 403, map[string]any{"error": map[string]any{"code": "Forbidden", "message": "Caller oid=0000-secret-object-id is not authorized"}})
+			default:
+				writeJSON(w, 404, map[string]any{"error": map[string]any{"code": "SecretNotFound", "message": "oid=0000-secret-object-id"}})
+			}
+		default:
+			w.WriteHeader(418)
+		}
+	}))
+	cert, pool := testCertificate(t, "zz.vault.azure.net", "login.microsoftonline.com")
+	srv.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
+	srv.StartTLS()
+	defer srv.Close()
+	tlsAddr, imdsAddr := srv.Listener.Addr().String(), imds.Listener.Addr().String()
+	testDial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		switch {
+		case strings.HasPrefix(addr, "imds.test:"):
+			addr = imdsAddr
+		case strings.HasPrefix(addr, "127.0.0.1:"):
+		default:
+			addr = tlsAddr
+		}
+		return (&net.Dialer{}).DialContext(ctx, network, addr)
+	}
+	testRootCAs = pool
+	defer func() { testDial, testRootCAs = nil, nil }()
+
+	kw := Kwargs{"url": "https://zz.vault.azure.net/", "client": "", "secret": "", "tenant": "", "secret_field": "db-password"}
+	imdsEnv := Env{AllowAzureManagedIdentity: true, TaskEnv: map[string]string{"AZURE_POD_IDENTITY_AUTHORITY_HOST": "http://imds.test/"}}
+
+	_, err := lookup(t, "azure_kv", Env{TaskEnv: imdsEnv.TaskEnv}, kw)
+	wantClass(t, "azure mi refused", err, "ManagedIdentityNotAllowed")
+	if imdsRequests.Load() != 0 {
+		t.Errorf("a refused lookup reached the identity endpoint")
+	}
+	_, err = lookup(t, "azure_kv", imdsEnv, kw.with("secret", "app-secret"))
+	if err == nil || err.Error() != "ClientSecretAuthIncomplete: Client ID and Tenant ID must be set when a Client Secret is provided." {
+		t.Errorf("azure secret without client and tenant: %v", err)
+	}
+	_, err = lookup(t, "azure_kv", imdsEnv, Kwargs{"url": "https://zz.vault.azure.net/", "secret": "app-secret", "client": "cid", "secret_field": "db-password"})
+	wantClass(t, "azure secret without tenant", err, "ClientSecretAuthIncomplete")
+
+	// The instance metadata service: the system-assigned identity, or the
+	// user-assigned one the Client ID names.
+	v, err := lookup(t, "azure_kv", imdsEnv, kw)
+	wantValue(t, "azure imds", v, err, "kv-secret")
+	v, err = lookup(t, "azure_kv", imdsEnv, kw.with("client", "uami"))
+	wantValue(t, "azure imds uami", v, err, "kv-secret")
+	_, err = lookup(t, "azure_kv", imdsEnv, kw.with("client", "nobody"))
+	wantClass(t, "azure imds unknown identity", err, "ManagedIdentityUnavailable")
+	_, err = lookup(t, "azure_kv", imdsEnv, kw.with("client", "uami").with("secret_field", "locked"))
+	if err == nil || err.Error() != "ManagedIdentityAccessDenied: Azure Key Vault denied access to identity uami. Grant it access to the secret, or set the Client ID of an identity that has it." {
+		t.Errorf("azure imds denied: %v", err)
+	}
+	_, err = lookup(t, "azure_kv", imdsEnv, kw.with("secret_field", "other"))
+	if err == nil || err.Error() != "ManagedIdentityLookupError: Azure Key Vault lookup as the default identity of the environment failed: HTTP 404" {
+		t.Errorf("azure imds not found: %v", err)
+	}
+	_, err = lookup(t, "azure_kv", imdsEnv, kw.with("url", "http://zz.vault.azure.net"))
+	if err == nil || err.Error() != "ManagedIdentityLookupError: Azure Key Vault lookup as the default identity of the environment failed: ServiceRequestError" {
+		t.Errorf("azure imds http vault: %v", err)
+	}
+	_, err = lookup(t, "azure_kv", imdsEnv, Kwargs{"url": "https://zz.vault.azure.net/"})
+	wantClass(t, "azure imds no secret_field", err, "KeyError")
+	// One retry, no more.
+	imdsRequests.Store(0)
+	_, err = lookup(t, "azure_kv", imdsEnv, kw.with("client", "flaky"))
+	wantClass(t, "azure imds flaky", err, "ManagedIdentityUnavailable")
+	if n := imdsRequests.Load(); n != 2 {
+		t.Errorf("azure imds requests for a failing endpoint: %d, want 2", n)
+	}
+	// No identity endpoint at all, as on a host outside Azure.
+	_, err = lookup(t, "azure_kv", Env{AllowAzureManagedIdentity: true, TaskEnv: map[string]string{"AZURE_POD_IDENTITY_AUTHORITY_HOST": "http://127.0.0.1:1"}}, kw)
+	wantClass(t, "azure imds unreachable", err, "ManagedIdentityUnavailable")
+
+	// App Service and Container Apps.
+	appEnv := Env{AllowAzureManagedIdentity: true, TaskEnv: map[string]string{"IDENTITY_ENDPOINT": "http://imds.test/msi/token", "IDENTITY_HEADER": "app-header"}}
+	v, err = lookup(t, "azure_kv", appEnv, kw)
+	wantValue(t, "azure app service", v, err, "kv-secret")
+	appEnv.TaskEnv["IDENTITY_HEADER"] = "wrong"
+	_, err = lookup(t, "azure_kv", appEnv, kw)
+	wantClass(t, "azure app service bad header", err, "ManagedIdentityUnavailable")
+	// Sources that are not supported say so.
+	_, err = lookup(t, "azure_kv", Env{AllowAzureManagedIdentity: true, TaskEnv: map[string]string{"IDENTITY_ENDPOINT": "http://imds.test/", "IMDS_ENDPOINT": "http://imds.test/"}}, kw)
+	if err == nil || !strings.Contains(err.Error(), "Azure Arc managed identity, which Ascender does not support") {
+		t.Errorf("azure arc: %v", err)
+	}
+
+	// Workload Identity: the projected service account token, exchanged
+	// for the identity AZURE_CLIENT_ID or the Client ID names.
+	tokenFile := t.TempDir() + "/token"
+	if err := os.WriteFile(tokenFile, []byte("sa-jwt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wi := map[string]string{"AZURE_AUTHORITY_HOST": "https://login.microsoftonline.com/", "AZURE_TENANT_ID": "tid-1", "AZURE_FEDERATED_TOKEN_FILE": tokenFile, "AZURE_CLIENT_ID": "wi-default"}
+	wiEnv := func(over ...string) Env {
+		e := Env{AllowAzureManagedIdentity: true, TaskEnv: map[string]string{}}
+		for k, v := range wi {
+			e.TaskEnv[k] = v
+		}
+		for i := 0; i < len(over); i += 2 {
+			e.TaskEnv[over[i]] = over[i+1]
+		}
+		return e
+	}
+	v, err = lookup(t, "azure_kv", wiEnv(), kw)
+	wantValue(t, "azure workload identity", v, err, "kv-secret")
+	_, err = lookup(t, "azure_kv", wiEnv(), kw.with("client", "wi-other"))
+	if err == nil || err.Error() != "ManagedIdentityAuthenticationFailed: Could not authenticate to Azure Key Vault as identity wi-other." {
+		t.Errorf("azure workload identity unfederated: %v", err)
+	}
+	_, err = lookup(t, "azure_kv", wiEnv("AZURE_CLIENT_ID", ""), kw)
+	wantClass(t, "azure workload identity without client id", err, "ManagedIdentityUnavailable")
+	_, err = lookup(t, "azure_kv", wiEnv("AZURE_TENANT_ID", "tid-2"), kw)
+	wantClass(t, "azure workload identity other tenant", err, "ManagedIdentityAuthenticationFailed")
+	_, err = lookup(t, "azure_kv", wiEnv("AZURE_FEDERATED_TOKEN_FILE", tokenFile+".missing"), kw)
+	wantClass(t, "azure workload identity no token file", err, "ManagedIdentityUnavailable")
+	_, err = lookup(t, "azure_kv", wiEnv("AZURE_AUTHORITY_HOST", "http://login.microsoftonline.com"), kw)
+	wantClass(t, "azure workload identity http authority", err, "ValueError")
 }
 
 // testCertificate is a self-signed certificate for names.

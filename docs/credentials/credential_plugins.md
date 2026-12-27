@@ -310,9 +310,34 @@ and the EC2 instance metadata service (IMDSv2).
 ### Microsoft Azure Key Vault
 
 The credential logs in as a Microsoft Entra application (`client`, `secret`
-and `tenant`) in the cloud chosen by `cloud_name`, and reads the secret named
-by `secret_field`, at `secret_version` or the current version. The vault URL
-must be `https`.
+and `tenant`, all three needed once `secret` is set) in the cloud chosen by
+`cloud_name`, and reads the secret named by `secret_field`, at
+`secret_version` or the current version. The vault URL must be `https`, and
+the token goes to it only for a resource its own domain belongs to (the
+challenge the vault answers the first, unauthenticated request with names
+the resource).
+
+With `secret` left empty, it authenticates as the Azure identity of the
+Ascender controller instead (`azure_identity.go`), which is only allowed when
+**Allow Azure Key Vault Lookups Without a Client Secret**
+(`AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY`, **Settings > System**) is on;
+otherwise the lookup fails without contacting Azure. As for AWS, every user
+who can create a credential gets that identity's Key Vault permissions, and
+`client`, when set, picks any user-assigned identity the controller can use.
+The identity source is chosen as azure-identity's ManagedIdentityCredential
+chooses it, from the environment (the task environment over the process's):
+App Service and Container Apps (`IDENTITY_ENDPOINT` and `IDENTITY_HEADER`),
+Workload Identity (`AZURE_AUTHORITY_HOST`, `AZURE_TENANT_ID` and
+`AZURE_FEDERATED_TOKEN_FILE`, with `AZURE_CLIENT_ID` when `client` is empty),
+or else the instance metadata service (`AZURE_POD_IDENTITY_AUTHORITY_HOST` or
+169.254.169.254), asked once more after a failure. Service Fabric, Azure Arc,
+Azure Machine Learning and Cloud Shell identities are refused as unsupported.
+The identity endpoint is reached directly, past the metadata guard and any
+proxy, and without following redirects. Failures carry messages of their own,
+never Azure's error text, which could describe the controller's identity:
+`ManagedIdentityNotAllowed`, `ManagedIdentityUnavailable`,
+`ManagedIdentityAuthenticationFailed`, `ManagedIdentityAccessDenied` (403
+from the vault) and `ManagedIdentityLookupError`.
 
 ### Bitwarden Secrets Manager
 

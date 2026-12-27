@@ -18,33 +18,54 @@ var azureAuthorityHosts = map[string]string{
 const azureKeyVaultAPIVersion = "2025-07-01"
 
 // azureKeyVaultBackend is azure_keyvault_backend: SecretClient.get_secret
-// with a ClientSecretCredential.
+// with a ClientSecretCredential, or with a ManagedIdentityCredential, the
+// controller's own Azure identity, when the credential has no client secret
+// and an administrator allowed that.
 func azureKeyVaultBackend(ctx context.Context, env Env, kw Kwargs) (any, error) {
-	tenant, err := kw.need("tenant")
-	if err != nil {
-		return nil, err
+	if !kw.truthy("secret") {
+		// Checked here so that every caller of the backend is covered: a
+		// lookup any user can create must not borrow the controller's
+		// identity unless an administrator allowed it.
+		if !env.AllowAzureManagedIdentity {
+			return nil, exc("ManagedIdentityNotAllowed", "Client Secret is empty and AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY is off, so this lookup may not use "+
+				"the controller's Azure identity. Supply a Client ID, Client Secret and Tenant ID, or have a system administrator enable the setting.")
+		}
+		return azureManagedIdentityLookup(ctx, env, kw)
 	}
-	client, err := kw.need("client")
-	if err != nil {
-		return nil, err
+	var missing []string
+	if !kw.truthy("client") {
+		missing = append(missing, "Client ID")
 	}
-	secret, err := kw.need("secret")
-	if err != nil {
-		return nil, err
+	if !kw.truthy("tenant") {
+		missing = append(missing, "Tenant ID")
 	}
+	if len(missing) > 0 {
+		return nil, exc("ClientSecretAuthIncomplete", "%s must be set when a Client Secret is provided.", strings.Join(missing, " and "))
+	}
+	tenant, client, secret := PyStr(kw["tenant"]), PyStr(kw["client"]), PyStr(kw["secret"])
 	authority, ok := azureAuthorityHosts[kw.get("cloud_name", "AzureCloud")]
 	if !ok {
 		authority = azureAuthorityHosts["AzureCloud"]
 	}
-	if client == "" {
-		return nil, exc("ValueError", "client_id should be the id of a Microsoft Entra application")
-	}
-	if secret == "" {
-		return nil, exc("ValueError", "secret should be a Microsoft Entra application's client secret")
-	}
-	if tenant == "" || strings.Trim(tenant, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.") != "" {
+	if strings.Trim(tenant, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.") != "" {
 		return nil, exc("ValueError", "Invalid tenant ID provided. You can locate your tenant ID by following the instructions here: https://learn.microsoft.com/partner-center/find-ids-and-domain-names")
 	}
+	token := func(ctx context.Context, s *session, scope, challengeTenant string) (string, error) {
+		if challengeTenant != "" && !strings.EqualFold(challengeTenant, tenant) && !strings.HasSuffix(strings.ToLower(challengeTenant), "adfs") && tenant != "adfs" {
+			return "", exc("ClientAuthenticationError", "The current credential is not configured to acquire tokens for tenant %s.", challengeTenant)
+		}
+		form := url.Values{"client_id": {client}, "client_secret": {secret}, "grant_type": {"client_credentials"}, "scope": {scope}}
+		return azureToken(ctx, s, "https://"+authority+"/"+tenant, form)
+	}
+	return azureGetSecret(ctx, env, kw, token)
+}
+
+// azureTokenFunc gets a token for the scope a vault's challenge named.
+type azureTokenFunc func(ctx context.Context, s *session, scope, challengeTenant string) (string, error)
+
+// azureGetSecret is SecretClient.get_secret: the first request goes without
+// a token, for the vault to say which tenant and resource to get one for.
+func azureGetSecret(ctx context.Context, env Env, kw Kwargs, token azureTokenFunc) (any, error) {
 	vault := strings.TrimRight(kw.get("url", ""), "/")
 	if vault == "" {
 		return nil, keyError("url")
@@ -63,8 +84,6 @@ func azureKeyVaultBackend(ctx context.Context, env Env, kw Kwargs) (any, error) 
 		return nil, azureTransportError(err)
 	}
 	h := http.Header{"Accept": {"application/json"}}
-	// The first request goes without a token, for the vault to say which
-	// tenant and resource to get one for.
 	resp, err := s.do(ctx, "GET", reqURL, h, nil)
 	if err != nil {
 		return nil, azureTransportError(err)
@@ -76,18 +95,17 @@ func azureKeyVaultBackend(ctx context.Context, env Env, kw Kwargs) (any, error) 
 			if su == nil || su.Host == "" {
 				return nil, exc("ValueError", "The challenge contains invalid scope '%s'.", scope)
 			}
+			// The token goes to the vault URL, which the user chose: only
+			// for a resource the vault's own domain belongs to.
 			vu, _ := url.Parse(reqURL)
 			if !strings.HasSuffix(strings.ToLower(vu.Host), "."+strings.ToLower(su.Host)) {
 				return nil, exc("ValueError", "The challenge resource '%s' does not match the requested domain. Pass `verify_challenge_resource=False` to your client's constructor to disable this verification. See https://aka.ms/azsdk/blog/vault-uri for more information.", su.Host)
 			}
-			if challengeTenant != "" && !strings.EqualFold(challengeTenant, tenant) && !strings.HasSuffix(strings.ToLower(challengeTenant), "adfs") && tenant != "adfs" {
-				return nil, exc("ClientAuthenticationError", "The current credential is not configured to acquire tokens for tenant %s.", challengeTenant)
-			}
-			token, err := azureToken(ctx, s, authority, tenant, client, secret, scope)
+			tok, err := token(ctx, s, scope, challengeTenant)
 			if err != nil {
 				return nil, err
 			}
-			h.Set("Authorization", "Bearer "+token)
+			h.Set("Authorization", "Bearer "+tok)
 			if resp, err = s.do(ctx, "GET", reqURL, h, nil); err != nil {
 				return nil, azureTransportError(err)
 			}
@@ -96,15 +114,15 @@ func azureKeyVaultBackend(ctx context.Context, env Env, kw Kwargs) (any, error) 
 	switch {
 	case resp.status >= 200 && resp.status < 300:
 	case resp.status == http.StatusUnauthorized:
-		return nil, exc("ClientAuthenticationError", "Operation returned an invalid status '%s'", resp.reason)
+		return nil, &Exception{Class: "ClientAuthenticationError", Msg: "Operation returned an invalid status '" + resp.reason + "'", azureStatus: resp.status}
 	case resp.status == http.StatusNotFound:
-		return nil, exc("ResourceNotFoundError", "%s", azureErrorMessage(resp))
+		return nil, &Exception{Class: "ResourceNotFoundError", Msg: azureErrorMessage(resp), azureStatus: resp.status}
 	case resp.status == http.StatusConflict:
-		return nil, exc("ResourceExistsError", "%s", azureErrorMessage(resp))
+		return nil, &Exception{Class: "ResourceExistsError", Msg: azureErrorMessage(resp), azureStatus: resp.status}
 	case resp.status == http.StatusNotModified:
-		return nil, exc("ResourceNotModifiedError", "%s", azureErrorMessage(resp))
+		return nil, &Exception{Class: "ResourceNotModifiedError", Msg: azureErrorMessage(resp), azureStatus: resp.status}
 	default:
-		return nil, exc("HttpResponseError", "%s", azureErrorMessage(resp))
+		return nil, &Exception{Class: "HttpResponseError", Msg: azureErrorMessage(resp), azureStatus: resp.status}
 	}
 	j, err := resp.json()
 	if err != nil {
@@ -162,11 +180,11 @@ func azureChallenge(header string) (scope, tenant string, ok bool) {
 	return scope, tenant, true
 }
 
-// azureToken is ClientSecretCredential.get_token through MSAL: the
-// tenant's OpenID configuration names the token endpoint.
-func azureToken(ctx context.Context, s *session, authority, tenant, client, secret, scope string) (string, error) {
+// azureToken is ConfidentialClientApplication.acquire_token_for_client
+// through MSAL, with a client secret or a client assertion in form: the
+// authority's OpenID configuration names the token endpoint.
+func azureToken(ctx context.Context, s *session, base string, form url.Values) (string, error) {
 	authErr := func(msg string) error { return exc("ClientAuthenticationError", "%s", msg) }
-	base := "https://" + authority + "/" + tenant
 	resp, err := s.do(ctx, "GET", base+"/v2.0/.well-known/openid-configuration", nil, nil)
 	if err != nil {
 		return "", azureTransportError(err)
@@ -179,7 +197,6 @@ func azureToken(ctx context.Context, s *session, authority, tenant, client, secr
 	if endpoint == "" {
 		return "", authErr("Unable to get authority configuration for " + base + ".")
 	}
-	form := url.Values{"client_id": {client}, "client_secret": {secret}, "grant_type": {"client_credentials"}, "scope": {scope}}
 	if resp, err = s.do(ctx, "POST", endpoint, nil, form); err != nil {
 		return "", azureTransportError(err)
 	}

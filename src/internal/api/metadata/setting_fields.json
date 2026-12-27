@@ -850,6 +850,11 @@
         "class": "BooleanField",
         "default": false
     },
+    "AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY": {
+        "category_slug": "system",
+        "class": "BooleanField",
+        "default": false
+    },
     "BULK_HOST_MAX_CREATE": {
         "category_slug": "bulk",
         "class": "IntegerField",
