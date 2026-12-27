@@ -126,14 +126,24 @@ func (s *Server) eeBuilderListWith(w http.ResponseWriter, r *http.Request, extra
 		return err
 	}
 	c := s.NewSerCtx(r, false)
-	// The page's projects in one query.
-	var projects []int64
+	// The page's organizations, projects, credentials and users, each in
+	// one query.
+	var orgs, projects, creds, users []int64
 	for _, b := range builders {
-		if b.ProjectID != nil {
-			projects = append(projects, *b.ProjectID)
+		orgs = append(orgs, b.OrganizationID)
+		for _, p := range []struct {
+			to *[]int64
+			id *int64
+		}{{&projects, b.ProjectID}, {&creds, b.CredentialID}, {&users, b.CreatedByID}, {&users, b.ModifiedByID}} {
+			if p.id != nil {
+				*p.to = append(*p.to, *p.id)
+			}
 		}
 	}
+	c.logLoad(c.PreloadOrgs(orgs))
 	c.logLoad(c.PreloadProjects(projects))
+	c.logLoad(c.PreloadCredentials(creds))
+	c.logLoad(c.PreloadUsers(users))
 	results := make([]any, 0, len(builders))
 	for _, b := range builders {
 		results = append(results, s.serializeEEBuilder(c, b))
@@ -181,7 +191,9 @@ func (s *Server) serializeEEBuilder(c *SerCtx, b *models.ExecutionEnvironmentBui
 	if c.WantSummary("user_capabilities") {
 		admin := c.User != nil && c.HasRole(b.AdminRoleID)
 		write := admin && c.User.CanWrite()
-		summary.Set("user_capabilities", Caps("start", admin, "edit", write, "delete", write, "copy", write && s.eeBuilderCanAddWith(c.Ctx(), c.User, b.OrganizationID, b.ProjectID, b.CredentialID)))
+		// The request's roles, held already, answer the copy check.
+		copyable := write && eeBuilderCanAdd(c.User, c.HasRoleOn, b.OrganizationID, b.ProjectID, b.CredentialID)
+		summary.Set("user_capabilities", Caps("start", admin, "edit", write, "delete", write, "copy", copyable))
 	}
 	o := Base(NewOMap(), b.ID, "execution_environment_builder", URLFor("execution_environment_builders", b.ID), related, summary, b.Created, b.Modified, b.Name, b.Description)
 	o.Set("organization", b.OrganizationID).Set("project", models.NullableID(b.ProjectID)).Set("execution_environment_file", b.ExecutionEnvironmentFile)
@@ -196,16 +208,25 @@ func (s *Server) eeBuilderCanAddWith(ctx context.Context, u *auth.User, orgID in
 	if u == nil {
 		return false
 	}
+	return eeBuilderCanAdd(u, func(ctKey string, id int64, field string) bool { return s.userHasRoleOn(ctx, u.ID, ctKey, id, field) }, orgID, projectID, credentialID)
+}
+
+// eeBuilderCanAdd is eeBuilderCanAddWith with has answering whether the
+// user holds a role on an object.
+func eeBuilderCanAdd(u *auth.User, has func(ctKey string, id int64, field string) bool, orgID int64, projectID, credentialID *int64) bool {
+	if u == nil {
+		return false
+	}
 	if u.IsSuperuser {
 		return true
 	}
-	if !s.userHasRoleOn(ctx, u.ID, "main.organization", orgID, "execution_environment_admin_role") {
+	if !has("main.organization", orgID, "execution_environment_admin_role") {
 		return false
 	}
-	if projectID != nil && !s.userHasRoleOn(ctx, u.ID, "main.project", *projectID, "use_role") {
+	if projectID != nil && !has("main.project", *projectID, "use_role") {
 		return false
 	}
-	return credentialID == nil || s.userHasRoleOn(ctx, u.ID, "main.credential", *credentialID, "use_role")
+	return credentialID == nil || has("main.credential", *credentialID, "use_role")
 }
 
 func (s *Server) eeBuilderOptionsAllow(r *http.Request, u *auth.User, method string) bool {
