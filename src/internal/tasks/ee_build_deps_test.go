@@ -11,8 +11,9 @@ import (
 )
 
 // A build of a project that updates on launch depends on a fresh check
-// update of it, as a job does: a recent one is reused, and the build is
-// marked as having processed its dependencies either way.
+// update of it, as a job does: a recent one is reused, and is the build's
+// source project update. The build is marked as having processed its
+// dependencies either way.
 func TestEEBuildDependencies(t *testing.T) {
 	b := newBlockRig(t)
 	ctx := context.Background()
@@ -58,13 +59,14 @@ func TestEEBuildDependencies(t *testing.T) {
 			if st, err := r.runDependencies(ctx); st != "" || err != nil {
 				t.Fatalf("runDependencies = %q, %v", st, err)
 			}
-			var linked, processed bool
+			var linked, processed, source bool
 			if err := b.db.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM main_unifiedjob_dependent_jobs WHERE from_unifiedjob_id = $1 AND to_unifiedjob_id = $2),
-				(SELECT dependencies_processed FROM main_unifiedjob WHERE id = $1)`, id, update).Scan(&linked, &processed); err != nil {
+				(SELECT dependencies_processed FROM main_unifiedjob WHERE id = $1),
+				(SELECT source_project_update_id IS NOT DISTINCT FROM $2 FROM main_executionenvironmentbuilderbuild WHERE unifiedjob_ptr_id = $1)`, id, update).Scan(&linked, &processed, &source); err != nil {
 				t.Fatal(err)
 			}
-			if linked != c.wantLink || !processed {
-				t.Errorf("depends on the recent update: %v (want %v); dependencies processed: %v", linked, c.wantLink, processed)
+			if linked != c.wantLink || !processed || source != c.wantLink {
+				t.Errorf("depends on the recent update: %v (want %v); dependencies processed: %v; its source project update: %v", linked, c.wantLink, processed, source)
 			}
 		})
 	}

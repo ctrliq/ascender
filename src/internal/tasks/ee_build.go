@@ -82,7 +82,9 @@ func (d *Dispatcher) runEEBuild(jobCtx, bg context.Context, id int64) (err error
 
 // runDependencies is a job's dependency step for a build: a project that
 // updates on launch gets a fresh check update first (unless a recent one
-// exists), and a failed update fails the build.
+// exists), and a failed update fails the build. The update it depends on is
+// the build's source_project_update, since the copy comes from what it
+// fetched, until a sync of the build's own replaces it.
 func (r *eeBuildRun) runDependencies(jobCtx context.Context) (string, error) {
 	defer func() {
 		_, _ = r.d.DB.Pool.Exec(r.ctx, `UPDATE main_unifiedjob SET dependencies_processed = true WHERE id = $1`, r.id)
@@ -90,8 +92,12 @@ func (r *eeBuildRun) runDependencies(jobCtx context.Context) (string, error) {
 	if r.uj.DependenciesProcessed || r.project == nil || !r.project.SCMUpdateOnLaunch {
 		return "", nil
 	}
-	if _, st, err := r.projectUpdateDependency(jobCtx, r.project); err != nil || st != "" {
+	puID, st, err := r.projectUpdateDependency(jobCtx, r.project)
+	if err != nil || st != "" {
 		return st, err
+	}
+	if _, err := r.d.DB.Pool.Exec(r.ctx, `UPDATE main_executionenvironmentbuilderbuild SET source_project_update_id = $2 WHERE unifiedjob_ptr_id = $1`, r.id, puID); err != nil {
+		return "error", err
 	}
 	r.project, _ = models.GetProject(r.ctx, r.d.DB.Pool, r.project.ID)
 	return "", nil

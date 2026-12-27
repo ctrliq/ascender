@@ -87,10 +87,11 @@ carries `ansible-builder` and `buildah`. `src/internal/tasks/ee_build.go`:
 
 1. When the project updates on launch, runs a check update of it first
    unless one finished within its cache timeout, as a job does; a failed
-   update fails the build ("Previous Task Failed").
+   update fails the build ("Previous Task Failed"). The update it depends
+   on, run or reused, is the build's `source_project_update`.
 2. Syncs the project if it needs it and copies it into the private data
-   directory, as a job does (the project update it ran is the build's
-   `source_project_update`, the revision its `scm_revision`).
+   directory, as a job does (a project update it runs replaces the build's
+   `source_project_update`; the revision is its `scm_revision`).
 3. Checks that the build stays within the project, since the copy sits in
    the private data directory beside the extra vars that hold the registry
    credential: no link in the project may lead out of it (an absolute link
