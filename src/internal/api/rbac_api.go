@@ -38,6 +38,8 @@ var roleKinds = map[string]roleKind{
 	"main.workflowjobtemplate": {"workflow_job_template", "Workflow Job Template", "workflow_job_templates", "workflow job template", "ascender.main.models.workflow.WorkflowJobTemplate", ujtNameSQL, true},
 	"main.instancegroup":       {"instance_group", "Instance Group", "instance_groups", "instance group", "ascender.main.models.ha.InstanceGroup", `SELECT name FROM main_instancegroup WHERE id = $1`, true},
 	"auth.user":                {"user", "User", "users", "user", "django.contrib.auth.models.User", `SELECT username FROM auth_user WHERE id = $1`, false},
+	"main.executionenvironmentbuilder": {"execution_environment_builder", "Execution Environment Builder", "execution_environment_builders", "execution environment builder",
+		"ascender.main.models.execution_environment_builders.ExecutionEnvironmentBuilder", `SELECT name FROM main_executionenvironmentbuilder WHERE id = $1`, true},
 }
 
 // roleRow is a main_rbac_roles row.

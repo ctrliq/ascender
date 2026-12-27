@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -45,6 +46,8 @@ type SerCtx struct {
 	ees   map[int64]models.EESummary
 	jobs  map[int64]models.JobSummary
 	creds map[int64]models.CredentialSummary
+	// projects are the project summaries loaded so far (ProjectSummary).
+	projects map[int64]projectBrief
 }
 
 // NewSerCtx prepares a context for a request.
@@ -250,6 +253,36 @@ func (c *SerCtx) OrgSummary(id *int64) *OMap {
 		return nil
 	}
 	return NewOMap().Set("id", o.ID).Set("name", o.Name).Set("description", o.Description)
+}
+
+// PreloadProjects batch-loads project summaries.
+func (c *SerCtx) PreloadProjects(ids []int64) error {
+	m, err := c.S.loadProjectBriefs(c, ids)
+	if err != nil {
+		return err
+	}
+	if c.projects == nil {
+		c.projects = m
+	} else {
+		maps.Copy(c.projects, m)
+	}
+	return nil
+}
+
+// ProjectSummary renders a project block (id, name, description, status,
+// scm_type, allow_override), loading the project if no preload did.
+func (c *SerCtx) ProjectSummary(id *int64) *OMap {
+	if id == nil {
+		return nil
+	}
+	if _, ok := c.projects[*id]; !ok {
+		c.logLoad(c.PreloadProjects([]int64{*id}))
+	}
+	p, ok := c.projects[*id]
+	if !ok {
+		return nil
+	}
+	return projectBriefMap(p)
 }
 
 // EESummary renders an execution environment block.

@@ -110,11 +110,14 @@ func jobAPIPath(typ string) string {
 		return "system_jobs"
 	case "workflow":
 		return "workflow_jobs"
+	case "build":
+		return "builds"
 	}
 	return ""
 }
 
-var jobTypeLabels = map[string]string{"project_update": "Source Control Update", "inventory_update": "Inventory Sync", "job": "Playbook Run", "ad_hoc_command": "Run Command", "system_job": "Management Job", "workflow_job": "Workflow Job"}
+var jobTypeLabels = map[string]string{"project_update": "Source Control Update", "inventory_update": "Inventory Sync", "job": "Playbook Run", "ad_hoc_command": "Run Command", "system_job": "Management Job", "workflow_job": "Workflow Job",
+	"execution_environment_builder_build": "Execution Environment Build"}
 
 func (u *UI) loadJob(w http.ResponseWriter, r *http.Request, uc *userContext) (map[string]any, string, bool) {
 	coll := jobAPIPath(r.PathValue("type"))
@@ -645,7 +648,8 @@ type wfNav struct {
 	Nodes                     []wfNavNode
 }
 
-var jobURLSegments = map[string]string{"job": "playbook", "project_update": "project", "system_job": "management", "inventory_update": "inventory", "ad_hoc_command": "command", "workflow_job": "workflow"}
+var jobURLSegments = map[string]string{"job": "playbook", "project_update": "project", "system_job": "management", "inventory_update": "inventory", "ad_hoc_command": "command", "workflow_job": "workflow",
+	"execution_environment_builder_build": "build"}
 
 var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
@@ -703,6 +707,41 @@ var timeEvents = map[string]bool{"playbook_on_task_start": true, "playbook_on_pl
 // toggleEvents are the events whose lines open a collapsible section.
 var toggleEvents = map[string]bool{"playbook_on_play_start": true, "playbook_on_task_start": true}
 
+// isHostEvent is the old UI's isHostEvent: an event whose lines open the
+// host event modal. That is one of an inventory host, or with a result
+// (event_data.res), or a project update's or an execution environment
+// build's (neither has an inventory host) naming the host it ran on,
+// unless it was skipped.
+func isHostEvent(e map[string]any) bool {
+	data, _ := e["event_data"].(map[string]any)
+	if e["host"] != nil { // an inventory host's id
+		return true
+	}
+	if data != nil && truthy(data["res"]) {
+		return true
+	}
+	switch str(e["type"]) {
+	case "project_update_event", "execution_environment_builder_build_event":
+		return str(e["event"]) != "runner_on_skipped" && data != nil && truthy(data["host"])
+	}
+	return false
+}
+
+// truthy is JavaScript's truthiness of a decoded JSON value.
+func truthy(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return false
+	case bool:
+		return x
+	case string:
+		return x != ""
+	case float64:
+		return x != 0
+	}
+	return true
+}
+
 // eventLines splits an event's stdout into numbered, ANSI-rendered lines,
 // as getLineTextHtml did.
 func eventLines(e map[string]any) []outputLine {
@@ -729,7 +768,7 @@ func eventLines(e map[string]any) []outputLine {
 		if hiddenPasswordPrompts[part] {
 			continue
 		}
-		l := outputLine{Number: start + i, HTML: ansiToHTML(part), Event: str(e["event"]), Level: level, UUID: str(e["uuid"]), Parent: str(e["parent_uuid"]), Counter: num(e["counter"]), Host: e["host"] != nil}
+		l := outputLine{Number: start + i, HTML: ansiToHTML(part), Event: str(e["event"]), Level: level, UUID: str(e["uuid"]), Parent: str(e["parent_uuid"]), Counter: num(e["counter"]), Host: isHostEvent(e)}
 		l.Boundary = i == 0 && outlineEvents[l.Event]
 		// getLineTextHtml stamped the second line of a play, task or
 		// stats event, which is the header line after its leading break.

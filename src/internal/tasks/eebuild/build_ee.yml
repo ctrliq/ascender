@@ -1,0 +1,185 @@
+---
+# Builds an execution environment with ansible-builder and buildah, then pushes
+# it. Run by an execution environment build (internal/tasks/ee_build.go) from
+# the root of a copy of the builder's project, with these extra vars:
+#
+#   execution_environment_file   the definition file, relative to the project
+#   execution_environment_build_file
+#                                the copy of it to build, which adds the
+#                                organization's Galaxy servers when it has any
+#   execution_environment_image  the image to tag and push as, with its registry
+#   execution_environment_tag    the tag to give it
+#   registry_credential          host, username, password and verify_ssl of the
+#                                builder's registry credential, when it has one
+#   execution_environment_private_storage
+#                                true when the build shares its container with
+#                                others (local work of the receptor under
+#                                Kubernetes): buildah then keeps its images in
+#                                the build's private data directory, and
+#                                removes them when it is done
+
+- hosts: localhost
+  gather_facts: false
+  connection: local
+  name: Build the Execution Environment
+  vars:
+    image_reference: "{{ execution_environment_image }}:{{ execution_environment_tag }}"
+    tls_verify: "{{ registry_credential.verify_ssl | default(true) | bool }}"
+    # The build's own container configuration (its auth file and
+    # registries.conf), in its private data directory beside the project
+    # copy, which goes with it: under Kubernetes builds run side by side in
+    # one container and share its HOME. Outside the project, so no
+    # definition can name it as a build file.
+    config_dir: "{{ playbook_dir | dirname }}/containers"
+    auth_file: "{{ config_dir }}/auth.json"
+    registries_conf: "{{ config_dir }}/registries.conf"
+    # buildah's global options: its storage, the container's own unless the
+    # container is shared, where another build of the same image and tag
+    # could retag it between this build's bud and push.
+    buildah_global: "{{ ['--storage-driver=vfs']
+                        + (['--root', config_dir ~ '/storage', '--runroot', config_dir ~ '/run']
+                           if execution_environment_private_storage | default(false) | bool else []) }}"
+    # The registry the credential names, without a scheme or a trailing slash.
+    registry_location: "{{ (registry_credential.host | default('')) | regex_replace('^[a-zA-Z][a-zA-Z0-9+.-]*://', '') | regex_replace('/+$', '') }}"
+  tasks:
+    - name: Display EE build info
+      ansible.builtin.debug:
+        msg: "Building Execution Environment {{ image_reference }} from {{ execution_environment_file }}"
+
+    - name: Ensure the execution environment file exists in the project
+      ansible.builtin.stat:
+        path: "{{ execution_environment_file }}"
+      register: ee_file_stat
+
+    - name: Fail if the execution environment file is missing
+      ansible.builtin.assert:
+        that:
+          - ee_file_stat.stat.exists
+        fail_msg: "The execution environment file '{{ execution_environment_file }}' was not found in the project."
+
+    - name: Read the execution environment definition file
+      ansible.builtin.slurp:
+        src: "{{ execution_environment_file }}"
+      register: ee_file_raw
+      # Its content would be shown in the build's output.
+      no_log: true
+
+    - name: Validate execution environment definition is version 3
+      ansible.builtin.assert:
+        that:
+          - eed is mapping
+          - eed.version is defined
+          - eed.version | int == 3
+        fail_msg: "The execution environment definition must define 'version: 3' at the top level."
+      vars:
+        eed: "{{ ee_file_raw.content | b64decode | from_yaml }}"
+
+    - name: Ensure the build's container config directory exists
+      ansible.builtin.file:
+        path: "{{ config_dir }}"
+        state: directory
+        mode: '0700'
+
+    # Without TLS verification only the credential's registry is insecure
+    # (plain HTTP, or a certificate that is not checked): every other
+    # registry the build pulls from keeps it. buildah is given no
+    # --tls-verify, which would override this. The file is the build's own,
+    # given to both buildah commands in CONTAINERS_REGISTRIES_CONF.
+    - name: Create registries.conf
+      ansible.builtin.copy:
+        dest: "{{ registries_conf }}"
+        mode: '0600'
+        content: |
+          short-name-mode="permissive"
+          unqualified-search-registries = ["quay.io", "docker.io"]
+          {% if registry_credential is defined and not tls_verify and registry_location | length > 0 %}
+
+          [[registry]]
+          location = {{ registry_location | to_json }}
+          insecure = true
+          {% endif %}
+
+    - name: Check for ansible-builder command
+      ansible.builtin.shell: command -v ansible-builder
+      register: ansible_builder_check
+      changed_when: false
+      failed_when: false
+
+    - name: Install ansible-builder via pip if not present
+      ansible.builtin.pip:
+        name: ansible-builder
+        state: present
+      when: ansible_builder_check.rc != 0
+
+    - name: Check for buildah command
+      ansible.builtin.shell: command -v buildah
+      register: buildah_check
+      changed_when: false
+      failed_when: false
+
+    - name: Check for microdnf command
+      ansible.builtin.shell: command -v microdnf
+      register: microdnf_check
+      changed_when: false
+      failed_when: false
+      when: buildah_check.rc != 0
+
+    - name: Install buildah via microdnf if not installed
+      ansible.builtin.command: microdnf install -y buildah
+      when:
+        - buildah_check.rc != 0
+        - microdnf_check.rc == 0
+
+    - name: Install buildah via dnf if not installed
+      ansible.builtin.command: dnf install -y buildah
+      when:
+        - buildah_check.rc != 0
+        - microdnf_check.rc != 0
+
+    - name: Create registry auth file
+      ansible.builtin.copy:
+        dest: "{{ auth_file }}"
+        mode: '0600'
+        content: "{{ {'auths': {registry_location: {'auth': (registry_credential.username ~ ':' ~ registry_credential.password) | b64encode}}} | to_json }}"
+      no_log: true
+      when: registry_credential is defined
+
+    - name: Run ansible-builder to create the EE context
+      ansible.builtin.command:
+        argv:
+          - ansible-builder
+          - create
+          - --file
+          - "{{ execution_environment_build_file | default(execution_environment_file) }}"
+          - --context
+          - ./context
+          - -v3
+
+    - name: Build and push the EE image
+      block:
+        - name: Run buildah to build the EE image
+          ansible.builtin.command:
+            argv: "{{ ['buildah'] + buildah_global + ['bud', '--network=host']
+                      + (['--authfile', auth_file] if registry_credential is defined else [])
+                      + ['--tag', image_reference, './context'] }}"
+          environment:
+            CONTAINERS_REGISTRIES_CONF: "{{ registries_conf }}"
+
+        - name: Push the EE image
+          ansible.builtin.command:
+            argv: "{{ ['buildah'] + buildah_global + ['push']
+                      + (['--authfile', auth_file] if registry_credential is defined else [])
+                      + [image_reference, 'docker://' ~ image_reference] }}"
+          environment:
+            CONTAINERS_REGISTRIES_CONF: "{{ registries_conf }}"
+      always:
+        # buildah removes what it stored itself, whatever owners its files
+        # have; the private data directory takes the rest.
+        - name: Remove the build's images
+          ansible.builtin.command:
+            argv: "{{ ['buildah'] + buildah_global + ['rmi', '--all', '--force'] }}"
+          environment:
+            CONTAINERS_REGISTRIES_CONF: "{{ registries_conf }}"
+          failed_when: false
+          changed_when: false
+          when: execution_environment_private_storage | default(false) | bool

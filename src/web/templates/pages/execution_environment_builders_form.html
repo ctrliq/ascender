@@ -1,0 +1,56 @@
+{{define "content"}}
+{{$v := .Data.values}}
+{{$e := .Errors}}
+{{$b := .Data.eeb}}
+{{$help := .Data.help}}
+{{if $b}}
+	{{template "screen_header" (dict "title" (t "Edit details") "stream" "execution_environment_builder" "crumbs" (list (dict "href" "/execution_environment_builders" "title" (t "Execution Environment Builders")) (dict "href" (printf "/execution_environment_builders/%s" (str $b.id)) "title" (str $b.name))))}}
+{{else}}
+	{{template "screen_header" (dict "title" (t "Create new execution environment builder") "stream" "execution_environment_builder" "crumbs" (list (dict "href" "/execution_environment_builders" "title" (t "Execution Environment Builders"))))}}
+{{end}}
+<section class="pf-v6-c-page__main-section">
+	<div id="" class="pf-v6-c-card">
+		{{if .Data.loadError}}
+			<div class="pf-v6-c-card__body">{{template "content_error" .Data.loadError}}</div>
+		{{else}}
+			<div class="pf-v6-c-card__body ascender-card-body__tabbed">
+				<form novalidate autocomplete="off" class="pf-v6-c-form" method="post" data-validate data-eeb-form>
+					<input type="hidden" name="csrfmiddlewaretoken" value="{{.CSRF}}">
+					<div class="ascender-form-column-layout">
+						{{template "form_field" (dict "id" "execution-environment-builder-name" "name" "name" "label" (t "Name") "value" $v.name "required" true "errors" (index $e "name"))}}
+						{{template "form_field" (dict "id" "execution-environment-builder-description" "name" "description" "label" (t "Description") "value" $v.description "errors" (index $e "description"))}}
+						{{template "lookup_field" (dict "id" "organization" "name" "organization" "label" (t "Organization") "value" $v.organization "required" true "resource" "organizations" "filter" (cond .UC.User.IsSuperuser "" "role_level=execution_environment_admin_role") "title" (t "Select {0}" "0" (t "Organization")) "help" (t (index $help "organization")) "errors" (index $e "organization"))}}
+						{{template "lookup_field" (dict "id" "project" "name" "project" "label" (t "Project") "value" $v.project "required" true "resource" "projects" "filter" "role_level=use_role" "title" (t "Select {0}" "0" (t "Project")) "help" (t (index $help "project")) "errors" (index $e "project"))}}
+						<div class="pf-v6-c-form__group">
+							<div class="pf-v6-c-form__group-label">
+								<label class="pf-v6-c-form__label" for="execution-environment-builder-file">
+									<span class="pf-v6-c-form__label-text">
+										{{t "Execution Environment File"}}
+									</span>
+									<span class="pf-v6-c-form__label-required" aria-hidden="true">
+										&nbsp;*
+									</span>
+								</label>
+								&nbsp;&nbsp;
+								<span class="pf-v6-c-form__group-label-help">
+									{{template "help_button" (t (index $help "execution_environment_file"))}}
+								</span>
+							</div>
+							<div class="pf-v6-c-form__group-control" data-eeb-file-select>
+								{{template "typeahead" (dict "id" "execution-environment-builder-file" "name" "execution_environment_file" "label" (t "Select an execution environment file") "placeholder" (t "Select an execution environment file") "value" $v.execution_environment_file "required" true)}}
+								{{template "field_error" (index $e "execution_environment_file")}}
+							</div>
+						</div>
+						{{template "multi_lookup" (dict "draggable" true "description" (t "Note: The order in which these are selected sets the execution precedence. Select more than one to enable drag.") "id" "execution-environment-builder-instance-groups" "name" "instance_groups" "label" (t "Instance Groups") "values" $v.instance_groups "help" (t (index $help "instance_groups")) "resource" "instance_groups" "filter" "role_level=use_role" "title" (t "Select {0}" "0" (t "Instance Groups")) "errors" (index $e "instance_groups"))}}
+						{{template "form_field" (dict "id" "execution-environment-builder-image" "name" "image" "label" (t "Image") "value" $v.image "required" true "help" (t (index $help "image")) "errors" (index $e "image"))}}
+						{{template "form_field" (dict "id" "execution-environment-builder-tag" "name" "tag" "label" (t "Tag") "value" $v.tag "required" true "help" (t (index $help "tag")) "errors" (index $e "tag"))}}
+						{{template "lookup_field" (dict "id" "credential" "name" "credential" "label" (t "Registry credential") "value" $v.credential "resource" "credentials" "filter" "credential_type__kind=registry&role_level=use_role" "title" (t "Select {0}" "0" (t "Registry credential")) "help" (t (index $help "credential")) "errors" (index $e "credential"))}}
+						{{template "form_errors" $e}}
+						{{template "form_actions" (cond (has $b) (printf "/execution_environment_builders/%s/details" (str $b.id)) "/execution_environment_builders")}}
+					</div>
+				</form>
+			</div>
+		{{end}}
+	</div>
+</section>
+{{end}}

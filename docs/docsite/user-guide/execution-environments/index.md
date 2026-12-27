@@ -10,6 +10,22 @@ The ability to build and deploy Python virtual environments for automation has b
 
 The [Getting started with Execution Environments guide](https://ansible.readthedocs.io/en/latest/getting_started_ee/index.html) will give you a brief technology overview and show you how to build and test your first execution environment in a few easy steps.
 
+### Build images in Ascender
+
+Ascender can build the image for you from an ansible-builder definition kept in a project, and push it to your registry. Open **Execution Environments** and select the **Builders** tab, then **Add**, and fill in:
+
+- **Name** and **Organization**: the organization's execution environment administrators manage the builder, and its auditors can see it.
+- **Project** and **Execution Environment File**: the project holding the definition, and the definition itself. The list offers the files named `execution-environment.yml` or `execution-environment.yaml` in the project; for a source control project, those its last update found, so update a project after adding one. The definition must be version 3, and it and the files it names must be inside the project: a build fails if they, or a link in the project, lead outside it, or if the definition is not valid YAML.
+- **Instance Groups**: where builds run, in order of precedence. Leave it empty to build on the control plane; with groups, a build runs on an execution node or in a container group of the first group with room, as a job does. The list offers the groups you may use.
+- **Image** and **Tag**: the name to push the image as, registry included (`quay.io/my-org/my-ee`), and its tag (the form starts with `latest`).
+- **Registry Credential**: a Container Registry credential to log in to the registry with, if it needs one. The list offers the credentials you may use. For a registry served over plain HTTP, or with a certificate your hosts don't trust, clear **Verify SSL** on the credential: the build then treats only that registry as insecure.
+
+Select **Build** on the builder's page, or the build icon in the list, to start a build. A build updates the project if it needs it, runs `ansible-builder` and `buildah` in the control plane execution environment (on a control node, or in the builder's instance groups), and pushes the image. Its output shows like a job's, and it is listed under **Jobs** and on the builder's **Builds** tab. Only one build of a builder runs at a time. Collections and roles are installed from the Galaxy servers of the organization's Galaxy credentials.
+
+Then [add the image](#use-an-execution-environment-in-jobs) as an execution environment.
+
+`buildah` needs more privileges than a job: the build's container runs with `--privileged`, on execution nodes too. In **Settings**, **Jobs settings**, **Execution Environment Builder Container Options** replaces that with other `podman run` options where your hosts allow it. A pod is not given these options: for a container group, its pod specification must allow what `buildah` needs, and on Kubernetes a build without instance groups runs in the control pod, which must allow it too.
+
 ## Use an execution environment in jobs
 
 In order to use an execution environment in a job, a few components are required:

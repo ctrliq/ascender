@@ -114,9 +114,12 @@ The execution impact (`task_impact` on the unified job) is set when the job is c
 * Project updates: 1 for a `check` update, 0 for a `run` sync (the sync of a job's own checkout,
   whose job holds the capacity)
 * System jobs: 5
+* Execution environment builds: 1
 
-Project updates and system jobs run on the controller in the control plane group, so the controller
-needs room for the control impact plus the execution impact. A job or inventory update on a hybrid
+Project updates, system jobs and execution environment builds whose builder names no instance
+groups run on the controller in the control plane group, so the controller
+needs room for the control impact plus the execution impact. A build whose builder names instance
+groups is placed in them as a job is. A job or inventory update on a hybrid
 node that also controls it uses both impacts on that node.
 
 Examples, with the control impact of 1:

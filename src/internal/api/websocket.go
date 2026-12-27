@@ -446,6 +446,7 @@ func (s *Server) websocketView(w http.ResponseWriter, r *http.Request) {
 var wsEventAccess = map[string]string{
 	"job_events": "main.job", "workflow_events": "main.workflowjob", "ad_hoc_command_events": "main.adhoccommand",
 	"project_update_events": "main.projectupdate", "inventory_update_events": "main.inventoryupdate", "system_job_events": "main.systemjob",
+	"execution_environment_builder_build_events": "main.executionenvironmentbuilderbuild",
 }
 
 // wsReceive is receive_json; false when the old consumer would have
@@ -652,11 +653,13 @@ func (s *Server) ListenWebsocket(ctx context.Context) {
 var eventRelations = map[string]string{
 	"main_jobevent": "job_id", "main_adhoccommandevent": "ad_hoc_command_id", "main_projectupdateevent": "project_update_id",
 	"main_inventoryupdateevent": "inventory_update_id", "main_systemjobevent": "system_job_id",
+	"main_executionenvironmentbuilderbuildevent": "execution_environment_builder_build_id",
 }
 
 var eventGroups = map[string]string{
 	"main_jobevent": "job_events", "main_adhoccommandevent": "ad_hoc_command_events", "main_projectupdateevent": "project_update_events",
 	"main_inventoryupdateevent": "inventory_update_events", "main_systemjobevent": "system_job_events",
+	"main_executionenvironmentbuilderbuildevent": "execution_environment_builder_build_events",
 }
 
 // EmitEventDetail is emit_event_detail for a stored event: with live
@@ -682,10 +685,10 @@ func (s *Server) eventPayload(ctx context.Context, ref *wsEventRef) (*OMap, erro
 	if !ok {
 		return nil, fmt.Errorf("unknown event table %s", ref.Table)
 	}
-	playbook := ref.Table == "main_jobevent" || ref.Table == "main_projectupdateevent"
+	playbook := ref.Table == "main_jobevent" || ref.Table == "main_projectupdateevent" || ref.Table == "main_executionenvironmentbuilderbuildevent"
 	cols := "id, " + rel + ", created, stdout, counter, uuid, start_line, end_line, event_data"
 	switch {
-	case ref.Table == "main_jobevent":
+	case ref.Table == "main_jobevent" || ref.Table == "main_executionenvironmentbuilderbuildevent":
 		cols += ", event, failed, changed, parent_uuid, play, role, task"
 	case playbook:
 		cols += ", event, failed, changed, '', play, role, task"
@@ -748,6 +751,7 @@ func (s *Server) eventPayload(ctx context.Context, ref *wsEventRef) (*OMap, erro
 var unifiedJobTypeNames = map[string]string{
 	"main.job": "job", "main.projectupdate": "project_update", "main.inventoryupdate": "inventory_update", "main.adhoccommand": "ad_hoc_command",
 	"main.systemjob": "system_job", "main.workflowjob": "workflow_job", "main.workflowapproval": "workflow_approval",
+	"main.executionenvironmentbuilderbuild": "execution_environment_builder_build",
 }
 
 // EmitJobStatus is _websocket_emit_status: the new status on jobs-
@@ -786,6 +790,11 @@ func (s *Server) EmitJobStatus(ctx context.Context, id int64, status string) {
 	// The subclasses' websocket_emit_data: a project update names its
 	// project, an inventory update its source and the source's inventory.
 	switch model {
+	case "main.executionenvironmentbuilderbuild":
+		var builder int64
+		if err := db.Tolerant(s.Q()).QueryRow(ctx, `SELECT execution_environment_builder_id FROM main_executionenvironmentbuilderbuild WHERE unifiedjob_ptr_id = $1`, id).Scan(&builder); err == nil {
+			o.Set("execution_environment_builder_id", builder)
+		}
 	case "main.projectupdate":
 		var project *int64
 		if err := db.Tolerant(s.Q()).QueryRow(ctx, `SELECT project_id FROM main_projectupdate WHERE unifiedjob_ptr_id = $1`, id).Scan(&project); err == nil && project != nil {

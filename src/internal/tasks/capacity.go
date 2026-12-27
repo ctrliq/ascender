@@ -247,6 +247,18 @@ func (d *Dispatcher) placeTask(ctx context.Context, id, ctype int64) (bool, erro
 	if ctype == d.CT.ID("main.projectupdate") || ctype == d.CT.ID("main.systemjob") {
 		capacityType = "control"
 	}
+	// An execution environment build runs on the control plane unless its
+	// builder names instance groups (its preferred groups): then it is
+	// placed in them as a job is.
+	if ctype == d.CT.ID("main.executionenvironmentbuilderbuild") {
+		var groups []int64
+		if len(raw) > 0 {
+			_ = json.Unmarshal(raw, &groups)
+		}
+		if len(groups) == 0 {
+			capacityType = "control"
+		}
+	}
 	needsCapacity := func() (bool, error) {
 		d.Log.DebugContext(ctx, "task couldn't be scheduled, waiting for next cycle", "id", id)
 		if explanation != needsCapacityExplanation && created.Before(time.Now().Add(-30*time.Second)) {

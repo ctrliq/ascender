@@ -70,19 +70,7 @@
 						</dd>
 					</div>
 					{{with dig $sf "credential"}}
-						<div>
-							<dt class="ascender-detail-name" data-cy="execution-environment-credential-label" id="execution-environment-credential">
-								{{t "Registry credential"}}
-								{{template "help_button" (t "Credential to authenticate with a protected container registry.")}}
-							</dt>
-							<dd class="ascender-detail-value" data-cy="execution-environment-credential-value">
-								<span class="pf-v6-c-label pf-m-outline pf-m-blue">
-									<span class="pf-v6-c-label__content">
-										<span class="pf-v6-c-label__text">{{.name}}</span>
-									</span>
-								</span>
-							</dd>
-						</div>
+						{{template "detail" (dict "label" (t "Registry credential") "value" (safe (printf `<a href="/credentials/%s/details"><span class="pf-v6-c-label pf-m-outline ascender-credential-chip"><span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text"><strong>%s: </strong>%s</span></span></span></a>` (str .id) (str .kind) (esc .name))) "cy" "execution-environment-credential" "help" (t "Credential to authenticate with a protected container registry."))}}
 					{{end}}
 					<div>
 						<dt class="ascender-detail-name ascender-detail--break-word" data-cy="user-date-detail-label" id="user-date-detail">

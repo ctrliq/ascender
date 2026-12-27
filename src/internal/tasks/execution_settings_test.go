@@ -66,6 +66,20 @@ func TestExecutionSettings(t *testing.T) {
 		if !reflect.DeepEqual(p["container_options"], c.options) || !reflect.DeepEqual(p["container_volume_mounts"], c.mounts) {
 			t.Errorf("%s: worker options %v, mounts %v", c.name, p["container_options"], p["container_volume_mounts"])
 		}
+		// A build's own options follow the group's on an execution node
+		// too, and change nothing of the group's.
+		withBuild := es
+		withBuild.extraRunOptions = []string{"--privileged"}
+		p, err = d.eeWorkerParams(ctx, ee, withBuild)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := append(append([]any{}, c.options...), "--privileged"); !reflect.DeepEqual(p["container_options"], want) {
+			t.Errorf("%s: build worker options %v, want %v", c.name, p["container_options"], want)
+		}
+		if got := d.containerRunOptions(ctx, es); len(got) > 0 && got[len(got)-1] == "--privileged" {
+			t.Errorf("%s: the group's options took the build's: %v", c.name, got)
+		}
 		spec, err := d.podDefinition(ctx, &containerGroup{Name: "zz", MeshNode: "hop"}, 1, ee, es, nil)
 		if err != nil {
 			t.Fatal(err)

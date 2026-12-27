@@ -1,0 +1,96 @@
+{{define "content"}}
+{{$b := .Data.eeb}}
+{{$id := str $b.id}}
+{{$sf := $b.summary_fields}}
+{{$caps := dig $sf "user_capabilities"}}
+{{$help := .Data.help}}
+{{template "screen_header" (dict "title" .Title "stream" "execution_environment_builder" "crumbs" (list (dict "href" "/execution_environment_builders" "title" (t "Execution Environment Builders")) (dict "href" (printf "/execution_environment_builders/%s" $id) "title" (str $b.name))))}}
+<section class="pf-v6-c-page__main-section">
+	<div id="" class="pf-v6-c-card">
+		{{template "routed_tabs" (dict "current" .Data.tab "back" (dict "href" "/execution_environment_builders" "label" "Back to execution environment builders") "tabs" .Data.tabs)}}
+		{{if eq .Data.tab "details"}}
+			<div class="pf-v6-c-card__body ascender-card-body__tabbed">
+				<dl class="ascender-detail-list">
+					{{template "detail" (dict "label" (t "Name") "value" (str $b.name) "cy" "execution-environment-builder-detail-name")}}
+					{{if has $b.description}}
+						{{template "detail" (dict "label" (t "Description") "value" (str $b.description) "cy" "execution-environment-builder-detail-description")}}
+					{{end}}
+					{{with dig $sf "organization"}}
+						{{template "detail" (dict "label" (t "Organization") "value" (safe (printf `<a href="/organizations/%s/details">%s</a>` (str .id) (esc .name))) "cy" "execution-environment-builder-detail-organization" "help" (t (index $help "organization")))}}
+					{{end}}
+					{{template "detail" (dict "label" (t "Image") "value" (printf "%s:%s" (str $b.image) (str $b.tag)) "cy" "execution-environment-builder-detail-image" "help" (t (index $help "image")))}}
+					{{with dig $sf "project"}}
+						{{template "detail" (dict "label" (t "Project") "value" (safe (printf `<a href="/projects/%s/details">%s</a>` (str .id) (esc .name))) "cy" "execution-environment-builder-detail-project" "help" (t (index $help "project")))}}
+					{{else}}
+						<div>
+							<dt class="ascender-detail-name" data-cy="execution-environment-builder-detail-project-label">
+								{{t "Project"}}
+								{{template "help_button" (t (index $help "project"))}}
+							</dt>
+							<dd class="ascender-detail-value ascender-detail-value--deleted" data-cy="execution-environment-builder-detail-project-value">
+								{{t "Deleted"}}
+							</dd>
+						</div>
+					{{end}}
+					{{template "detail" (dict "label" (t "Execution Environment File") "value" (str $b.execution_environment_file) "cy" "execution-environment-builder-detail-file" "help" (t (index $help "execution_environment_file")))}}
+					{{with dig $sf "credential"}}
+						{{template "detail" (dict "label" (t "Registry credential") "value" (safe (printf `<a href="/credentials/%s/details"><span class="pf-v6-c-label pf-m-outline ascender-credential-chip"><span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text"><strong>%s: </strong>%s</span></span></span></a>` (str .id) (str .kind) (esc .name))) "cy" "execution-environment-builder-detail-credential" "help" (t (index $help "credential")))}}
+					{{end}}
+					{{if .Data.instance_groups}}
+						<div>
+							<dt class="ascender-detail-name ascender-detail-name--full-width">
+								{{t "Instance Groups"}}
+								{{template "help_button" (t (index $help "instance_groups"))}}
+							</dt>
+							<dd class="ascender-detail-value ascender-detail-value--full-width">
+								{{template "label_group" (dict "items" (igLinks .Data.instance_groups) "max" 5 "total" (len .Data.instance_groups) "color" "blue")}}
+							</dd>
+						</div>
+					{{end}}
+					<div>
+						<dt class="ascender-detail-name ascender-detail--break-word" data-cy="user-date-detail-label">
+							{{t "Created"}}
+						</dt>
+						<dd class="ascender-detail-value ascender-detail--break-word" data-cy="user-date-detail-value">
+							{{with dig $sf "created_by"}}
+								{{tHTML "{dateStr} by <0>{username}</0>" "dateStr" (dt $b.created) "username" .username "0" (safe (printf `<a href="/users/%s">` (esc .id)))}}
+							{{else}}
+								{{dt $b.created}}
+							{{end}}
+						</dd>
+					</div>
+					<div>
+						<dt class="ascender-detail-name ascender-detail--break-word" data-cy="user-date-detail-label">
+							{{t "Last Modified"}}
+						</dt>
+						<dd class="ascender-detail-value ascender-detail--break-word" data-cy="user-date-detail-value">
+							{{with dig $sf "modified_by"}}
+								{{tHTML "{dateStr} by <0>{username}</0>" "dateStr" (dt $b.modified) "username" .username "0" (safe (printf `<a href="/users/%s">` (esc .id)))}}
+							{{else}}
+								{{dt $b.modified}}
+							{{end}}
+						</dd>
+					</div>
+				</dl>
+				<div class="ascender-card-actions-row__wrapper">
+					{{if dig $caps "edit"}}
+						<a aria-label="{{t "edit"}}" class="pf-v6-c-button pf-m-primary" href="/execution_environment_builders/{{$id}}/edit">
+							<span class="pf-v6-c-button__text">{{t "Edit"}}</span>
+						</a>
+					{{end}}
+					{{if dig $caps "start"}}
+						<button class="pf-v6-c-button pf-m-secondary" type="button" data-ee-build="/api/v2/execution_environment_builders/{{$id}}/launch/"{{if not (dig $sf "project")}} disabled{{end}}>
+							<span class="pf-v6-c-button__text">{{t "Build"}}</span>
+						</button>
+					{{end}}
+					{{if dig $caps "delete"}}
+						{{template "delete_button" (dict "name" (str $b.name) "title" (t "Delete Execution Environment Builder") "api" (printf "/api/v2/execution_environment_builders/%s/" $id) "redirect" "/execution_environment_builders" "error" (t "Failed to delete execution environment builder."))}}
+					{{end}}
+				</div>
+			</div>
+		{{else if eq .Data.tab "builds"}}
+			{{template "related_jobs" (dict "page" .)}}
+		{{end}}
+	</div>
+</section>
+{{end}}

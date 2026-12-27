@@ -618,6 +618,21 @@
 	{{template "tabs_scroll_buttons"}}
 </div>
 {{end}}
+{{define "list_tabs"}}
+{{/* .tabs (list of dict key,href,label), .current: a list screen's own tabs, without a back tab (the Execution Environments screen's). The labels are English messages, translated here. */}}
+<div class="pf-v6-c-tabs pf-m-animate-current ascender-routed-tabs__tabs">
+	<ul class="pf-v6-c-tabs__list" role="tablist">
+		{{range .tabs}}
+			<li class="pf-v6-c-tabs__item{{if eq .key $.current}} pf-m-current{{end}}" role="presentation">
+				<a class="pf-v6-c-tabs__link" href="{{.href}}" role="tab" aria-selected="{{if eq .key $.current}}true{{else}}false{{end}}">
+					<span class="pf-v6-c-tabs__item-text">{{t .label}}</span>
+				</a>
+			</li>
+		{{end}}
+	</ul>
+	{{template "tabs_scroll_buttons"}}
+</div>
+{{end}}
 {{define "empty_state"}}
 {{/* .title .body .addHref */}}
 <div class="pf-v6-c-empty-state">

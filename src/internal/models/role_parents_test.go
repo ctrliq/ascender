@@ -51,6 +51,10 @@ func TestImplicitParentsMatchOldModels(t *testing.T) {
 		"workflowjobtemplate.execute_role":              {"admin_role", "organization.execute_role"},
 		"workflowjobtemplate.read_role":                 {"singleton:system_auditor", "organization.auditor_role", "execute_role", "admin_role", "approval_role"},
 		"workflowjobtemplate.approval_role":             {"organization.approval_role", "admin_role"},
+		// ExecutionEnvironmentBuilder, from the old application's unmerged
+		// branch (ctrliq/ascender#1084).
+		"executionenvironmentbuilder.admin_role": {"organization.execution_environment_admin_role", "singleton:system_administrator"},
+		"executionenvironmentbuilder.read_role":  {"organization.auditor_role", "singleton:system_auditor", "admin_role"},
 	}
 	sorted := func(s []string) []string { s = slices.Clone(s); slices.Sort(s); return s }
 	for _, k := range slices.Sorted(maps.Keys(old)) {

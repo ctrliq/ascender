@@ -7,7 +7,7 @@
   if (!U) return;
   var $ = U.$, $$ = U.$$, api = U.api, el = U.el, esc = U.esc, ICON = Object.assign({}, U.ICON, (window.ASCENDER || {}).icons || {});
 
-  var SEGMENTS = { job: 'playbook', project_update: 'project', inventory_update: 'inventory', ad_hoc_command: 'command', system_job: 'management', workflow_job: 'workflow' };
+  var SEGMENTS = { job: 'playbook', project_update: 'project', inventory_update: 'inventory', ad_hoc_command: 'command', system_job: 'management', workflow_job: 'workflow', execution_environment_builder_build: 'build' };
   function jobURL(job) { return '/jobs/' + (SEGMENTS[job.type] || 'playbook') + '/' + job.id + '/output'; }
 
   // ---------------------------------------------------------------- generic modal
@@ -1291,7 +1291,7 @@
       // JobOutput subscribed to them; each one fetches the new lines.
       var ws = null, wsLive = false;
       var wsMatch = liveURL.match(/\/jobs\/(\w+)\/(\d+)\/output\/live/);
-      var wsGroup = wsMatch && { playbook: 'job_events', command: 'ad_hoc_command_events', project: 'project_update_events', inventory: 'inventory_update_events', management: 'system_job_events' }[wsMatch[1]];
+      var wsGroup = wsMatch && { playbook: 'job_events', command: 'ad_hoc_command_events', project: 'project_update_events', inventory: 'inventory_update_events', management: 'system_job_events', build: 'execution_environment_builder_build_events' }[wsMatch[1]];
       // A dropped socket (the web server restarting) is opened again while
       // the job runs, a second later and backing off to 30 s; until then the
       // polls come every 1.5 s. Nothing is lost in between: each poll reads
@@ -1325,6 +1325,50 @@
       if (follow) scrollEnd();
       schedule(1000);
     }
+  }
+
+  // ---------------------------------------------------------------- execution environment builds
+  // A builder's Build button: its launch takes no prompts, so it posts at
+  // once and opens the build's output.
+  $$('[data-ee-build]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      var failed = function (detail) {
+        b.disabled = false;
+        U.errorModal(t('Error!'), t('Failed to start the build.') + ' ' + detail);
+      };
+      // A request that never got an answer rejects instead.
+      api('POST', b.getAttribute('data-ee-build'), {}).then(function (r) {
+        if (r.ok) { location.href = jobURL(r.data); return; }
+        failed(U.errorText(r));
+      }, function (e) { failed(String((e && e.message) || e)); });
+    });
+  });
+
+  // The builder form: the definition file select offers the files the
+  // chosen project lists, and a new project clears the choice.
+  var eebForm = $('form[data-eeb-form]');
+  if (eebForm) {
+    var eebProject = $('[data-resource="projects"] [data-lookup-id]', eebForm);
+    var eebFileBox = $('[data-eeb-file-select] [data-typeahead]', eebForm), eebFile = eebFileBox && $('[data-typeahead-input]', eebFileBox);
+    // The old project's files go at once, and a slower answer for a
+    // project no longer chosen is dropped.
+    var eebLoadFiles = function () {
+      if (!eebFileBox || !eebFileBox._setOptions) return;
+      eebFileBox._setOptions([]);
+      var id = eebProject && eebProject.value;
+      if (!id) return;
+      api('GET', '/api/v2/projects/' + id + '/execution_environment_files/').then(function (r) {
+        if (r.ok && eebProject.value === id) eebFileBox._setOptions(r.data || []);
+      }, function () {});
+    };
+    if (eebProject) {
+      eebProject.addEventListener('change', function () {
+        if (eebFile) { eebFile.value = ''; eebFile.dispatchEvent(new Event('input', { bubbles: true })); }
+        eebLoadFiles();
+      });
+    }
+    eebLoadFiles();
   }
 
   // ---------------------------------------------------------------- job template form

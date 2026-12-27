@@ -2,6 +2,7 @@
 {{template "screen_header" (dict "title" (t "Execution Environments") "stream" "execution_environment")}}
 <section class="pf-v6-c-page__main-section">
 	<div id="" class="pf-v6-c-card">
+		{{template "list_tabs" (dict "tabs" .Data.listTabs "current" .Data.listTab)}}
 		{{template "search_toolbar" (dict "page" . "id" "execution_environments-list" "searchKeys" .Data.searchKeys "ns" "execution_environments" "addHref" (cond .Data.canAdd "/execution_environments/add" "") "kind" "Execution Environment" "api" "/api/v2/execution_environments/" "usageKind" "executionEnvironment" "usageOne" (t "This execution environment is currently being used by other resources. Are you sure you want to delete it?") "usageOther" (t "These execution environments could be in use by other resources that rely on them. Are you sure you want to delete them anyway?") "filters" .Data.filters)}}
 		{{if .Data.results}}
 			<div class="ascender-paginated-table__overflow-auto">

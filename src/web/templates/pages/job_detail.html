@@ -98,7 +98,7 @@
 							{{template "detail" (dict "label" (t "Launched By") "value" (pick (has .url) (safe (printf `<a href="%s">%s</a>` (launchedByHref .) (esc .name))) (str .name)) "cy" "job-launched-by")}}
 						{{end}}
 					{{end}}
-					{{if and (ne $type "project_update") (ne $type "system_job")}}
+					{{if and (ne $type "project_update") (ne $type "system_job") (ne $type "execution_environment_builder_build")}}
 						{{with dig $sf "inventory"}}
 							{{template "detail" (dict "label" (t "Inventory") "value" (safe (printf `<a href="/inventories/%s/%s">%s</a>` (cond (eq (str .kind) "smart") "smart_inventory" "inventory") (str .id) (esc .name))) "cy" "job-inventory" "help" (t "Select the inventory containing the hosts you want this job to manage."))}}
 						{{else}}
@@ -140,6 +140,40 @@
 							{{else}}
 								{{template "detail" (dict "label" (t "Project Update Status") "value" (t "No Status Available") "cy" "job-project-status" "help" (t "Project checkout results"))}}
 							{{end}}
+						{{end}}
+					{{end}}
+					{{if eq $type "execution_environment_builder_build"}}
+						{{with dig $sf "execution_environment_builder"}}
+							{{template "detail" (dict "label" (t "Execution Environment Builder") "value" (safe (printf `<a href="/execution_environment_builders/%s/details">%s</a>` (str .id) (esc .name))) "cy" "job-execution-environment-builder")}}
+							{{template "detail" (dict "label" (t "Image") "value" (printf "%s:%s" (str .image) (str .tag)) "cy" "job-execution-environment-builder-image")}}
+							{{if has .execution_environment_file}}
+								{{template "detail" (dict "label" (t "Execution Environment File") "value" (str .execution_environment_file) "cy" "job-execution-environment-builder-file")}}
+							{{end}}
+						{{else}}
+							<div>
+								<dt class="ascender-detail-name">
+									{{t "Execution Environment Builder"}}
+								</dt>
+								<dd class="ascender-detail-value ascender-detail-value--deleted">
+									{{t "Deleted"}}
+								</dd>
+							</div>
+						{{end}}
+						{{with dig $sf "project"}}
+							{{template "detail" (dict "label" (t "Project") "value" (safe (printf `<a href="/projects/%s/details">%s</a>` (str .id) (esc .name))) "cy" "job-project" "help" (t "The project that holds the ansible-builder definition file."))}}
+						{{end}}
+						{{with dig $sf "source_project_update"}}
+							<div>
+								<dt class="ascender-detail-name" data-cy="job-project-status-label" id="job-project-status">
+									{{t "Project Update Status"}}
+									{{template "help_button" (t "Project checkout results")}}
+								</dt>
+								<dd class="ascender-detail-value" data-cy="job-project-status-value">
+									<a href="/jobs/project/{{str .id}}">
+										{{template "status_label" (str .status)}}
+									</a>
+								</dd>
+							</div>
 						{{end}}
 					{{end}}
 					{{if or (eq $type "job") (eq $type "project_update")}}

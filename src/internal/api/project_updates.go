@@ -493,10 +493,13 @@ var projectUpdateEventFields = &FieldSet{
 
 const eventColumns = `e.id, e.created, e.modified, e.event, e.event_data, e.failed, e.changed, e.uuid, e.playbook, e.play, e.role, e.task, e.counter, e.stdout, e.verbosity, e.start_line, e.end_line`
 
-func scanEvent(rows pgx.Rows, jobID *int64) (*models.JobEvent, error) {
+// scanEvent reads eventColumns and the event's job id, then any extra
+// columns into extra.
+func scanEvent(rows pgx.Rows, jobID *int64, extra ...any) (*models.JobEvent, error) {
 	e := &models.JobEvent{}
 	var data string
-	if err := rows.Scan(&e.ID, &e.Created, &e.Modified, &e.Event, &data, &e.Failed, &e.Changed, &e.UUID, &e.Playbook, &e.Play, &e.Role, &e.Task, &e.Counter, &e.Stdout, &e.Verbosity, &e.StartLine, &e.EndLine, jobID); err != nil {
+	dest := append([]any{&e.ID, &e.Created, &e.Modified, &e.Event, &data, &e.Failed, &e.Changed, &e.UUID, &e.Playbook, &e.Play, &e.Role, &e.Task, &e.Counter, &e.Stdout, &e.Verbosity, &e.StartLine, &e.EndLine, jobID}, extra...)
+	if err := rows.Scan(dest...); err != nil {
 		return nil, err
 	}
 	e.EventData = map[string]any{}

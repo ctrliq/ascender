@@ -1,0 +1,117 @@
+{{define "content"}}
+{{template "screen_header" (dict "title" (t "Execution Environments") "stream" "execution_environment_builder")}}
+<section class="pf-v6-c-page__main-section">
+	<div id="" class="pf-v6-c-card">
+		{{template "list_tabs" (dict "tabs" .Data.listTabs "current" .Data.listTab)}}
+		{{template "search_toolbar" (dict "page" . "id" "execution_environment_builders-list" "searchKeys" .Data.searchKeys "ns" "execution_environment_builders" "addHref" (cond .Data.canAdd "/execution_environment_builders/add" "") "kind" "Execution Environment Builder" "api" "/api/v2/execution_environment_builders/" "usageWarning" "{0, plural, one {Deleting a builder also deletes all of its builds. Are you sure you want to delete it?} other {Deleting these builders also deletes all of their builds. Are you sure you want to delete them?}}" "filters" .Data.filters)}}
+		{{if .Data.results}}
+			<div class="ascender-paginated-table__overflow-auto">
+				<table aria-label="{{t "{pluralizedItemName} List" "pluralizedItemName" (t "Execution Environment Builders")}}" role="grid" class="pf-v6-c-table pf-m-grid-md pf-m-compact" data-list-table>
+					<thead class="pf-v6-c-table__thead">
+						<tr class="pf-v6-c-table__tr">
+							<th tabindex="-1" scope="col" class="pf-v6-c-table__th ascender-header-row__th">
+								<span class="pf-v6-u-screen-reader">{{t "Row select"}}</span>
+							</th>
+							{{template "sort_th" (dict "page" . "key" "name" "label" (t "Name") "id" "execution_environment_builders-table-sort-name")}}
+							<th tabindex="-1" scope="col" class="pf-v6-c-table__th ascender-header-row__th">
+								{{t "Image"}}
+							</th>
+							<th tabindex="-1" scope="col" class="pf-v6-c-table__th ascender-header-row__th">
+								{{t "Project"}}
+							</th>
+							<th tabindex="-1" scope="col" class="pf-v6-c-table__th ascender-header-row__th">
+								{{t "Organization"}}
+							</th>
+							<th tabindex="-1" scope="col" class="pf-v6-c-table__th ascender-header-row__th ascender-header-row__th--align-right">
+								{{t "Actions"}}
+							</th>
+						</tr>
+					</thead>
+					<tbody role="rowgroup" class="pf-v6-c-table__tbody">
+						{{range $i, $e := .Data.results}}
+							{{$id := str $e.id}}
+							{{$sf := $e.summary_fields}}
+							{{$caps := dig $sf "user_capabilities"}}
+							<tr class="pf-v6-c-table__tr" id="eeb-row-{{$id}}" data-row data-id="{{$id}}" data-name="{{$e.name}}">
+								<td tabindex="-1" data-label="{{t "Selected"}}" class="pf-v6-c-table__td pf-v6-c-table__check">
+									<div class="pf-v6-c-check pf-m-standalone">
+										<input id="select-{{$i}}" class="pf-v6-c-check__input" aria-invalid="false" aria-label="Select row {{$i}}" type="checkbox" data-select-row{{if not (dig $caps "delete")}} data-no-delete{{end}}>
+									</div>
+								</td>
+								<td tabindex="-1" data-label="{{t "Name"}}" class="pf-v6-c-table__td ascender-td-break-word__td" id="eeb-name-{{$id}}">
+									<a href="/execution_environment_builders/{{$id}}/details">
+										<b>{{$e.name}}</b>
+									</a>
+								</td>
+								<td tabindex="-1" data-label="{{t "Image"}}" class="pf-v6-c-table__td ascender-td-break-word__td">
+									{{$e.image}}:{{$e.tag}}
+								</td>
+								<td tabindex="-1" data-label="{{t "Project"}}" class="pf-v6-c-table__td">
+									{{with dig $sf "project"}}
+										<a href="/projects/{{str .id}}/details">{{.name}}</a>
+									{{end}}
+								</td>
+								<td tabindex="-1" data-label="{{t "Organization"}}" class="pf-v6-c-table__td">
+									{{with dig $sf "organization"}}
+										<a href="/organizations/{{str .id}}/details">{{.name}}</a>
+									{{end}}
+								</td>
+								<td tabindex="-1" data-label="{{t "Actions"}}" class="pf-v6-c-table__td ascender-actions-td__cell" style="--pf-v6-c-table--cell--Width: 120px;">
+									<div class="ascender-actions-td__grid">
+										{{if dig $caps "start"}}
+											<div>
+												<div style="display: contents;">
+													<div>
+														<button aria-label="{{t "Build Execution Environment"}}" class="pf-v6-c-button pf-m-plain" type="button" data-tooltip="{{t "Build Execution Environment"}}" data-tooltip-pos="top" data-ee-build="/api/v2/execution_environment_builders/{{$id}}/launch/"{{if not (dig $sf "project")}} disabled{{end}}>
+															<span class="pf-v6-c-button__icon">
+																{{icon "rocket"}}
+															</span>
+														</button>
+													</div>
+												</div>
+											</div>
+										{{end}}
+										{{if dig $caps "edit"}}
+											<div>
+												<div style="display: contents;">
+													<div>
+														<a aria-label="{{t "Edit Execution Environment Builder"}}" class="pf-v6-c-button pf-m-plain" href="/execution_environment_builders/{{$id}}/edit" data-tooltip="{{t "Edit Execution Environment Builder"}}" data-tooltip-pos="top">
+															<span class="pf-v6-c-button__icon">
+																{{icon "pencil-alt"}}
+															</span>
+														</a>
+													</div>
+												</div>
+											</div>
+										{{end}}
+										{{if dig $caps "copy"}}
+											<div>
+												<div style="display: contents;">
+													<div>
+														<button aria-label="{{t "Copy"}}" class="pf-v6-c-button pf-m-plain" type="button" data-tooltip="{{t "Copy Execution Environment Builder"}}" data-tooltip-pos="top" data-copy-resource="/api/v2/execution_environment_builders/{{$id}}/copy/" data-copy-name="{{$e.name}}" data-copy-error="{{t "Failed to copy execution environment builder"}}">
+															<span class="pf-v6-c-button__icon">
+																{{icon "copy"}}
+															</span>
+														</button>
+													</div>
+												</div>
+											</div>
+										{{end}}
+									</div>
+								</td>
+							</tr>
+						{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{template "pagination_bottom" (dict "page" .)}}
+		{{else}}
+			{{if .Data.filters}}
+				{{template "empty_state" (dict "title" (t "No results found") "body" (t "No results match the search criteria. Try changing your search."))}}
+			{{else}}
+				{{template "empty_state" (dict "title" (t "No {pluralizedItemName} Found" "pluralizedItemName" (t "Execution Environment Builders")) "body" (t "Please add {pluralizedItemName} to populate this list" "pluralizedItemName" (t "Execution Environment Builders")))}}
+			{{end}}
+		{{end}}
+	</div>
+</section>
+{{end}}

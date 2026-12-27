@@ -26,6 +26,8 @@ func (s *jobEventSink) emitEvent(e *sinkEvent) {
 	switch {
 	case s.adHoc:
 		kind = "adhoc"
+	case s.eeBuild:
+		kind = "executionenvironmentbuilderbuild"
 	case s.projectUpdate:
 		kind = "projectupdate"
 	}
@@ -94,9 +96,12 @@ func eventRecordData(e *models.JobEvent, dataText, kind string, workflowJobID *i
 			F{Key: "role", Value: e.Role}, F{Key: "task", Value: e.Task}, F{Key: "counter", Value: e.Counter}, F{Key: "stdout", Value: e.Stdout},
 			F{Key: "verbosity", Value: e.Verbosity}, F{Key: "start_line", Value: e.StartLine}, F{Key: "end_line", Value: e.EndLine},
 			F{Key: "created", Value: at(e.Created)}, F{Key: "modified", Value: nil})
-		if kind == "projectupdate" {
+		switch kind {
+		case "projectupdate":
 			data = append(data, F{Key: "project_update", Value: e.JobID}, F{Key: "job_created", Value: at(e.JobCreated)})
-		} else {
+		case "executionenvironmentbuilderbuild":
+			data = append(data, F{Key: "execution_environment_builder_build", Value: e.JobID}, F{Key: "parent_uuid", Value: e.ParentUUID}, F{Key: "job_created", Value: at(e.JobCreated)})
+		default:
 			data = append(data, F{Key: "job", Value: e.JobID}, F{Key: "host", Value: host}, F{Key: "host_name", Value: e.HostName},
 				F{Key: "parent_uuid", Value: e.ParentUUID}, F{Key: "job_created", Value: at(e.JobCreated)})
 		}
@@ -188,7 +193,7 @@ func (d *Dispatcher) logBlocked(ctx context.Context) {
 		return
 	}
 	rows, err := d.DB.Pool.Query(ctx, `SELECT uj.id, (`+blockerSQL+`) FROM main_unifiedjob uj
-		WHERE uj.status = 'pending' AND uj.polymorphic_ctype_id IN ($1, $2, $3, $4, $5) AND uj.launch_type <> 'sync' AND NOT (uj.id = ANY($6::bigint[]))
+		WHERE uj.status = 'pending' AND uj.polymorphic_ctype_id IN ($1, $2, $3, $4, $5, $6) AND uj.launch_type <> 'sync' AND NOT (uj.id = ANY($7::bigint[]))
 		ORDER BY uj.created, uj.id`, d.claimTypes([]int64{})...)
 	if err != nil {
 		if ctx.Err() == nil {

@@ -18,7 +18,7 @@ import (
 // credential message.
 var preStartVerboseNames = map[string]string{
 	"main.job": "Job", "main.projectupdate": "Project Update", "main.inventoryupdate": "Inventory Update",
-	"main.systemjob": "System Job", "main.adhoccommand": "Ad Hoc Command",
+	"main.systemjob": "System Job", "main.adhoccommand": "Ad Hoc Command", "main.executionenvironmentbuilderbuild": "Execution Environment Builder Build",
 }
 
 // preStartCheck is UnifiedJob.pre_start as the task manager ran it when it

@@ -54,8 +54,8 @@ anything that changes the scheduling considerations without a notification
 A claim (`claimAndPlace`) is one `UPDATE` that moves the oldest claimable
 `pending` row of `main_unifiedjob` to `waiting`, selecting it with
 `FOR UPDATE SKIP LOCKED`. Jobs, ad hoc commands, project updates, inventory
-updates and system jobs are claimed; workflow jobs and workflow approvals are
-handled by the workflow manager.
+updates, system jobs and execution environment builds are claimed; workflow
+jobs and workflow approvals are handled by the workflow manager.
 
 A claimable task:
 
@@ -112,6 +112,7 @@ A pending task is not claimed while a task that blocks it is `waiting` or
 | Project update | an update of the same project |
 | Inventory update | an update of the same inventory source |
 | System job | any other system job, of whatever system job template |
+| Execution environment build | another build of the same builder (see [Execution environment builders](./execution_environment_builder.md)) |
 | Job | an update of the job's project; an ad hoc command on the job's inventory; an inventory update of the job's inventory, unless the inventory allows jobs while syncing (`allow_jobs_while_syncing`, see [Allow jobs while syncing](./inventory/allow_jobs_while_syncing.md)); a job of the same job template, unless the job allows simultaneous runs (`allow_simultaneous`) |
 | Ad hoc command | another ad hoc command on its inventory; an inventory update of its inventory, unless the inventory allows jobs while syncing |
 
@@ -161,8 +162,9 @@ Projects and inventory sources marked **update on launch** are updated when a
 task that uses them runs. The rules, with the cache feature
 (`scm_update_cache_timeout`, `update_cache_timeout`), are:
 
-* A job's project, when it updates on launch, gets a `check` project update
-  first (`projectUpdateDependency` in `src/internal/tasks/run_base.go`),
+* A job's project, or an execution environment build's
+  (`eeBuildRun.runDependencies` in `src/internal/tasks/ee_build.go`), when
+  it updates on launch, gets a `check` project update first (`projectUpdateDependency` in `src/internal/tasks/run_base.go`),
   unless the project's latest `check` update succeeded and finished within
   the project's cache timeout.
 * Each inventory source of a job's or an ad hoc command's inventory that
@@ -234,12 +236,14 @@ computed.
    by default) with room for the control impact. The task process controls
    work on its own node only, so this is the claiming node. If it has no
    room, the task stays pending.
-2. **Project updates and system jobs** run on the controller itself: they
+2. **Project updates, system jobs and execution environment builds** (those
+   of a builder with no instance groups) run on the controller itself: they
    need room for their impact plus the control impact there, and the control
    plane group must be within its limits.
 3. **Other tasks** go through the task's preferred instance groups in order
    (recorded at launch in `preferred_instance_groups_cache`, from the
-   template, inventory and organization; see [Clustering](./clustering.md)),
+   template, inventory and organization, or a build's builder; see
+   [Clustering](./clustering.md)),
    or the `default` group if none were recorded. The first group that can
    take the task wins:
    * The group's limits must allow one more task: `max_concurrent_jobs` and

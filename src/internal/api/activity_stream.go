@@ -66,6 +66,7 @@ var activityLinks = []activityLink{
 	{key: "host", col: "host_id", from: "main_host x", cols: `x.id AS id, x.name AS name, x.description AS description`, order: "x.name", coll: "hosts"},
 	{key: "group", col: "group_id", from: "main_group x", cols: `x.id AS id, x.name AS name, x.description AS description, x.inventory_id AS inventory_id`, order: "x.name", coll: "groups"},
 	{key: "execution_environment", col: "executionenvironment_id", from: "main_executionenvironment x", cols: `x.id AS id, x.name AS name, x.description AS description, x.image AS image`, order: "x.created DESC", coll: "execution_environments"},
+	{key: "execution_environment_builder", col: "executionenvironmentbuilder_id", from: "main_executionenvironmentbuilder x", cols: `x.id AS id, x.name AS name, x.description AS description, x.image AS image, x.tag AS tag`, order: "x.id", coll: "execution_environment_builders"},
 	{key: "project", col: "project_id", from: "main_project xp JOIN main_unifiedjobtemplate x ON x.id = xp.unifiedjobtemplate_ptr_id", cols: `x.id AS id, x.name AS name, x.description AS description, x.status AS status, xp.scm_type AS scm_type, xp.allow_override AS allow_override`, order: "x.id", coll: "projects"},
 	{key: "project_update", col: "projectupdate_id", from: "main_projectupdate xp JOIN main_unifiedjob x ON x.id = xp.unifiedjob_ptr_id", cols: `x.id AS id, x.name AS name, x.description AS description, x.status AS status, x.failed AS failed`, order: "x.id", coll: "project_updates"},
 	{key: "credential", col: "credential_id", from: "main_credential x JOIN main_credentialtype xt ON xt.id = x.credential_type_id", cols: `x.id AS id, x.name AS name, x.description AS description, xt.namespace AS kind,
@@ -308,6 +309,7 @@ func (s *Server) activitySubRoutes() []activitySubRoute {
 			}
 			return ErrForbidden
 		}, where: linkedTo("execution_environment"), noAccess: true},
+		{coll: "execution_environment_builders", load: s.loadAs(eeBuilderObj.parentCheck(s)), where: linkedTo("execution_environment_builder")},
 		{coll: "applications", load: s.loadAs(appObj.parentCheck(s)), where: linkedTo("o_auth2_application")},
 		{coll: "tokens", load: func(s *Server, r *http.Request, u *auth.User, id int64) error {
 			t, err := models.LoadOAuth2AccessToken(r.Context(), s.Q(), id)
@@ -372,6 +374,7 @@ func (s *Server) activityAccessClause(q *Query, u *auth.User) string {
 		linkedIn("workflow_job_template_node", "SELECT id FROM main_workflowjobtemplatenode WHERE workflow_job_template_id IN ("+wf+")"),
 		linkedIn("workflow_job", "SELECT unifiedjob_ptr_id FROM main_workflowjob WHERE workflow_job_template_id IN ("+wf+")"),
 		linkedIn("team", acc("main.team", "read_role")),
+		linkedIn("execution_environment_builder", acc("main.executionenvironmentbuilder", "read_role")),
 		linkedIn("o_auth2_application", "SELECT app.id FROM main_oauth2application app WHERE "+s.appVisibleClause(q, u)),
 		linkedIn("o_auth2_access_token", "SELECT tok.id FROM main_oauth2accesstoken tok WHERE "+s.tokenVisibleClause(q, u)),
 	}
