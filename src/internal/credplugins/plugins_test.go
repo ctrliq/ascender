@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1006,6 +1007,60 @@ func TestGitHubTokenNeed(t *testing.T) {
 	} {
 		if got := githubTokenNeed(Env{JobTimeout: tc.timeout}); got != tc.want {
 			t.Errorf("timeout %d: got %v, want %v", tc.timeout, got, tc.want)
+		}
+	}
+}
+
+func TestGitHubAppTokenExpiresAt(t *testing.T) {
+	saved := githubTokens
+	githubTokens = &githubTokenCache{entries: map[string]*githubTokenEntry{}}
+	defer func() { githubTokens = saved }()
+	now := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
+	githubNow = func() time.Time { return now }
+	defer func() { githubNow = time.Now }()
+	key, _ := rsa.GenerateKey(rand.Reader, 2048)
+	pemKey := string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
+	var minted atomic.Int32
+	// expiresAt is what GitHub answers for expires_at, given when it is
+	// asked; nil leaves it out.
+	var expiresAt atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := map[string]any{"token": fmt.Sprintf("ghs_%d", minted.Add(1))}
+		if f, ok := expiresAt.Load().(func() any); ok {
+			body["expires_at"] = f()
+		}
+		writeJSON(w, 201, body)
+	}))
+	defer srv.Close()
+	kw := Kwargs{"github_api_url": srv.URL, "app_or_client_id": "1", "install_id": "7", "private_rsa_key": pemKey}
+	short, noTimeout := Env{JobTimeout: 60}, Env{}
+	get := func(name string, env Env, kw Kwargs, want string) {
+		t.Helper()
+		v, err := lookup(t, "github_app_lookup", env, kw)
+		wantValue(t, name, v, err, want)
+	}
+
+	// An expires_at earlier than the hour is the one kept: 20 minutes is
+	// enough for a short job (10) and not for one without a timeout (30).
+	expiresAt.Store(func() any { return now.Add(20 * time.Minute).Format(time.RFC3339) })
+	get("earlier expiry", short, kw, "ghs_1")
+	get("earlier expiry, reused", short, kw, "ghs_1")
+	get("earlier expiry, too short", noTimeout, kw, "ghs_2")
+	// The new token also expires in 20 minutes. Reused while exactly 10
+	// are left, and not a second later.
+	now = now.Add(10 * time.Minute)
+	get("at the boundary", short, kw, "ghs_2")
+	now = now.Add(time.Second)
+	get("past the boundary", short, kw, "ghs_3")
+
+	// An expires_at that does not parse, or is not a string, keeps nothing.
+	for i, v := range []any{"2030-13-45T25:00:00Z", "soon", float64(now.Add(time.Hour).Unix())} {
+		expiresAt.Store(func() any { return v })
+		kwBad := kw.with("install_id", strconv.Itoa(100+i))
+		first, _ := lookup(t, "github_app_lookup", short, kwBad)
+		second, _ := lookup(t, "github_app_lookup", short, kwBad)
+		if first == nil || first == second {
+			t.Errorf("expires_at %#v: got %v then %v, want two new tokens", v, first, second)
 		}
 	}
 }
