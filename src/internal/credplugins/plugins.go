@@ -31,6 +31,8 @@ type Env struct {
 	TaskEnv map[string]string
 	// AllowAWSDefaultCredentials is AWS_SECRETS_MANAGER_ALLOW_DEFAULT_CREDENTIALS.
 	AllowAWSDefaultCredentials bool
+	// AllowAzureManagedIdentity is AZURE_KEYVAULT_ALLOW_MANAGED_IDENTITY.
+	AllowAzureManagedIdentity bool
 	// JobID is the job whose credentials are being looked up, and
 	// JobTimeout its timeout in seconds (0 for none); both 0 outside a job.
 	JobID, JobTimeout int64
@@ -116,6 +118,9 @@ type Exception struct {
 	// awsDetail is "<error code> from <operation>" for a botocore
 	// ClientError.
 	awsDetail string
+	// azureStatus is the status of the response an azure-core
+	// HttpResponseError was raised for.
+	azureStatus int
 }
 
 func (e *Exception) Error() string {
