@@ -39,27 +39,43 @@ func githubAppBackend(ctx context.Context, env Env, kw Kwargs) (any, error) {
 	if base == "" {
 		base = githubPublicAPI
 	}
+	base = strings.TrimRight(base, "/")
+	// A test asks GitHub every time, since it is there to show that the
+	// key and installation work now; it neither uses nor keeps a token.
+	if env.Test {
+		tok, _, err := mintGitHubAppToken(ctx, env, apiURL, base, appID, kw["install_id"], installID, key)
+		return tok, err
+	}
+	return githubTokens.get(ctx, githubTokenKey(base, appID, installID, key), githubTokenNeed(env), func() (any, time.Time, error) {
+		return mintGitHubAppToken(ctx, env, apiURL, base, appID, kw["install_id"], installID, key)
+	})
+}
+
+// mintGitHubAppToken asks GitHub for a new installation access token, and
+// returns it with the time it expires (zero if GitHub did not say).
+func mintGitHubAppToken(ctx context.Context, env Env, apiURL, base, appID string, rawInstallID any, installID int64, key string) (any, time.Time, error) {
+	start := githubNow()
 	// AppAuth.create_jwt: issued a minute back, good for five.
-	now := time.Now().Unix()
+	now := start.Unix()
 	jwt, err := signRS256(key, map[string]any{"iat": now - 60, "exp": now + 300, "iss": appID})
 	if err != nil {
-		return nil, err
+		return nil, time.Time{}, err
 	}
 	s, err := newSession(env, httpOpts{})
 	if err != nil {
-		return nil, err
+		return nil, time.Time{}, err
 	}
 	header := http.Header{
 		"Authorization": {"Bearer " + jwt},
 		"Accept":        {"application/vnd.github.machine-man-preview+json"},
 		"User-Agent":    {"PyGithub/Python"},
 	}
-	resp, err := s.do(ctx, "POST", strings.TrimRight(base, "/")+fmt.Sprintf("/app/installations/%d/access_tokens", installID), header, map[string]any{"permissions": map[string]any{}})
+	resp, err := s.do(ctx, "POST", base+fmt.Sprintf("/app/installations/%d/access_tokens", installID), header, map[string]any{"permissions": map[string]any{}})
 	if err != nil {
-		return nil, err
+		return nil, time.Time{}, err
 	}
 	docURL := "See https://docs.github.com/rest/reference/apps#create-an-installation-access-token-for-an-app"
-	appContext := fmt.Sprintf("app_or_client_id: %s, install_id: %s", appID, PyStr(kw["install_id"]))
+	appContext := fmt.Sprintf("app_or_client_id: %s, install_id: %s", appID, PyStr(rawInstallID))
 	if resp.status >= 400 {
 		// GitHub's own error message only, not the body: the API URL is
 		// the credential's, and whatever answers there is not to be read
@@ -73,19 +89,19 @@ func githubAppBackend(ctx context.Context, env Env, kw Kwargs) (any, error) {
 			}
 		}
 		if resp.status == http.StatusNotFound {
-			return nil, exc("ValueError", "Failed to retrieve a GitHub installation token from %s using %s. Is the app installed? %s.\n\n%s", apiURL, appContext, docURL, detail)
+			return nil, time.Time{}, exc("ValueError", "Failed to retrieve a GitHub installation token from %s using %s. Is the app installed? %s.\n\n%s", apiURL, appContext, docURL, detail)
 		}
-		return nil, exc("RuntimeError", "An unexpected error happened while talking to GitHub API @ %s (%s). Is the app or client ID correct? And the private RSA key? %s.\n\n%s", apiURL, appContext, docURL, detail)
+		return nil, time.Time{}, exc("RuntimeError", "An unexpected error happened while talking to GitHub API @ %s (%s). Is the app or client ID correct? And the private RSA key? %s.\n\n%s", apiURL, appContext, docURL, detail)
 	}
 	j, err := resp.json()
 	if err != nil {
-		return nil, err
+		return nil, time.Time{}, err
 	}
 	tok, err := index(j, "token")
 	if err != nil {
-		return nil, exc("RuntimeError", "Broken GitHub @ %s with %s. It is a bug, please report it to the developers.\n\n%v", apiURL, appContext, err)
+		return nil, time.Time{}, exc("RuntimeError", "Broken GitHub @ %s with %s. It is a bug, please report it to the developers.\n\n%v", apiURL, appContext, err)
 	}
-	return tok, nil
+	return tok, githubTokenExpiry(j, start), nil
 }
 
 // pyInt is int(v).

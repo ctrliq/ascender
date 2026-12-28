@@ -20,6 +20,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -836,5 +837,151 @@ func TestLookupProxyChecksTarget(t *testing.T) {
 	}
 	if _, err := s.do(context.Background(), "GET", "http://10.0.0.5:8200/v1/x", nil, nil); err != nil || proxied.Load() != 1 {
 		t.Errorf("private target through proxy: err %v, proxied %d", err, proxied.Load())
+	}
+}
+
+func TestGitHubAppTokenReuse(t *testing.T) {
+	key, _ := rsa.GenerateKey(rand.Reader, 2048)
+	pemKey := string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
+	// A cache of its own, so that runs and other tests leave nothing in it.
+	saved := githubTokens
+	githubTokens = &githubTokenCache{entries: map[string]*githubTokenEntry{}}
+	defer func() { githubTokens = saved }()
+	now := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
+	var clock sync.Mutex
+	githubNow = func() time.Time { clock.Lock(); defer clock.Unlock(); return now }
+	defer func() { githubNow = time.Now }()
+	advance := func(d time.Duration) { clock.Lock(); now = now.Add(d); clock.Unlock() }
+	var minted atomic.Int32
+	var noExpiry, fail atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if fail.Load() {
+			writeJSON(w, 404, map[string]any{"message": "Not Found"})
+			return
+		}
+		n := minted.Add(1)
+		body := map[string]any{"token": fmt.Sprintf("ghs_%d", n)}
+		if !noExpiry.Load() {
+			// GitHub's clock is two hours ahead: the token is still
+			// trusted for no more than an hour.
+			body["expires_at"] = githubNow().Add(3 * time.Hour).Format(time.RFC3339)
+		}
+		writeJSON(w, 201, body)
+	}))
+	defer srv.Close()
+	kw := Kwargs{"github_api_url": srv.URL + "/", "app_or_client_id": "1", "install_id": "7", "private_rsa_key": pemKey}
+	get := func(name string, env Env, kw Kwargs, want string) {
+		t.Helper()
+		v, err := lookup(t, "github_app_lookup", env, kw)
+		wantValue(t, name, v, err, want)
+	}
+
+	get("first", Env{}, kw, "ghs_1")
+	get("reused", Env{}, kw, "ghs_1")
+	// The same installation through the URL without its slash.
+	get("same url", Env{}, kw.with("github_api_url", srv.URL), "ghs_1")
+	// Any input that differs makes a token of its own.
+	get("other install", Env{}, kw.with("install_id", "8"), "ghs_2")
+	get("other app", Env{}, kw.with("app_or_client_id", "2"), "ghs_3")
+	key2, _ := rsa.GenerateKey(rand.Reader, 2048)
+	get("other key", Env{}, kw.with("private_rsa_key", string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key2)}))), "ghs_4")
+	get("still reused", Env{}, kw, "ghs_1")
+	// A test always asks GitHub and keeps nothing.
+	get("test", Env{Test: true}, kw, "ghs_5")
+	get("after test", Env{}, kw, "ghs_1")
+
+	// 31 minutes left: a job with a long timeout needs 55.
+	advance(29 * time.Minute)
+	get("job with a long timeout", Env{JobTimeout: 7200}, kw, "ghs_6")
+	// 29 minutes left: a short job needs 10, a 20-minute one 25, and a
+	// job without a timeout 30.
+	advance(31 * time.Minute)
+	get("short job", Env{JobTimeout: 60}, kw, "ghs_6")
+	get("20-minute job", Env{JobTimeout: 1200}, kw, "ghs_6")
+	get("no timeout", Env{}, kw, "ghs_7")
+
+	// A failed mint drops the old token, which a short job could have
+	// used.
+	advance(31 * time.Minute)
+	fail.Store(true)
+	_, err := lookup(t, "github_app_lookup", Env{}, kw)
+	wantClass(t, "not installed", err, "ValueError")
+	fail.Store(false)
+	get("after a failure", Env{JobTimeout: 60}, kw, "ghs_8")
+	// No expires_at: nothing is kept.
+	noExpiry.Store(true)
+	kwNoExp := kw.with("install_id", "9")
+	get("no expiry", Env{}, kwNoExp, "ghs_9")
+	get("no expiry again", Env{}, kwNoExp, "ghs_10")
+	noExpiry.Store(false)
+
+	// Lookups that start together make one token between them.
+	advance(2 * time.Hour)
+	before := minted.Load()
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() { defer wg.Done(); _, _ = lookup(t, "github_app_lookup", Env{}, kw) }()
+	}
+	wg.Wait()
+	if n := minted.Load() - before; n != 1 {
+		t.Errorf("concurrent lookups minted %d tokens, want 1", n)
+	}
+	// Expired entries are dropped.
+	githubTokens.mu.Lock()
+	n := len(githubTokens.entries)
+	githubTokens.mu.Unlock()
+	if n != 1 {
+		t.Errorf("%d entries kept, want only the live one", n)
+	}
+}
+
+func TestGitHubTokenCacheWait(t *testing.T) {
+	c := &githubTokenCache{entries: map[string]*githubTokenEntry{}}
+	started, release := make(chan struct{}), make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.get(context.Background(), "k", time.Minute, func() (any, time.Time, error) {
+			close(started)
+			<-release
+			return "tok", time.Now().Add(time.Hour), nil
+		})
+		done <- err
+	}()
+	<-started
+	// A lookup waiting for a hung mint stops when its context ends.
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := c.get(ctx, "k", time.Minute, func() (any, time.Time, error) {
+		t.Error("second mint while the first runs")
+		return nil, time.Time{}, nil
+	}); err != context.DeadlineExceeded {
+		t.Errorf("waiter: got %v, want %v", err, context.DeadlineExceeded)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if v, err := c.get(context.Background(), "k", time.Minute, func() (any, time.Time, error) {
+		return nil, time.Time{}, fmt.Errorf("minted again")
+	}); v != "tok" || err != nil {
+		t.Errorf("after the wait: got %v, %v", v, err)
+	}
+	if n := c.entries["k"].users; n != 0 {
+		t.Errorf("%d users left", n)
+	}
+}
+
+func TestGitHubTokenNeed(t *testing.T) {
+	for _, tc := range []struct {
+		timeout int64
+		want    time.Duration
+	}{
+		{0, 30 * time.Minute}, {-1, 30 * time.Minute}, {1, 10 * time.Minute}, {1200, 25 * time.Minute},
+		{3000, 55 * time.Minute}, {3300, 55 * time.Minute}, {1 << 62, 55 * time.Minute},
+	} {
+		if got := githubTokenNeed(Env{JobTimeout: tc.timeout}); got != tc.want {
+			t.Errorf("timeout %d: got %v, want %v", tc.timeout, got, tc.want)
+		}
 	}
 }
