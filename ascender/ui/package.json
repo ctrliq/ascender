@@ -65,7 +65,7 @@
     "globals": "^17.13.0",
     "jsdom": "^30.0.1",
     "postcss": "^8.5.32",
-    "prettier": "3.9.10",
+    "prettier": "3.10.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.71.1",
     "vite": "^8.3.7",
