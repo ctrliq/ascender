@@ -112,8 +112,10 @@ sync. The cache is `githubTokenCache` in
   without a timeout (its own, or the default timeout setting for its kind), or the job's timeout plus 5 minutes (at least 10 minutes
   and at most 55) for one with a timeout. Otherwise, a new token replaces
   it. That is about one or two tokens per installation per hour.
-- Lookups for the same key that start together wait for one token between
-  them. A lookup whose job is canceled stops waiting.
+- Lookups for the same key that need a new token together wait for one
+  token between them, and a lookup whose job is canceled stops waiting.
+  While a new token is made, a lookup that the kept token is good enough
+  for takes it without waiting.
 - A failed request drops the kept token. A response without a usable
   `expires_at` is not kept.
 - **Test** always asks GitHub, so that it shows that the key and

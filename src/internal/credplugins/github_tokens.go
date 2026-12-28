@@ -47,10 +47,12 @@ type githubTokenCache struct {
 }
 
 // githubTokenEntry is the last token of one key. Its turn is held while a
-// new one is made, so lookups that start together make one between them;
-// one whose context ends stops waiting for it. users counts the lookups
-// that hold or wait for the turn, under the cache's lock: an entry nobody
-// uses, whose token has expired, is dropped.
+// new one is made, so lookups that need one together make one between
+// them; one whose context ends stops waiting for it. A lookup the kept
+// token is good enough for takes it without waiting for the turn. users
+// counts the lookups that hold or wait for the turn: an entry nobody uses,
+// whose token has expired, is dropped. users, token and expires are read
+// and written under the cache's lock.
 type githubTokenEntry struct {
 	turn    chan struct{}
 	users   int
@@ -113,8 +115,9 @@ func minTime(a, b time.Time) time.Time {
 
 // get returns key's token if at least need of its life is left, and
 // otherwise one mint makes, which it keeps if mint says when it expires.
-// A failed mint keeps nothing and drops the old token: GitHub refusing a
-// new one may mean it revoked the old one too.
+// While a mint runs, the old token stays for lookups it is good enough
+// for. A failed mint keeps nothing and drops the old token: GitHub
+// refusing a new one may mean it revoked the old one too.
 func (c *githubTokenCache) get(ctx context.Context, key string, need time.Duration, mint func() (any, time.Time, error)) (any, error) {
 	now := githubNow()
 	c.mu.Lock()
@@ -127,6 +130,10 @@ func (c *githubTokenCache) get(ctx context.Context, key string, need time.Durati
 	if e == nil {
 		e = &githubTokenEntry{turn: make(chan struct{}, 1)}
 		c.entries[key] = e
+	}
+	if tok, ok := e.usable(now, need); ok {
+		c.mu.Unlock()
+		return tok, nil
 	}
 	e.users++
 	c.mu.Unlock()
@@ -142,10 +149,16 @@ func (c *githubTokenCache) get(ctx context.Context, key string, need time.Durati
 		return nil, ctx.Err()
 	}
 	defer func() { <-e.turn }()
-	if e.token != nil && e.expires.Sub(githubNow()) >= need {
-		return e.token, nil
+	// The lookup that had the turn before may have made one.
+	c.mu.Lock()
+	tok, ok := e.usable(githubNow(), need)
+	c.mu.Unlock()
+	if ok {
+		return tok, nil
 	}
 	tok, expires, err := mint()
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	e.token, e.expires = nil, time.Time{}
 	if err != nil {
 		return nil, err
@@ -154,4 +167,13 @@ func (c *githubTokenCache) get(ctx context.Context, key string, need time.Durati
 		e.token, e.expires = tok, expires
 	}
 	return tok, nil
+}
+
+// usable is e's token, if at least need of its life is left at now. The
+// caller holds the cache's lock.
+func (e *githubTokenEntry) usable(now time.Time, need time.Duration) (any, bool) {
+	if e.token != nil && e.expires.Sub(now) >= need {
+		return e.token, true
+	}
+	return nil, false
 }

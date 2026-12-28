@@ -970,6 +970,30 @@ func TestGitHubTokenCacheWait(t *testing.T) {
 	if n := c.entries["k"].users; n != 0 {
 		t.Errorf("%d users left", n)
 	}
+
+	// While a lookup that needs more makes a new token, one the kept
+	// token is good enough for takes it without waiting.
+	started, release = make(chan struct{}), make(chan struct{})
+	go func() {
+		_, err := c.get(context.Background(), "k", 2*time.Hour, func() (any, time.Time, error) {
+			close(started)
+			<-release
+			return "tok2", time.Now().Add(time.Hour), nil
+		})
+		done <- err
+	}()
+	<-started
+	ctx2, cancel2 := context.WithTimeout(context.Background(), time.Second)
+	defer cancel2()
+	if v, err := c.get(ctx2, "k", time.Minute, func() (any, time.Time, error) {
+		return nil, time.Time{}, fmt.Errorf("minted while a token was kept")
+	}); v != "tok" || err != nil {
+		t.Errorf("during a refresh: got %v, %v; want the kept token", v, err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestGitHubTokenNeed(t *testing.T) {
