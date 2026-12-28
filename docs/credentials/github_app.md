@@ -74,7 +74,7 @@ POST /api/v2/credentials/<source control credential id>/input_sources/
 ## How it works
 
 Each time a project sync (or anything else that uses the linked credential)
-starts, Ascender:
+starts, Ascender reuses a token it made earlier, if it can (see below), or:
 
 1. Signs a JWT with the App's private key, with the App or Client ID as its
    issuer, dated a minute in the past and expiring five minutes from now.
@@ -84,8 +84,53 @@ starts, Ascender:
 3. Uses the token as the password for the `x-access-token` user, which GitHub
    accepts for HTTPS Git operations.
 
-The token is never stored: a new one is made for each sync, and GitHub lets it
-expire after an hour, so it is safer than a long-lived personal access token.
+GitHub lets the token expire after an hour, so it is safer than a long-lived
+personal access token.
+
+### Token reuse
+
+A token is reused instead of making a new one for each sync. A sync uses its
+token within seconds, and a token used within seconds of being made is the
+one GitHub sometimes answers `404 Repository not found` for. A site that
+syncs many projects on every launch would also otherwise make one token per
+sync. The cache is `githubTokenCache` in
+`src/internal/credplugins/github_tokens.go`:
+
+- Tokens are kept only in the memory of the process that runs the lookup:
+  `ascender-task`, for every job on its node. They are never written to the
+  database or to a shared cache, and a restart forgets them.
+- A token is kept for the API URL, App or Client ID, installation ID and
+  private key it was made with. Its cache key is a SHA-256 digest of all four, so
+  two credentials that differ in any of them never share a token. An edited
+  lookup credential gets a new token at its next use. The token of a deleted
+  one is never served again, and it is dropped from memory by the first
+  lookup after it expires.
+- Its expiry is GitHub's `expires_at`, but no later than an hour after it was
+  asked for, in case GitHub's clock is ahead.
+- It is reused while enough of its life is left for the job that looks it
+  up, because the job may use it for as long as it runs: 30 minutes for a job
+  without a timeout (its own, or the default timeout setting for its kind),
+  or the job's timeout plus 5 minutes (at least 10 minutes and at most 55)
+  for one with a timeout. Otherwise, a new token replaces it.
+- How often GitHub is asked depends on what that leaves of the hour. With
+  lookups coming often, the cache asks about twice an hour for jobs without
+  a timeout, and less than twice for jobs with a timeout of up to 20
+  minutes. A job with a timeout of 50 minutes or more takes a token only in
+  its first 5 minutes, so jobs like that ask about every 5 minutes, twelve
+  times an hour. Each node keeps its own cache, so these rates are per node
+  for each installation, App, API URL and private key.
+- Lookups for the same key that need a new token together wait for one
+  token between them, and a lookup whose job is canceled stops waiting.
+  While a new token is made, a lookup that the kept token is good enough
+  for takes it without waiting.
+- A failed request drops the kept token. A response without a usable
+  `expires_at` is not kept.
+- **Test** always asks GitHub, so that it shows that the key and
+  installation work now. Its token is not kept.
+
+A token that GitHub revokes early, for example when the App is uninstalled,
+is still served until it is replaced, so syncs fail on the git step rather
+than with the error below for up to 50 minutes.
 
 ## Troubleshooting
 
