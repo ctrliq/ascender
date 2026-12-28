@@ -109,9 +109,16 @@ sync. The cache is `githubTokenCache` in
   asked for, in case GitHub's clock is ahead.
 - It is reused while enough of its life is left for the job that looks it
   up, because the job may use it for as long as it runs: 30 minutes for a job
-  without a timeout (its own, or the default timeout setting for its kind), or the job's timeout plus 5 minutes (at least 10 minutes
-  and at most 55) for one with a timeout. Otherwise, a new token replaces
-  it. That is about one or two tokens per installation per hour.
+  without a timeout (its own, or the default timeout setting for its kind),
+  or the job's timeout plus 5 minutes (at least 10 minutes and at most 55)
+  for one with a timeout. Otherwise, a new token replaces it.
+- How often GitHub is asked depends on what that leaves of the hour. With
+  lookups coming often, the cache asks about twice an hour for jobs without
+  a timeout, and less than twice for jobs with a timeout of up to 20
+  minutes. A job with a timeout of 50 minutes or more takes a token only in
+  its first 5 minutes, so jobs like that ask about every 5 minutes, twelve
+  times an hour. Each node keeps its own cache, so these rates are per node
+  for each installation, App, API URL and private key.
 - Lookups for the same key that need a new token together wait for one
   token between them, and a lookup whose job is canceled stops waiting.
   While a new token is made, a lookup that the kept token is good enough
