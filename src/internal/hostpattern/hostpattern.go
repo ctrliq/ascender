@@ -20,7 +20,12 @@
 // Every pattern Ansible accepts decides membership host by host (a name,
 // a group, a glob, a regex, and & and ! combinations of them), so the
 // hosts a limit matches in a part of an inventory are the hosts it
-// matches in the whole inventory that are in that part.
+// matches in the whole inventory that are in that part. The exception is
+// a pattern that names a host: Ansible takes it as that host only where
+// the host is in the inventory, and elsewhere matches it as a group or a
+// name pattern. A limit with such a pattern that would match other hosts
+// that way (all, a group renamed to the host's name, a host name that is
+// a glob) is unevaluable.
 package hostpattern
 
 import (
@@ -53,7 +58,10 @@ type pattern struct {
 	// glob is true when the pattern is checked against host names even
 	// if a group matches (_enumerate_matches: a regex, or any of . ? * [).
 	glob bool
-	re   *pyre.Regexp
+	// literal is the name a pattern without a regex or a wildcard
+	// (* ? [) stands for: it matches only the group or host of that name.
+	literal string
+	re      *pyre.Regexp
 }
 
 // pyFormat is str.format for the pattern sources below: the named fields,
@@ -244,6 +252,9 @@ func Parse(limit string) (l *Limit, ok bool) {
 			}
 			expr = pyre.FnmatchTranslate(base)
 			pat.glob = strings.ContainsAny(base, ".?*[")
+			if !strings.ContainsAny(base, "?*[") {
+				pat.literal = base
+			}
 		}
 		re, err := pyre.Compile(expr, 0)
 		if err != nil {
@@ -263,7 +274,7 @@ func Parse(limit string) (l *Limit, ok bool) {
 	}
 	// With no plain pattern, 'all' comes first.
 	if len(regular) == 0 {
-		regular = []pattern{{raw: "all", re: allPattern}}
+		regular = []pattern{{raw: "all", literal: "all", re: allPattern}}
 	}
 	return &Limit{patterns: append(append(regular, intersect...), exclude...)}, true
 }
@@ -367,15 +378,22 @@ func (l *Limit) match(inv *Inventory) (hosts map[string]bool, ok bool) {
 
 	out := map[string]bool{}
 	for _, p := range l.patterns {
-		// _evaluate_patterns takes a pattern that names a host as that
-		// host, whatever its prefix.
-		if hostSet[p.raw] {
-			out[p.raw] = true
-			continue
-		}
-		that, err := enumerate(p, inv.Hosts, groups)
+		that, err := enumerate(p, inv.Hosts, hostSet, groups)
 		if err != nil {
 			return nil, false
+		}
+		// _evaluate_patterns takes a pattern that names a host as that
+		// host, whatever its prefix. A part of the inventory without the
+		// host matches the pattern as enumerate does, which must then
+		// find no other host.
+		if hostSet[p.raw] {
+			for h := range that {
+				if h != p.raw {
+					return nil, false
+				}
+			}
+			out[p.raw] = true
+			continue
 		}
 		switch p.op {
 		case '&':
@@ -399,9 +417,20 @@ func (l *Limit) match(inv *Inventory) (hosts map[string]bool, ok bool) {
 
 // enumerate is _enumerate_matches: the hosts of the groups the pattern
 // matches, and the hosts it matches by name when no group does or it is a
-// regex or a glob.
-func enumerate(p pattern, hosts []string, groups map[string][]string) (map[string]bool, error) {
+// regex or a glob. A literal pattern (fnmatch.translate escapes it, and
+// the match is exact) is looked up by name.
+func enumerate(p pattern, hosts []string, hostSet map[string]bool, groups map[string][]string) (map[string]bool, error) {
 	out := map[string]bool{}
+	if p.literal != "" {
+		members, isGroup := groups[p.literal]
+		for _, h := range members {
+			out[h] = true
+		}
+		if (!isGroup || p.glob) && hostSet[p.literal] {
+			out[p.literal] = true
+		}
+		return out, nil
+	}
 	matchedGroup := false
 	for name, members := range groups {
 		ok, err := p.re.MatchErr(name)

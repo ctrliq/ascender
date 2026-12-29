@@ -2,7 +2,9 @@ package hostpattern
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
+	"slices"
 	"sort"
 	"testing"
 )
@@ -83,6 +85,48 @@ func TestLimitsGolden(t *testing.T) {
 	}
 }
 
+// A pattern that names a host is that host only in the slices that hold
+// it; in the others Ansible matches it as a group or a name pattern. A
+// limit is unevaluable when that would target other hosts.
+func TestPatternNamingHostAndMore(t *testing.T) {
+	for _, c := range []struct {
+		inv   Inventory
+		limit string
+		want  []string // nil: unevaluable
+	}{
+		// Renamed under force_valid_group_names=always: in a slice without
+		// host web_prod, Ansible runs b.
+		{Inventory{Hosts: []string{"a", "b", "c", "web_prod", "z"}, Groups: map[string][]string{"web-prod": {"b"}}}, "web_prod,z", nil},
+		{Inventory{Hosts: []string{"all", "b", "c"}}, "all,b", nil},
+		{Inventory{Hosts: []string{"ungrouped", "b"}}, "ungrouped", nil},
+		{Inventory{Hosts: []string{"web*", "web1"}}, "web*", nil},
+		// Only the host itself: evaluated.
+		{Inventory{Hosts: []string{"a", "b", "c"}, Groups: map[string][]string{"g": {"b"}}}, "a,g", []string{"a", "b"}},
+		{Inventory{Hosts: []string{"web*", "x"}}, "web*", []string{"web*"}},
+		{Inventory{Hosts: []string{"a", "b", "c"}}, "all:&a", []string{"a"}},
+	} {
+		l, ok := Parse(c.limit)
+		if !ok {
+			t.Fatalf("%q: not parsed", c.limit)
+		}
+		matched, ok := l.Match(&c.inv)
+		if c.want == nil {
+			if ok {
+				t.Errorf("%q on %v: evaluated %v, want it left to Ansible", c.limit, c.inv.Hosts, matched)
+			}
+			continue
+		}
+		var got []string
+		for h := range matched {
+			got = append(got, h)
+		}
+		sort.Strings(got)
+		if !ok || !slices.Equal(got, c.want) {
+			t.Errorf("%q on %v: %v %v, want %v", c.limit, c.inv.Hosts, got, ok, c.want)
+		}
+	}
+}
+
 func TestSafeGroupName(t *testing.T) {
 	for in, want := range map[string]string{
 		"web": "web", "web-prod": "web_prod", "web.prod": "web_prod", "1st": "_st", "a1": "a1",
@@ -132,6 +176,57 @@ func TestParseEmpty(t *testing.T) {
 	for _, s := range []string{"", "  ", ",", " , "} {
 		if _, ok := Parse(s); ok {
 			t.Errorf("%q: parsed, want no limit", s)
+		}
+	}
+}
+
+// A literal pattern is looked up by name: the same hosts as its fnmatch
+// regex finds, for every name of the golden inventory, as it is and with
+// its groups renamed.
+func TestLiteralLookup(t *testing.T) {
+	raw, err := os.ReadFile("testdata/limits.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden struct {
+		Inventory Inventory `json:"inventory"`
+	}
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+	names := []string{"all", "ungrouped", "nohost", "DB1", "web_prod"}
+	names = append(names, golden.Inventory.Hosts...)
+	for g := range golden.Inventory.Groups {
+		names = append(names, g)
+	}
+	for _, inv := range []*Inventory{&golden.Inventory, safeGroupNames(&golden.Inventory)} {
+		hostSet := map[string]bool{}
+		for _, h := range inv.Hosts {
+			hostSet[h] = true
+		}
+		groups := map[string][]string{"all": inv.Hosts, "ungrouped": nil}
+		for g, m := range inv.Groups {
+			groups[g] = m
+		}
+		for _, name := range names {
+			l, ok := Parse(name)
+			if !ok {
+				continue
+			}
+			p := l.patterns[0]
+			if p.literal != name {
+				t.Errorf("%q: literal %q", name, p.literal)
+				continue
+			}
+			fast, _ := enumerate(p, inv.Hosts, hostSet, groups)
+			p.literal = ""
+			slow, err := enumerate(p, inv.Hosts, hostSet, groups)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !maps.Equal(fast, slow) {
+				t.Errorf("%q: lookup %v, regex %v", name, fast, slow)
+			}
 		}
 	}
 }
