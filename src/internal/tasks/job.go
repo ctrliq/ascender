@@ -667,16 +667,19 @@ func (r *jobRun) inventoryHosts(includeDisabled bool) ([]*models.Host, error) {
 	if err != nil {
 		return nil, err
 	}
-	return r.slice(hosts)
+	return r.slice(hosts, includeDisabled)
 }
 
-// slice applies the job's slice to the inventory's hosts.
-func (r *jobRun) slice(hosts []*models.Host) ([]*models.Host, error) {
+// slice applies the job's slice to the inventory's hosts. The limit is
+// evaluated against the hosts Ansible will see, disabled ones only with
+// includeDisabled (the fact cache's): a pattern that names a host is that
+// host, so a disabled host named all would otherwise hide the group, and
+// the run would not slice the hosts the launch counted.
+func (r *jobRun) slice(hosts []*models.Host, includeDisabled bool) ([]*models.Host, error) {
 	if r.job.JobSliceCount <= 1 || r.job.JobSliceNumber <= 0 {
 		return hosts, nil
 	}
-	// Disabled hosts too: the fact cache's hosts include them.
-	limited, ok, err := api.LimitMatchedHosts(r.ctx, r.d.DB.Pool, r.inventory, r.job.Limit, true)
+	limited, ok, err := api.LimitMatchedHosts(r.ctx, r.d.DB.Pool, r.inventory, r.job.Limit, includeDisabled)
 	if err != nil {
 		return nil, err
 	}
@@ -738,7 +741,7 @@ func (r *jobRun) factCacheHosts() ([]*models.Host, error) {
 		}
 		hosts = append(hosts, h)
 	}
-	return r.slice(hosts)
+	return r.slice(hosts, true)
 }
 
 // writeInventory writes the inventory script (write_inventory_file): a

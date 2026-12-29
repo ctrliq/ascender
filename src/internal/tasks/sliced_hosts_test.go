@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -43,6 +44,39 @@ func TestSlicedHosts(t *testing.T) {
 		got := names(slicedHosts(hosts, c.number, c.count, c.pinned, c.limited))
 		if !slices.Equal(got, c.want) {
 			t.Errorf("slice %d/%d pinned %q limited %v: %v, want %v", c.number, c.count, c.pinned, c.limited != nil, got, c.want)
+		}
+	}
+}
+
+// A slice of the run evaluates the limit against the enabled hosts, as the
+// launch counted them: a disabled host named all must not stand for the
+// pattern all, or both slices would be left without a host.
+func TestJobRunSliceIgnoresDisabledHosts(t *testing.T) {
+	database := claimScratchDB(t)
+	ctx := context.Background()
+	org := insertRow(t, database, "main_organization", map[string]any{"name": "zz-slice-org"})
+	invID := insertRow(t, database, "main_inventory", map[string]any{"name": "zz-slice-inv", "organization_id": org, "kind": "", "variables": ""})
+	for name, enabled := range map[string]bool{"a": true, "b": true, "all": false} {
+		insertRow(t, database, "main_host", map[string]any{"name": name, "inventory_id": invID, "enabled": enabled, "ansible_facts": "{}", "variables": ""})
+	}
+	inv, err := models.GetInventory(ctx, database.Pool, invID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &Dispatcher{DB: database}
+	for slice, want := range map[int64][]string{1: {"a"}, 2: {"b"}} {
+		r := &jobRun{baseRun: baseRun{d: d, ctx: ctx}, inventory: inv,
+			job: &models.Job{Limit: "all", JobSliceCount: 2, JobSliceNumber: slice}}
+		hosts, err := r.inventoryHosts(false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, h := range hosts {
+			got = append(got, h.Name)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("slice %d: %v, want %v", slice, got, want)
 		}
 	}
 }
