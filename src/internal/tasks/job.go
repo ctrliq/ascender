@@ -692,9 +692,11 @@ func (r *jobRun) slice(hosts []*models.Host, includeDisabled bool) ([]*models.Ho
 // slicedHosts is Inventory.get_sliced_hosts: every sliceCount-th host from
 // host sliceNumber, the pinned hosts left out of the distribution and
 // added to every slice. With limited (the hosts the job's limit targets,
-// nil when it cannot be evaluated before the run) only those are
-// distributed, as effectiveSliceCount counted them, so that every slice
-// has a host the limit targets; the others would not run anyway.
+// nil when it cannot be evaluated before the run) the hosts it targets
+// are distributed among themselves, as effectiveSliceCount counted them,
+// so that every slice has one. The others will not run, but each stays in
+// the slice it had without the limit: a play that delegates to one, or
+// reads its group or variables, still finds it in that slice's inventory.
 func slicedHosts(hosts []*models.Host, sliceNumber, sliceCount int64, pinned string, limited map[string]bool) []*models.Host {
 	if sliceCount <= 1 || sliceNumber <= 0 {
 		return hosts
@@ -705,17 +707,22 @@ func slicedHosts(hosts []*models.Host, sliceNumber, sliceCount int64, pinned str
 			pinnedNames[n] = true
 		}
 	}
-	var pinnedHosts, others []*models.Host
+	var pinnedHosts, out []*models.Host
+	var i, targeted int64
 	for _, h := range hosts {
 		if pinnedNames[h.Name] {
 			pinnedHosts = append(pinnedHosts, h)
-		} else if limited == nil || limited[h.Name] {
-			others = append(others, h)
+			continue
 		}
-	}
-	var out []*models.Host
-	for i := int(sliceNumber - 1); i < len(others); i += int(sliceCount) {
-		out = append(out, others[i])
+		pos := i
+		i++
+		if limited != nil && limited[h.Name] {
+			pos = targeted
+			targeted++
+		}
+		if pos%sliceCount == sliceNumber-1 {
+			out = append(out, h)
+		}
 	}
 	out = append(out, pinnedHosts...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })

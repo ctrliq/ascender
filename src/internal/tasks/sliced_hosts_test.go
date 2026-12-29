@@ -31,15 +31,16 @@ func TestSlicedHosts(t *testing.T) {
 		{1, 3, "", nil, []string{"foo0", "foo3"}},
 		{3, 3, "", nil, []string{"foo2", "foo5"}},
 		{2, 3, "foo5", nil, []string{"foo1", "foo4", "foo5"}},
-		// Only the hosts the limit targets are distributed: with limit
-		// foo0,foo1,foo5 and 3 slices, each slice has one of them.
-		{1, 3, "", limited, []string{"foo0"}},
-		{2, 3, "", limited, []string{"foo1"}},
-		{3, 3, "", limited, []string{"foo5"}},
+		// The hosts the limit targets are distributed among themselves:
+		// with limit foo0,foo1,foo5 and 3 slices, each slice has one of
+		// them. The others keep their slice from the rows above.
+		{1, 3, "", limited, []string{"foo0", "foo3"}},
+		{2, 3, "", limited, []string{"foo1", "foo4"}},
+		{3, 3, "", limited, []string{"foo2", "foo5"}},
 		// A pinned host is in every slice, targeted or not.
-		{1, 2, "foo5", limited, []string{"foo0", "foo5"}},
-		{2, 2, "foo5", limited, []string{"foo1", "foo5"}},
-		{2, 2, "foo3", limited, []string{"foo1", "foo3"}},
+		{1, 2, "foo5", limited, []string{"foo0", "foo2", "foo4", "foo5"}},
+		{2, 2, "foo5", limited, []string{"foo1", "foo3", "foo5"}},
+		{2, 2, "foo3", limited, []string{"foo1", "foo3", "foo4"}},
 	} {
 		got := names(slicedHosts(hosts, c.number, c.count, c.pinned, c.limited))
 		if !slices.Equal(got, c.want) {
