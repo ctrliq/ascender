@@ -26,6 +26,9 @@
 // name pattern. A limit with such a pattern that would match other hosts
 // that way (all, a group renamed to the host's name, a host name that is
 // a glob) is unevaluable.
+//
+// A localhost name (C.LOCALHOST) that matches nothing is the inventory's
+// host with one of those names, and is unevaluable when there are more.
 package hostpattern
 
 import (
@@ -381,6 +384,9 @@ func safeGroupName(name string) string {
 	return b.String()
 }
 
+// localhostNames is ansible-core's C.LOCALHOST.
+var localhostNames = map[string]bool{"localhost": true, "127.0.0.1": true, "::1": true}
+
 // match is Match with the group names as they are.
 func (l *Limit) match(inv *Inventory) (hosts map[string]bool, ok bool) {
 	hostSet := make(map[string]bool, len(inv.Hosts))
@@ -417,6 +423,25 @@ func (l *Limit) match(inv *Inventory) (hosts map[string]bool, ok bool) {
 		that, err := enumerate(p, inv.Hosts, hostSet, groups)
 		if err != nil {
 			return nil, false
+		}
+		// _match_one_pattern gives a localhost name that matches nothing
+		// the inventory's localhost: the first host added with one of
+		// those names. A part without it gets an implicit localhost,
+		// which is in no group, so with one such host every part agrees;
+		// with more, which comes first differs from part to part.
+		if len(that) == 0 && localhostNames[p.literal] {
+			var aliases []string
+			for _, h := range inv.Hosts {
+				if localhostNames[h] {
+					aliases = append(aliases, h)
+				}
+			}
+			if len(aliases) > 1 {
+				return nil, false
+			}
+			for _, h := range aliases {
+				that[h] = true
+			}
 		}
 		// _evaluate_patterns takes a pattern that names a host as that
 		// host, whatever its prefix. A part of the inventory without the

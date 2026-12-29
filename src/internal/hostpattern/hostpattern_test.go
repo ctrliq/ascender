@@ -109,25 +109,58 @@ func TestPatternNamingHostAndMore(t *testing.T) {
 		{Inventory{Hosts: []string{"web*", "x"}}, "web*", []string{"web*"}},
 		{Inventory{Hosts: []string{"a", "b", "c"}}, "all:&a", []string{"a"}},
 	} {
-		l, ok := Parse(c.limit)
-		if !ok {
-			t.Fatalf("%q: not parsed", c.limit)
+		checkMatch(t, c.inv, c.limit, c.want)
+	}
+}
+
+// TestLocalhostFallback: a localhost name that matches nothing is the
+// inventory's localhost-like host (checked with ansible-core: all:!localhost
+// runs a and b on hosts 127.0.0.1, a, b, and nothing on 127.0.0.1 alone).
+func TestLocalhostFallback(t *testing.T) {
+	for _, c := range []struct {
+		inv   Inventory
+		limit string
+		want  []string // nil: unevaluable
+	}{
+		{Inventory{Hosts: []string{"127.0.0.1", "a", "b"}}, "all:!localhost", []string{"a", "b"}},
+		{Inventory{Hosts: []string{"::1", "a"}}, "all,!localhost,!127.0.0.1", []string{"a"}},
+		{Inventory{Hosts: []string{"127.0.0.1", "a", "b"}}, "localhost", []string{"127.0.0.1"}},
+		{Inventory{Hosts: []string{"127.0.0.1", "a"}, Groups: map[string][]string{"g": {"a"}}}, "g,localhost", []string{"127.0.0.1", "a"}},
+		{Inventory{Hosts: []string{"a", "b"}}, "all:!localhost", []string{"a", "b"}},
+		{Inventory{Hosts: []string{"a", "b"}}, "localhost", []string{}},
+		// A host or group of that name is matched as such.
+		{Inventory{Hosts: []string{"localhost", "127.0.0.1", "a"}}, "all:!localhost", []string{"127.0.0.1", "a"}},
+		{Inventory{Hosts: []string{"127.0.0.1", "a"}, Groups: map[string][]string{"localhost": {"a"}}}, "all:!localhost", []string{"127.0.0.1"}},
+		// Two localhost-like hosts: Ansible takes the first one added,
+		// which differs from slice to slice.
+		{Inventory{Hosts: []string{"127.0.0.1", "::1", "a"}}, "all:!localhost", nil},
+	} {
+		checkMatch(t, c.inv, c.limit, c.want)
+	}
+}
+
+// checkMatch checks the hosts limit matches in inv; want nil means the
+// limit must be left to Ansible.
+func checkMatch(t *testing.T, inv Inventory, limit string, want []string) {
+	t.Helper()
+	l, ok := Parse(limit)
+	if !ok {
+		t.Fatalf("%q: not parsed", limit)
+	}
+	matched, ok := l.Match(&inv)
+	if want == nil {
+		if ok {
+			t.Errorf("%q on %v: evaluated %v, want it left to Ansible", limit, inv.Hosts, matched)
 		}
-		matched, ok := l.Match(&c.inv)
-		if c.want == nil {
-			if ok {
-				t.Errorf("%q on %v: evaluated %v, want it left to Ansible", c.limit, c.inv.Hosts, matched)
-			}
-			continue
-		}
-		var got []string
-		for h := range matched {
-			got = append(got, h)
-		}
-		sort.Strings(got)
-		if !ok || !slices.Equal(got, c.want) {
-			t.Errorf("%q on %v: %v %v, want %v", c.limit, c.inv.Hosts, got, ok, c.want)
-		}
+		return
+	}
+	got := []string{}
+	for h := range matched {
+		got = append(got, h)
+	}
+	sort.Strings(got)
+	if !ok || !slices.Equal(got, want) {
+		t.Errorf("%q on %v: %v %v, want %v", limit, inv.Hosts, got, ok, want)
 	}
 }
 
