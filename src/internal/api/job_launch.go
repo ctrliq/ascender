@@ -1208,7 +1208,12 @@ func (s *Server) createJobFromTemplate(ctx context.Context, actorID *int64, t *m
 	if acc.Limit != nil {
 		sliceLimit = *acc.Limit
 	}
-	effectiveSlices := s.effectiveSliceCount(ctx, t, inventory, sliceCount, sliceLimit)
+	// A slice of a sliced run (preventSlicing) takes its count from the
+	// workflow node: counting the inventory's hosts again is wasted.
+	effectiveSlices := int64(1)
+	if !preventSlicing {
+		effectiveSlices = s.effectiveSliceCount(ctx, t, inventory, sliceCount, sliceLimit)
+	}
 	federated := false
 	if inventory != nil && !prevent.federation {
 		var kind string
