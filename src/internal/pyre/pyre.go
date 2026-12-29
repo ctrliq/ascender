@@ -176,6 +176,12 @@ func (r *Regexp) Match(s string) bool {
 	return err == nil && ok
 }
 
+// MatchErr is Match that reports a match given up after MatchTimeout as
+// an error rather than as no match.
+func (r *Regexp) MatchErr(s string) (bool, error) {
+	return r.re.MatchString(s)
+}
+
 var (
 	cacheMu sync.Mutex
 	cache   = map[cacheKey]cached{}

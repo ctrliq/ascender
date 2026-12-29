@@ -6,6 +6,8 @@ Job Slicing solves this problem by adding a Job Template field `job_slice_count`
 
 The slice count can be prompted for at launch (`ask_job_slice_count_on_launch`). The number of slices is capped at the number of hosts in the inventory, so a template with a `job_slice_count` of 5 launched against an inventory of 3 hosts runs 3 slices, and against an inventory of one host a single job. A prompted slice count above 1 against an inventory too small to slice is refused (`400`, `Job inventory does not have enough hosts for slicing` under `job_slice_count`).
 
+A limit is applied before slicing (see [Limits](#limits)).
+
 The code is in `src/internal/api/job_launch.go` (`createJobFromTemplate`, `effectiveSliceCount`) and `src/internal/tasks/job.go` (`slicedHosts`).
 
 
@@ -14,6 +16,17 @@ The code is in `src/internal/api/job_launch.go` (`createJobFromTemplate`, `effec
 Each slice job has a `job_slice_number` (from 1) and the `job_slice_count` of the run. Its inventory is built from the inventory's hosts in name order, taking every `job_slice_count`-th host starting with host number `job_slice_number`: with 3 slices, slice 1 gets hosts 1, 4, 7, ..., slice 2 hosts 2, 5, 8, ..., and so on. Hosts keep their group memberships and variables. The fact cache is sliced the same way.
 
 A job template launched against a federated inventory makes one child job per input inventory instead of slices (see [Federated Inventory](./inventory/federated_inventory.md)).
+
+
+## Limits
+
+ansible-playbook fails when its `--limit` leaves no host in the inventory it was given. Every slice runs with the job's full limit, so if the whole inventory were divided, any slice with no host the limit targets would fail, and the workflow job with it. To prevent that, a sliced job distributes only the hosts the limit targets.
+
+At launch, the limit (the prompted one, else the template's) is evaluated against the inventory as Ansible would evaluate it. The slice count is then capped at the number of enabled hosts it targets, pinned hosts not counted. A limit that targets one host, or none, makes a plain job. Each slice job evaluates the limit again and distributes only the hosts it targets, in name order, as described in [How Hosts Are Distributed](#how-hosts-are-distributed). Pinned hosts are still added to every slice. Hosts the limit leaves out are in no slice, and they would not have run anyway.
+
+The evaluator (`src/internal/hostpattern`) handles the patterns ansible-core accepts. A limit is a list separated by commas. A limit without commas is a single address when Ansible would read it as one (a host name, IPv4 or IPv6 address, or a range, with or without a port), and otherwise a list separated by colons or whitespace. Each pattern is a host or group name (a group includes its descendant groups' hosts, and `all` and `ungrouped` are built in), a shell glob, a `~` regular expression (Python syntax, matched from the start of the name), or an `&` intersection or `!` exclusion of one of those. The evaluator's results are checked against ansible-core's own (`testdata/gen_limits.py`). Some limits can't be evaluated before the run: subscripts (`web[0]`, `web[0:2]`) select hosts by Ansible's order, and a limit file (`@file`) is read at run time. An invalid regular expression, or one that runs too long, can't be evaluated either. A job with such a limit is sliced across the whole inventory as before, and a slice may then have nothing to run.
+
+The prompted `job_slice_count` check (`Job inventory does not have enough hosts for slicing`) still counts the whole inventory, so a limit that targets too few hosts runs one job rather than refusing the launch.
 
 
 ## Implications for Job Execution
@@ -41,7 +54,7 @@ By default, Job Templates aren't configured to execute simultaneously (`allow_si
 
 ## Relaunch
 
-Relaunching a sliced workflow job (`POST /api/v2/workflow_jobs/N/relaunch/`) launches the job template again with the same prompts. It is refused when the slice count the run would get now differs from the original's (`Cannot relaunch sliced workflow job after slice count has changed.`), when the job template is gone (`Cannot relaunch slice workflow job orphaned from job template.`), and from failed nodes (`Cannot relaunch a sliced workflow job from failed nodes.`). Relaunching a single slice job (`POST /api/v2/jobs/N/relaunch/`) runs the same slice of the same inventory again. When `prevent_relaunch` is set on the job template, neither is allowed.
+Relaunching a sliced workflow job (`POST /api/v2/workflow_jobs/N/relaunch/`) launches the job template again with the same prompts. It is refused when the slice count the relaunch would get from those prompts (the prompted `job_slice_count` and `limit` included) differs from the original's (`Cannot relaunch sliced workflow job after slice count has changed.`), when the job template is gone (`Cannot relaunch slice workflow job orphaned from job template.`), and from failed nodes (`Cannot relaunch a sliced workflow job from failed nodes.`). Relaunching a single slice job (`POST /api/v2/jobs/N/relaunch/`) runs the same slice of the same inventory again. When `prevent_relaunch` is set on the job template, neither is allowed.
 
 A sliced workflow job can be seen by those who can see its job template, and canceled by a superuser or the user who launched it; having no workflow job template, it can be deleted only by a superuser, and its `start` capability is a superuser's alone (see [Workflows](./workflow.md#workflow-create-read-update-delete-crud)). While a sliced workflow job runs, its slice jobs cannot be deleted (`Cannot delete job resource when associated workflow job is running.`).
 

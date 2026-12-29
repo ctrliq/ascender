@@ -527,8 +527,13 @@ func idsAny(ids []int64) []any {
 	return out
 }
 
-// effectiveSliceCount reproduces get_effective_slice_ct.
-func (s *Server) effectiveSliceCount(ctx context.Context, t *models.JobTemplate, inventory *int64, sliceCount int64) int64 {
+// effectiveSliceCount reproduces get_effective_slice_ct: the slice count
+// capped at the number of hosts to distribute. With a limit Ansible's
+// host patterns can evaluate up front, those are only the enabled hosts
+// the limit targets, so that no slice is left without one (an empty slice
+// would fail: ansible-playbook refuses a limit that leaves no hosts).
+// Pinned hosts, in every slice, are not counted.
+func (s *Server) effectiveSliceCount(ctx context.Context, t *models.JobTemplate, inventory *int64, sliceCount int64, limit string) int64 {
 	if inventory == nil {
 		return sliceCount
 	}
@@ -545,10 +550,33 @@ func (s *Server) effectiveSliceCount(ctx context.Context, t *models.JobTemplate,
 			hosts = 1
 		}
 	}
+	if sliceCount > 1 && hosts > 1 && limit != "" {
+		if n, ok := s.limitedSliceHosts(ctx, *inventory, limit, pinned); ok && n < hosts {
+			hosts = n
+		}
+	}
 	if hosts < sliceCount {
 		return hosts
 	}
 	return sliceCount
+}
+
+// limitedSliceHosts counts the enabled hosts of an inventory a limit
+// targets, pinned hosts left out; ok is false when the limit cannot be
+// evaluated before the run.
+func (s *Server) limitedSliceHosts(ctx context.Context, inventory int64, limit string, pinned []string) (int64, bool) {
+	inv, err := models.GetInventory(ctx, s.Q(), inventory)
+	if err != nil {
+		return 0, false
+	}
+	matched, ok, err := LimitMatchedHosts(ctx, s.Q(), inv, limit, false)
+	if err != nil || !ok {
+		return 0, false
+	}
+	for _, p := range pinned {
+		delete(matched, p)
+	}
+	return int64(len(matched)), true
 }
 
 // acceptPrompts applies the template's prompting rules to a launch request,
@@ -761,7 +789,9 @@ func (s *Server) acceptPrompts(ctx context.Context, t *models.JobTemplate, req *
 			if t.AskInventoryOnLaunch && req.Inventory != nil {
 				inv = req.Inventory
 			}
-			if *req.JobSliceCount > 1 && s.effectiveSliceCount(ctx, t, inv, *req.JobSliceCount) <= 1 {
+			// The whole inventory decides: a limit that leaves too few
+			// hosts to slice runs one job instead.
+			if *req.JobSliceCount > 1 && s.effectiveSliceCount(ctx, t, inv, *req.JobSliceCount, "") <= 1 {
 				acc.Ignored.Set(field, *req.JobSliceCount)
 				errs.add(field, "Job inventory does not have enough hosts for slicing")
 				continue
@@ -1174,7 +1204,11 @@ func (s *Server) createJobFromTemplate(ctx context.Context, actorID *int64, t *m
 	if acc.JobSliceCount != nil {
 		sliceCount = *acc.JobSliceCount
 	}
-	effectiveSlices := s.effectiveSliceCount(ctx, t, inventory, sliceCount)
+	sliceLimit := t.Limit
+	if acc.Limit != nil {
+		sliceLimit = *acc.Limit
+	}
+	effectiveSlices := s.effectiveSliceCount(ctx, t, inventory, sliceCount, sliceLimit)
 	federated := false
 	if inventory != nil && !prevent.federation {
 		var kind string

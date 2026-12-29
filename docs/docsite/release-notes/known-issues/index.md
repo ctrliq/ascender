@@ -36,7 +36,7 @@ To access Ascender nodes behind your load balancer (in traditional cluster Ascen
 
 ## Job slicing and limit interactions
 
-When passing a limit to a Sliced Job, if the limit causes slices to have no hosts assigned, those slices will fail, causing the overall job to fail.
+A sliced job launched with a limit is divided among the hosts the limit targets, so no slice is left without one. The exception is a limit that can only be evaluated while the playbook runs: one with a subscript (`webservers[0:2]`) or a limit file (`@hosts.txt`). Such a job is divided across the whole inventory, as if it had no limit. Any slice whose share has no host the limit targets fails, and the whole job fails with it. To avoid this, launch such a limit with a slice count of 1.
 
 ## Misuse of job slicing can cause errors in job scheduling
 

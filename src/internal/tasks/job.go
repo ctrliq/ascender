@@ -667,11 +667,32 @@ func (r *jobRun) inventoryHosts(includeDisabled bool) ([]*models.Host, error) {
 	if err != nil {
 		return nil, err
 	}
-	return slicedHosts(hosts, r.job.JobSliceNumber, r.job.JobSliceCount, r.job.JobSlicePinnedHosts), nil
+	return r.slice(hosts)
 }
 
-// slicedHosts is Inventory.get_sliced_hosts.
-func slicedHosts(hosts []*models.Host, sliceNumber, sliceCount int64, pinned string) []*models.Host {
+// slice applies the job's slice to the inventory's hosts.
+func (r *jobRun) slice(hosts []*models.Host) ([]*models.Host, error) {
+	if r.job.JobSliceCount <= 1 || r.job.JobSliceNumber <= 0 {
+		return hosts, nil
+	}
+	// Disabled hosts too: the fact cache's hosts include them.
+	limited, ok, err := api.LimitMatchedHosts(r.ctx, r.d.DB.Pool, r.inventory, r.job.Limit, true)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		limited = nil
+	}
+	return slicedHosts(hosts, r.job.JobSliceNumber, r.job.JobSliceCount, r.job.JobSlicePinnedHosts, limited), nil
+}
+
+// slicedHosts is Inventory.get_sliced_hosts: every sliceCount-th host from
+// host sliceNumber, the pinned hosts left out of the distribution and
+// added to every slice. With limited (the hosts the job's limit targets,
+// nil when it cannot be evaluated before the run) only those are
+// distributed, as effectiveSliceCount counted them, so that every slice
+// has a host the limit targets; the others would not run anyway.
+func slicedHosts(hosts []*models.Host, sliceNumber, sliceCount int64, pinned string, limited map[string]bool) []*models.Host {
 	if sliceCount <= 1 || sliceNumber <= 0 {
 		return hosts
 	}
@@ -685,12 +706,9 @@ func slicedHosts(hosts []*models.Host, sliceNumber, sliceCount int64, pinned str
 	for _, h := range hosts {
 		if pinnedNames[h.Name] {
 			pinnedHosts = append(pinnedHosts, h)
-		} else {
+		} else if limited == nil || limited[h.Name] {
 			others = append(others, h)
 		}
-	}
-	if len(pinnedHosts) == 0 {
-		others = hosts
 	}
 	var out []*models.Host
 	for i := int(sliceNumber - 1); i < len(others); i += int(sliceCount) {
@@ -720,7 +738,7 @@ func (r *jobRun) factCacheHosts() ([]*models.Host, error) {
 		}
 		hosts = append(hosts, h)
 	}
-	return slicedHosts(hosts, r.job.JobSliceNumber, r.job.JobSliceCount, r.job.JobSlicePinnedHosts), nil
+	return r.slice(hosts)
 }
 
 // writeInventory writes the inventory script (write_inventory_file): a
