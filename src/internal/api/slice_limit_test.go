@@ -175,3 +175,50 @@ func TestLimitMatchedHostsExplicitUngrouped(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// A group targets its descendants' hosts through any shape of nesting: a
+// diamond, a chain of empty groups, a cycle.
+func TestLimitMatchedHostsNestedGroups(t *testing.T) {
+	r := &federatedRig{s: fedScratchServer(t)}
+	s := r.s
+	ctx := context.Background()
+	r.org = fedInsert(t, s, "main_organization", map[string]any{"name": "zz-nested-org"})
+	invID := r.inventory(t, "", []string{"h1", "h2", "h3"}, map[string][]string{
+		"top": nil, "left": nil, "right": nil, "leaf": {"h1"}, "e1": nil, "e2": nil, "cyc1": nil, "cyc2": {"h2"},
+	})
+	// child -> parent
+	for _, e := range [][2]string{{"left", "top"}, {"right", "top"}, {"leaf", "left"}, {"leaf", "right"},
+		{"e1", "top"}, {"e2", "e1"}, {"cyc2", "cyc1"}, {"cyc1", "cyc2"}} {
+		if _, err := s.DB.Pool.Exec(ctx, `INSERT INTO main_group_parents (from_group_id, to_group_id)
+			SELECT c.id, p.id FROM main_group c, main_group p
+			WHERE c.inventory_id = $1 AND p.inventory_id = $1 AND c.name = $2 AND p.name = $3`, invID, e[0], e[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	inv, err := models.GetInventory(ctx, s.Q(), invID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for limit, want := range map[string][]string{
+		"top":         {"h1"},
+		"left:&right": {"h1"},
+		"cyc1":        {"h2"},
+		"cyc2":        {"h2"},
+		"e1":          nil,
+		"all:!top":    {"h2", "h3"},
+		"e2,h3":       {"h3"},
+	} {
+		matched, ok, err := LimitMatchedHosts(ctx, s.Q(), inv, limit, false)
+		if err != nil || !ok {
+			t.Fatalf("%q: not evaluated: %v %v", limit, ok, err)
+		}
+		var got []string
+		for h := range matched {
+			got = append(got, h)
+		}
+		sort.Strings(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%q: got %v, want %v", limit, got, want)
+		}
+	}
+}

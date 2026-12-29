@@ -46,14 +46,16 @@ func LimitMatchedHosts(ctx context.Context, q db.Querier, v *models.Inventory, l
 		return nil, false, err
 	}
 	if v.Kind != "smart" {
-		// Every group with the hosts of it and its descendants
-		// (main_group_parents: from_group_id is the child); UNION stops
-		// at cycles.
-		rows, err := q.Query(ctx, `WITH RECURSIVE tree(root, gid) AS (
-				SELECT id, id FROM main_group WHERE inventory_id = $1
-				UNION SELECT t.root, gp.from_group_id FROM tree t JOIN main_group_parents gp ON gp.to_group_id = t.gid)
-			SELECT g.name, h.name FROM tree t JOIN main_group g ON g.id = t.root
-				LEFT JOIN main_group_hosts gh ON gh.group_id = t.gid LEFT JOIN main_host h ON h.id = gh.host_id`, v.ID)
+		// Every group with the hosts of it and its descendants: each
+		// membership is carried up to the parents (main_group_parents:
+		// from_group_id is the child), UNION keeping one row per group
+		// and host, which also stops at cycles. A group without hosts
+		// comes back once, with none.
+		rows, err := q.Query(ctx, `WITH RECURSIVE member(gid, hid) AS (
+				SELECT gh.group_id, gh.host_id FROM main_group_hosts gh JOIN main_group g ON g.id = gh.group_id WHERE g.inventory_id = $1
+				UNION SELECT gp.to_group_id, m.hid FROM member m JOIN main_group_parents gp ON gp.from_group_id = m.gid)
+			SELECT g.name, h.name FROM main_group g LEFT JOIN member m ON m.gid = g.id LEFT JOIN main_host h ON h.id = m.hid
+			WHERE g.inventory_id = $1`, v.ID)
 		if err != nil {
 			return nil, false, err
 		}
