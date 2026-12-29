@@ -296,8 +296,10 @@ func (s *Server) relaunchFromTemplate(ctx context.Context, userID int64, wj *mod
 // a different number of slices than it has, which refuses the relaunch.
 // The relaunch launches the template with the run's prompts
 // (relaunchSlicedWorkflow), so the inventory, slice count and limit it
-// would use decide: the prompted ones, else the template's now. Without
-// an inventory the relaunch is refused, as with the run's deleted one.
+// would use decide: the prompted ones, else the template's now. It is
+// refused without one, and when the run's inventory is gone: deleting a
+// prompted inventory also clears it from the launch config, and the
+// relaunch would quietly fall back to the template's.
 func (s *Server) sliceCountChanged(ctx context.Context, wj *models.WorkflowJob, jt *models.JobTemplate) (bool, error) {
 	inventory, sliceCount, limit := jt.InventoryID, jt.JobSliceCount, jt.Limit
 	lc, err := models.GetLaunchConfig(ctx, s.Q(), wj.ID)
@@ -316,7 +318,7 @@ func (s *Server) sliceCountChanged(ctx context.Context, wj *models.WorkflowJob, 
 			limit = *p.Limit
 		}
 	}
-	if inventory == nil {
+	if wj.InventoryID == nil || inventory == nil {
 		return true, nil
 	}
 	var kind string

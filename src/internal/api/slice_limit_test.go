@@ -120,6 +120,27 @@ func TestSlicedLaunchCountsLimitedHosts(t *testing.T) {
 	if changed, err := s.sliceCountChanged(ctx, wj, jt); err != nil || !changed {
 		t.Errorf("template inventory now has 2 hosts: relaunch allowed (%v), want refused", err)
 	}
+	// A run on a prompted inventory that is then deleted is refused, though
+	// the template's inventory would give the same count.
+	jt.InventoryID = &inv
+	other := r.inventory(t, "", []string{"baz0", "baz1", "baz2"}, nil)
+	wj, _ = launch(models.JobPrompts{InventoryID: &other, JobSliceCount: &three})
+	if changed, err := s.sliceCountChanged(ctx, wj, jt); err != nil || changed {
+		t.Fatalf("prompted inventory: relaunch refused (%v), want allowed", err)
+	}
+	// What deleting it does (cascade.go: SetNull on both).
+	for _, q := range []string{
+		`UPDATE main_workflowjob SET inventory_id = NULL WHERE unifiedjob_ptr_id = $1`,
+		`UPDATE main_joblaunchconfig SET inventory_id = NULL WHERE job_id = $1`,
+	} {
+		if _, err := s.DB.Pool.Exec(ctx, q, wj.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wj.InventoryID = nil
+	if changed, err := s.sliceCountChanged(ctx, wj, jt); err != nil || !changed {
+		t.Errorf("prompted inventory deleted: relaunch allowed (%v), want refused", err)
+	}
 }
 
 // An explicit ungrouped group targets what Ansible's reconcile_inventory
