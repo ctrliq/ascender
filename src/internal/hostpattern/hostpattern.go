@@ -25,7 +25,8 @@
 // the host is in the inventory, and elsewhere matches it as a group or a
 // name pattern. A limit with such a pattern that would match other hosts
 // that way (all, a group renamed to the host's name, a host name that is
-// a glob) is unevaluable.
+// a glob) is unevaluable. So is any limit on an inventory with a host
+// named after a group: the play's pattern names it.
 //
 // A localhost name (C.LOCALHOST) that matches nothing is the inventory's
 // host with one of those names, and is unevaluable when there are more.
@@ -286,13 +287,17 @@ func Parse(limit string) (l *Limit, ok bool) {
 // Match returns the names of the hosts the limit targets. ok is false
 // when the result is unknown: a regex gave up (pyre.MatchTimeout), or the
 // limit targets other hosts once the inventory's invalid group names are
-// renamed (see the package comment).
+// renamed, or a host has a group's name (see the package comment).
 func (l *Limit) Match(inv *Inventory) (hosts map[string]bool, ok bool) {
+	safe := safeGroupNames(inv)
+	if hostNamedLikeGroup(inv) || (safe != nil && hostNamedLikeGroup(safe)) {
+		return nil, false
+	}
 	hosts, ok = l.match(inv)
 	if !ok {
 		return nil, false
 	}
-	if safe := safeGroupNames(inv); safe != nil {
+	if safe != nil {
 		renamed, ok := l.match(safe)
 		if !ok || len(renamed) != len(hosts) {
 			return nil, false
@@ -304,6 +309,19 @@ func (l *Limit) Match(inv *Inventory) (hosts map[string]bool, ok bool) {
 		}
 	}
 	return hosts, true
+}
+
+// hostNamedLikeGroup reports whether a host has the name of a group, all
+// and ungrouped included. The play's own pattern (hosts: all, hosts: web)
+// is then that host in the slice that holds it, and the group in the
+// others, so which hosts run depends on how the hosts are sliced.
+func hostNamedLikeGroup(inv *Inventory) bool {
+	for _, h := range inv.Hosts {
+		if _, ok := inv.Groups[h]; ok || h == "all" || h == "ungrouped" {
+			return true
+		}
+	}
+	return false
 }
 
 // safeGroupNames is the inventory with its groups renamed by

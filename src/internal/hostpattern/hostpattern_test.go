@@ -113,6 +113,26 @@ func TestPatternNamingHostAndMore(t *testing.T) {
 	}
 }
 
+// TestHostNamedLikeGroup: the play's pattern (hosts: all) is a host of
+// that name in the slice that holds it (checked with ansible-core: limit
+// a,b on hosts a, all, b and c, all in group g, runs nothing), so a
+// limit on such an inventory is left to Ansible, whatever it names.
+func TestHostNamedLikeGroup(t *testing.T) {
+	for _, c := range []struct {
+		inv  Inventory
+		want []string // nil: unevaluable
+	}{
+		{Inventory{Hosts: []string{"a", "all", "b", "c"}, Groups: map[string][]string{"g": {"all"}}}, nil},
+		{Inventory{Hosts: []string{"a", "ungrouped", "b"}, Groups: map[string][]string{"g": {"ungrouped"}}}, nil},
+		{Inventory{Hosts: []string{"a", "web", "b"}, Groups: map[string][]string{"web": {"a"}, "h": {"web"}}}, nil},
+		// web_prod once force_valid_group_names renames web-prod.
+		{Inventory{Hosts: []string{"a", "web_prod", "b"}, Groups: map[string][]string{"web-prod": {"a"}}}, nil},
+		{Inventory{Hosts: []string{"a", "web1", "b"}, Groups: map[string][]string{"web": {"web1"}}}, []string{"a", "b"}},
+	} {
+		checkMatch(t, c.inv, "a,b", c.want)
+	}
+}
+
 // TestLocalhostFallback: a localhost name that matches nothing is the
 // inventory's localhost-like host (checked with ansible-core: all:!localhost
 // runs a and b on hosts 127.0.0.1, a, b, and nothing on 127.0.0.1 alone).

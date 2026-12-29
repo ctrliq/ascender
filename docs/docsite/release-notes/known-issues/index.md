@@ -36,7 +36,7 @@ To access Ascender nodes behind your load balancer (in traditional cluster Ascen
 
 ## Job slicing and limit interactions
 
-A sliced job launched with a limit is divided among the hosts the limit targets, so no slice is left without one. The exception is a limit that can only be evaluated while the playbook runs: one with a subscript (`webservers[0:2]`) or a limit file (`@hosts.txt`), or one whose hosts depend on whether Ansible renames group names with characters such as `-` or `.` (the `force_valid_group_names` setting). Such a job is divided across the whole inventory, as if it had no limit. Any slice whose share has no host the limit targets fails, and the whole job fails with it. To avoid this, launch such a limit with a slice count of 1.
+A sliced job launched with a limit is divided among the hosts the limit targets, so no slice is left without one. The exception is a limit that can only be evaluated while the playbook runs: one with a subscript (`webservers[0:2]`) or a limit file (`@hosts.txt`), or one whose hosts depend on whether Ansible renames group names with characters such as `-` or `.` (the `force_valid_group_names` setting), or any limit on an inventory where a host has the name of a group (`all` or one of the inventory's groups). Such a job is divided across the whole inventory, as if it had no limit. Any slice whose share has no host the limit targets fails, and the whole job fails with it. To avoid this, launch such a limit with a slice count of 1.
 
 ## Misuse of job slicing can cause errors in job scheduling
 
