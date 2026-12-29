@@ -294,26 +294,21 @@ func (s *Server) relaunchFromTemplate(ctx context.Context, userID int64, wj *mod
 
 // sliceCountChanged is whether relaunching a sliced workflow job would make
 // a different number of slices than it has, which refuses the relaunch.
-// The relaunch launches with the run's prompts (relaunchSlicedWorkflow),
-// so its slice count and limit decide.
+// The relaunch launches the template with the run's prompts
+// (relaunchSlicedWorkflow), so the inventory, slice count and limit it
+// would use decide: the prompted ones, else the template's now. Without
+// an inventory the relaunch is refused, as with the run's deleted one.
 func (s *Server) sliceCountChanged(ctx context.Context, wj *models.WorkflowJob, jt *models.JobTemplate) (bool, error) {
-	var kind string
-	if wj.InventoryID != nil {
-		if err := s.Q().QueryRow(ctx, `SELECT kind FROM main_inventory WHERE id = $1`, *wj.InventoryID).Scan(&kind); err != nil {
-			return false, err
-		}
-	}
-	var nodeCount int64
-	if err := s.Q().QueryRow(ctx, `SELECT count(*) FROM main_workflowjobnode WHERE workflow_job_id = $1`, wj.ID).Scan(&nodeCount); err != nil {
-		return false, err
-	}
-	sliceCount, limit := jt.JobSliceCount, jt.Limit
+	inventory, sliceCount, limit := jt.InventoryID, jt.JobSliceCount, jt.Limit
 	lc, err := models.GetLaunchConfig(ctx, s.Q(), wj.ID)
 	if err != nil {
 		return false, err
 	}
 	if lc != nil {
 		p := lc.Prompts()
+		if p.InventoryID != nil {
+			inventory = p.InventoryID
+		}
 		if p.JobSliceCount != nil {
 			sliceCount = *p.JobSliceCount
 		}
@@ -321,7 +316,21 @@ func (s *Server) sliceCountChanged(ctx context.Context, wj *models.WorkflowJob, 
 			limit = *p.Limit
 		}
 	}
-	return kind != "federated" && (wj.InventoryID == nil || s.effectiveSliceCount(ctx, jt, wj.InventoryID, sliceCount, limit) != nodeCount), nil
+	if inventory == nil {
+		return true, nil
+	}
+	var kind string
+	if err := s.Q().QueryRow(ctx, `SELECT kind FROM main_inventory WHERE id = $1`, *inventory).Scan(&kind); err != nil {
+		return false, err
+	}
+	if kind == "federated" {
+		return false, nil
+	}
+	var nodeCount int64
+	if err := s.Q().QueryRow(ctx, `SELECT count(*) FROM main_workflowjobnode WHERE workflow_job_id = $1`, wj.ID).Scan(&nodeCount); err != nil {
+		return false, err
+	}
+	return s.effectiveSliceCount(ctx, jt, inventory, sliceCount, limit) != nodeCount, nil
 }
 
 // relaunchSlicedWorkflow relaunches the job template of a sliced run.

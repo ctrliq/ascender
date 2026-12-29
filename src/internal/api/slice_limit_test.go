@@ -113,6 +113,13 @@ func TestSlicedLaunchCountsLimitedHosts(t *testing.T) {
 	if changed, err := s.sliceCountChanged(ctx, wj, jt); err != nil || !changed {
 		t.Errorf("limit now targets 2 of the run's 3 hosts: relaunch allowed (%v), want refused", err)
 	}
+	// The relaunch uses the template's inventory now, not the run's.
+	wj, _ = launch(models.JobPrompts{JobSliceCount: &three})
+	small := r.inventory(t, "", []string{"bar0", "bar1"}, nil)
+	jt.InventoryID = &small
+	if changed, err := s.sliceCountChanged(ctx, wj, jt); err != nil || !changed {
+		t.Errorf("template inventory now has 2 hosts: relaunch allowed (%v), want refused", err)
+	}
 }
 
 // An explicit ungrouped group targets what Ansible's reconcile_inventory
