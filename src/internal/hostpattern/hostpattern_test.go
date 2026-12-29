@@ -8,8 +8,10 @@ import (
 )
 
 // TestLimitsGolden checks every limit of testdata/limits.json (written by
-// gen_limits.py with ansible-core) against the hosts Ansible targets, and
-// that the limits the generator marks unevaluable are refused.
+// gen_limits.py with ansible-core) against the hosts Ansible targets, with
+// the group names as they are and as TRANSFORM_INVALID_GROUP_CHARS=always
+// renames them; Match gives the hosts only when the two agree. The limits
+// the generator marks unevaluable must be refused.
 func TestLimitsGolden(t *testing.T) {
 	raw, err := os.ReadFile("testdata/limits.json")
 	if err != nil {
@@ -18,13 +20,28 @@ func TestLimitsGolden(t *testing.T) {
 	var golden struct {
 		Inventory Inventory `json:"inventory"`
 		Cases     []struct {
-			Limit string    `json:"limit"`
-			Hosts *[]string `json:"hosts"`
+			Limit       string    `json:"limit"`
+			Hosts       *[]string `json:"hosts"`
+			HostsAlways *[]string `json:"hosts_always"`
 		} `json:"cases"`
 	}
 	if err := json.Unmarshal(raw, &golden); err != nil {
 		t.Fatal(err)
 	}
+	renamed := safeGroupNames(&golden.Inventory)
+	if renamed == nil {
+		t.Fatal("no group of the inventory is renamed")
+	}
+	sorted := func(m map[string]bool) string {
+		got := []string{}
+		for h := range m {
+			got = append(got, h)
+		}
+		sort.Strings(got)
+		j, _ := json.Marshal(got)
+		return string(j)
+	}
+	differ := 0
 	for _, c := range golden.Cases {
 		l, ok := Parse(c.Limit)
 		if c.Hosts == nil {
@@ -37,21 +54,42 @@ func TestLimitsGolden(t *testing.T) {
 			t.Errorf("%q: not evaluated", c.Limit)
 			continue
 		}
+		want, _ := json.Marshal(*c.Hosts)
+		wantAlways, _ := json.Marshal(*c.HostsAlways)
+		for _, m := range []struct {
+			name string
+			inv  *Inventory
+			want string
+		}{{"never", &golden.Inventory, string(want)}, {"always", renamed, string(wantAlways)}} {
+			matched, ok := l.match(m.inv)
+			if !ok {
+				t.Errorf("%q (%s): match gave up", c.Limit, m.name)
+			} else if got := sorted(matched); got != m.want {
+				t.Errorf("%q (%s): got %s, want %s", c.Limit, m.name, got, m.want)
+			}
+		}
 		matched, ok := l.Match(&golden.Inventory)
-		if !ok {
-			t.Errorf("%q: match gave up", c.Limit)
-			continue
+		if string(want) != string(wantAlways) {
+			differ++
+			if ok {
+				t.Errorf("%q: evaluated, but renaming groups changes its hosts", c.Limit)
+			}
+		} else if !ok || sorted(matched) != string(want) {
+			t.Errorf("%q: Match gave %s %v, want %s", c.Limit, sorted(matched), ok, want)
 		}
-		got := []string{}
-		for h := range matched {
-			got = append(got, h)
-		}
-		sort.Strings(got)
-		want := *c.Hosts
-		gj, _ := json.Marshal(got)
-		wj, _ := json.Marshal(want)
-		if string(gj) != string(wj) {
-			t.Errorf("%q: got %s, want %s", c.Limit, gj, wj)
+	}
+	if differ == 0 {
+		t.Error("no limit's hosts change with the group names")
+	}
+}
+
+func TestSafeGroupName(t *testing.T) {
+	for in, want := range map[string]string{
+		"web": "web", "web-prod": "web_prod", "web.prod": "web_prod", "1st": "_st", "a1": "a1",
+		"_x": "_x", "-x": "_x", "über": "über", "١x": "_x", "a b": "a_b", "x٣": "x٣", "ⅷx": "ⅷx", "x²": "x²",
+	} {
+		if got := safeGroupName(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}
 }

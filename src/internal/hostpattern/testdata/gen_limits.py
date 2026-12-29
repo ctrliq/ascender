@@ -6,6 +6,9 @@ Each limit is applied as ansible-playbook applies --limit
 (InventoryManager.subset, then list_hosts('all')). The result is the sorted
 host names, or null when the Go evaluator leaves the limit to Ansible
 (subscripts and @ files): those are listed in UNEVALUABLE and not run.
+Each limit is evaluated twice: with TRANSFORM_INVALID_GROUP_CHARS at its
+default, never ("hosts"), and at always ("hosts_always"), where Ansible
+replaces the characters a group name may not have with underscores.
 
 Run it with an ansible-core of the execution environment's line (2.15 or
 later), from the repository root:
@@ -22,6 +25,7 @@ import warnings
 
 warnings.simplefilter('ignore')
 
+from ansible import constants as C  # noqa: E402
 from ansible import context  # noqa: E402
 from ansible.module_utils.common.collections import ImmutableDict  # noqa: E402
 from ansible.inventory.manager import InventoryManager, split_host_pattern  # noqa: E402
@@ -33,12 +37,12 @@ context.CLIARGS = ImmutableDict()
 
 # Host -> its direct groups; GROUPS: group -> child groups.
 HOSTS = {
-    'web1.example.com': ['web', 'prod'],
+    'web1.example.com': ['web', 'prod', 'web-prod'],
     'web2.example.com': ['web', 'staging'],
-    'db1': ['db', 'prod'],
+    'db1': ['db', 'prod', 'web.prod'],
     'db2': ['db', 'ungrouped'],
     'lb': [],
-    'cache-a': ['cache'],
+    'cache-a': ['cache', '1st'],
     'cache-b': ['cache'],
     'webx': [],
     '10.0.0.5': [],
@@ -55,6 +59,9 @@ GROUPS = {
     # db), and its child group's hosts stay.
     'ungrouped': ['orphans'],
     'orphans': [],
+    # Invalid names: under always, web-prod and web.prod are one group
+    # web_prod, and 1st is _st.
+    'web-prod': [], 'web.prod': [], '1st': [],
 }
 
 LIMITS = [
@@ -69,6 +76,8 @@ LIMITS = [
     'ungr*', 'al*', '~^all$', 'db1 db2', 'db1\tlb', ' db1 ', 'db1  db2:lb', '10.0.0.5:22', '10.0.0.*:db',
     'cache-[a:b]', 'db[1:2]:22', '~[', '&db', '!prod:!db', 'db1:', ':db1', '~web:db',
     'orphans', 'ungrouped:&db', 'ungrouped:!orph', 'db:!ungrouped', 'lone',
+    'web-prod', 'web_prod', 'web.prod', '1st', '_st', 'web_*', 'all:!web-prod', 'all:!web_prod', 'web-prod:&prod',
+    '~web.prod', 'web?prod', 'db1,web_prod',
 ]
 
 UNEVALUABLE = [
@@ -91,26 +100,29 @@ def main():
             lines.append('    %s:' % json.dumps(h))
     lines.append('  children:')
     for g, children in GROUPS.items():
-        lines.append('    %s:' % g)
+        lines.append('    %s:' % json.dumps(g))
         members = [h for h, gs in HOSTS.items() if g in gs]
         if members:
             lines.append('      hosts:')
             lines.extend('        %s:' % json.dumps(h) for h in members)
         if children:
             lines.append('      children:')
-            lines.extend('        %s:' % c for c in children)
+            lines.extend('        %s:' % json.dumps(c) for c in children)
     fd, path = tempfile.mkstemp(suffix='.yml')
     with os.fdopen(fd, 'w') as f:
         f.write('\n'.join(lines) + '\n')
     try:
         cases = []
         for limit in LIMITS:
-            inv = InventoryManager(loader=DataLoader(), sources=[path])
-            inv.subset(limit)
-            hosts = sorted(h.name for h in inv.list_hosts('all'))
-            cases.append({'limit': limit, 'hosts': hosts})
+            case = {'limit': limit}
+            for key, mode in (('hosts', 'never'), ('hosts_always', 'always')):
+                C.TRANSFORM_INVALID_GROUP_CHARS = mode
+                inv = InventoryManager(loader=DataLoader(), sources=[path])
+                inv.subset(limit)
+                case[key] = sorted(h.name for h in inv.list_hosts('all'))
+            cases.append(case)
         for limit in UNEVALUABLE:
-            cases.append({'limit': limit, 'hosts': None})
+            cases.append({'limit': limit, 'hosts': None, 'hosts_always': None})
     finally:
         os.unlink(path)
     groups = {}

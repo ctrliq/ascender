@@ -11,6 +11,12 @@
 // Ansible would refuse (an invalid regex) or one whose regex gives up
 // (pyre.MatchTimeout).
 //
+// Ansible renames a group whose name has a character a variable name may
+// not have when TRANSFORM_INVALID_GROUP_CHARS (force_valid_group_names in
+// ansible.cfg) is always or silently, which the project or the execution
+// environment can set. A limit is evaluated with the names as they are
+// and as renamed, and is unevaluable when the two disagree.
+//
 // Every pattern Ansible accepts decides membership host by host (a name,
 // a group, a glob, a regex, and & and ! combinations of them), so the
 // hosts a limit matches in a part of an inventory are the hosts it
@@ -20,6 +26,7 @@ package hostpattern
 import (
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/ctrliq/ascender/internal/pyre"
 	"github.com/ctrliq/ascender/internal/pystr"
@@ -262,8 +269,73 @@ func Parse(limit string) (l *Limit, ok bool) {
 }
 
 // Match returns the names of the hosts the limit targets. ok is false
-// when a regex gave up (pyre.MatchTimeout): the result is unknown.
+// when the result is unknown: a regex gave up (pyre.MatchTimeout), or the
+// limit targets other hosts once the inventory's invalid group names are
+// renamed (see the package comment).
 func (l *Limit) Match(inv *Inventory) (hosts map[string]bool, ok bool) {
+	hosts, ok = l.match(inv)
+	if !ok {
+		return nil, false
+	}
+	if safe := safeGroupNames(inv); safe != nil {
+		renamed, ok := l.match(safe)
+		if !ok || len(renamed) != len(hosts) {
+			return nil, false
+		}
+		for h := range renamed {
+			if !hosts[h] {
+				return nil, false
+			}
+		}
+	}
+	return hosts, true
+}
+
+// safeGroupNames is the inventory with its groups renamed by
+// to_safe_group_name, groups that end up with one name merged (Ansible's
+// add_group returns the group already there); nil when no name changes.
+func safeGroupNames(inv *Inventory) *Inventory {
+	changed := false
+	for name := range inv.Groups {
+		if safeGroupName(name) != name {
+			changed = true
+			break
+		}
+	}
+	if !changed {
+		return nil
+	}
+	out := &Inventory{Hosts: inv.Hosts, Groups: map[string][]string{}}
+	for name, members := range inv.Groups {
+		safe := safeGroupName(name)
+		out.Groups[safe] = append(out.Groups[safe], members...)
+	}
+	if children := inv.Children["ungrouped"]; len(children) > 0 {
+		out.Children = map[string][]string{}
+		for _, c := range children {
+			out.Children["ungrouped"] = append(out.Children["ungrouped"], safeGroupName(c))
+		}
+	}
+	return out
+}
+
+// safeGroupName is to_safe_group_name when it transforms: each match of
+// INVALID_VARIABLE_NAMES (^[\d\W]|[^\w], Unicode classes as pyre has
+// them) becomes an underscore, that is a leading digit and every
+// character that is not a letter, a number or an underscore.
+func safeGroupName(name string) string {
+	var b strings.Builder
+	for i, r := range name {
+		if r != '_' && !unicode.IsLetter(r) && !unicode.IsNumber(r) || i == 0 && unicode.Is(unicode.Nd, r) {
+			r = '_'
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// match is Match with the group names as they are.
+func (l *Limit) match(inv *Inventory) (hosts map[string]bool, ok bool) {
 	hostSet := make(map[string]bool, len(inv.Hosts))
 	for _, h := range inv.Hosts {
 		hostSet[h] = true
