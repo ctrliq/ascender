@@ -148,9 +148,20 @@ func TestLocalhostFallback(t *testing.T) {
 		{Inventory{Hosts: []string{"127.0.0.1", "a"}, Groups: map[string][]string{"g": {"a"}}}, "g,localhost", []string{"127.0.0.1", "a"}},
 		{Inventory{Hosts: []string{"a", "b"}}, "all:!localhost", []string{"a", "b"}},
 		{Inventory{Hosts: []string{"a", "b"}}, "localhost", []string{}},
-		// A host or group of that name is matched as such.
-		{Inventory{Hosts: []string{"localhost", "127.0.0.1", "a"}}, "all:!localhost", []string{"127.0.0.1", "a"}},
-		{Inventory{Hosts: []string{"127.0.0.1", "a"}, Groups: map[string][]string{"localhost": {"a"}}}, "all:!localhost", []string{"127.0.0.1"}},
+		// A host or group of that name is matched as such, but a slice
+		// without its hosts falls back to a localhost-like host there
+		// (checked with ansible-core: a,b,localhost on the slice
+		// 127.0.0.1, a of hosts 127.0.0.1, a, b, c, d with group
+		// localhost={c} runs 127.0.0.1, which the whole inventory does not).
+		{Inventory{Hosts: []string{"localhost", "127.0.0.1", "a"}}, "all:!localhost", nil},
+		{Inventory{Hosts: []string{"localhost", "127.0.0.1", "a"}}, "a,localhost", nil},
+		{Inventory{Hosts: []string{"127.0.0.1", "a"}, Groups: map[string][]string{"localhost": {"a"}}}, "all:!localhost", nil},
+		{Inventory{Hosts: []string{"127.0.0.1", "a", "b", "c", "d"}, Groups: map[string][]string{"localhost": {"c"}}}, "a,b,localhost", nil},
+		// It holds every localhost-like host: a slice without them has
+		// none to fall back to.
+		{Inventory{Hosts: []string{"127.0.0.1", "a", "c"}, Groups: map[string][]string{"localhost": {"127.0.0.1", "c"}}}, "a,localhost", []string{"127.0.0.1", "a", "c"}},
+		{Inventory{Hosts: []string{"localhost", "a"}}, "all:!localhost", []string{"a"}},
+		{Inventory{Hosts: []string{"a", "b"}, Groups: map[string][]string{"localhost": {"a"}}}, "localhost", []string{"a"}},
 		// Two localhost-like hosts: Ansible takes the first one added,
 		// which differs from slice to slice.
 		{Inventory{Hosts: []string{"127.0.0.1", "::1", "a"}}, "all:!localhost", nil},

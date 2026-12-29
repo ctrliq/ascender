@@ -29,7 +29,9 @@
 // named after a group: the play's pattern names it.
 //
 // A localhost name (C.LOCALHOST) that matches nothing is the inventory's
-// host with one of those names, and is unevaluable when there are more.
+// host with one of those names, and is unevaluable when there are more;
+// one that matches a host or group is unevaluable unless those hosts
+// include every host with one of those names.
 package hostpattern
 
 import (
@@ -446,19 +448,28 @@ func (l *Limit) match(inv *Inventory) (hosts map[string]bool, ok bool) {
 		// the inventory's localhost: the first host added with one of
 		// those names. A part without it gets an implicit localhost,
 		// which is in no group, so with one such host every part agrees;
-		// with more, which comes first differs from part to part.
-		if len(that) == 0 && localhostNames[p.literal] {
+		// with more, which comes first differs from part to part. A part
+		// without the hosts the name does match falls back the same way,
+		// so every such host must be among them.
+		if localhostNames[p.literal] {
 			var aliases []string
 			for _, h := range inv.Hosts {
 				if localhostNames[h] {
 					aliases = append(aliases, h)
 				}
 			}
-			if len(aliases) > 1 {
-				return nil, false
+			if len(that) == 0 {
+				if len(aliases) > 1 {
+					return nil, false
+				}
+				for _, h := range aliases {
+					that[h] = true
+				}
 			}
 			for _, h := range aliases {
-				that[h] = true
+				if !that[h] {
+					return nil, false
+				}
 			}
 		}
 		// _evaluate_patterns takes a pattern that names a host as that
