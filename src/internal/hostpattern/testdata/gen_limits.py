@@ -36,19 +36,25 @@ HOSTS = {
     'web1.example.com': ['web', 'prod'],
     'web2.example.com': ['web', 'staging'],
     'db1': ['db', 'prod'],
-    'db2': ['db'],
+    'db2': ['db', 'ungrouped'],
     'lb': [],
     'cache-a': ['cache'],
     'cache-b': ['cache'],
     'webx': [],
     '10.0.0.5': [],
     'Upper': [],
+    'lone': ['ungrouped'],
+    'orph': ['orphans'],
 }
 GROUPS = {
     'web': [], 'db': [], 'cache': [], 'prod': [], 'staging': [],
     'app': ['web', 'cache'],
     'datacenter': ['app', 'db'],
     'empty': [],
+    # An explicit ungrouped: reconcile_inventory takes db2 out (it is in
+    # db), and its child group's hosts stay.
+    'ungrouped': ['orphans'],
+    'orphans': [],
 }
 
 LIMITS = [
@@ -62,6 +68,7 @@ LIMITS = [
     'ungrouped:&lb', 'datacenter,!cache-a',
     'ungr*', 'al*', '~^all$', 'db1 db2', 'db1\tlb', ' db1 ', 'db1  db2:lb', '10.0.0.5:22', '10.0.0.*:db',
     'cache-[a:b]', 'db[1:2]:22', '~[', '&db', '!prod:!db', 'db1:', ':db1', '~web:db',
+    'orphans', 'ungrouped:&db', 'ungrouped:!orph', 'db:!ungrouped', 'lone',
 ]
 
 UNEVALUABLE = [
@@ -116,7 +123,8 @@ def main():
             if c not in seen:
                 out |= expand(c, seen + (g,))
         return out
-    inventory = {'hosts': sorted(HOSTS), 'groups': {g: sorted(expand(g)) for g in GROUPS}}
+    inventory = {'hosts': sorted(HOSTS), 'groups': {g: sorted(expand(g)) for g in GROUPS},
+                 'children': {g: c for g, c in GROUPS.items() if c}}
     splits = [{'limit': limit, 'patterns': split_host_pattern(limit)} for limit in SPLIT]
     json.dump({'inventory': inventory, 'cases': cases, 'splits': splits}, sys.stdout, indent=2, sort_keys=True)
     sys.stdout.write('\n')

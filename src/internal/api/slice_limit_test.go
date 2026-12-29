@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"slices"
+	"sort"
 	"testing"
 
 	"github.com/ctrliq/ascender/internal/models"
@@ -110,5 +112,38 @@ func TestSlicedLaunchCountsLimitedHosts(t *testing.T) {
 	}
 	if changed, err := s.sliceCountChanged(ctx, wj, jt); err != nil || !changed {
 		t.Errorf("limit now targets 2 of the run's 3 hosts: relaunch allowed (%v), want refused", err)
+	}
+}
+
+// An explicit ungrouped group targets what Ansible's reconcile_inventory
+// leaves in it: the hosts in no other group and its child groups' hosts,
+// not a member that is also in another group.
+func TestLimitMatchedHostsExplicitUngrouped(t *testing.T) {
+	r := &federatedRig{s: fedScratchServer(t)}
+	s := r.s
+	ctx := context.Background()
+	r.org = fedInsert(t, s, "main_organization", map[string]any{"name": "zz-ungrouped-org"})
+	invID := r.inventory(t, "", []string{"lone", "db2", "orph", "free"},
+		map[string][]string{"ungrouped": {"lone", "db2"}, "db": {"db2"}, "orphans": {"orph"}})
+	if _, err := s.DB.Pool.Exec(ctx, `INSERT INTO main_group_parents (from_group_id, to_group_id)
+		SELECT c.id, p.id FROM main_group c, main_group p
+		WHERE c.inventory_id = $1 AND p.inventory_id = $1 AND c.name = 'orphans' AND p.name = 'ungrouped'`, invID); err != nil {
+		t.Fatal(err)
+	}
+	inv, err := models.GetInventory(ctx, s.Q(), invID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matched, ok, err := LimitMatchedHosts(ctx, s.Q(), inv, "ungrouped", false)
+	if err != nil || !ok {
+		t.Fatalf("not evaluated: %v %v", ok, err)
+	}
+	var got []string
+	for h := range matched {
+		got = append(got, h)
+	}
+	sort.Strings(got)
+	if want := []string{"free", "lone", "orph"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

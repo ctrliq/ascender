@@ -97,6 +97,8 @@
         "db1",
         "db2",
         "lb",
+        "lone",
+        "orph",
         "web1.example.com",
         "web2.example.com",
         "webx"
@@ -112,6 +114,8 @@
         "db1",
         "db2",
         "lb",
+        "lone",
+        "orph",
         "web1.example.com",
         "web2.example.com",
         "webx"
@@ -123,6 +127,8 @@
         "10.0.0.5",
         "Upper",
         "lb",
+        "lone",
+        "orph",
         "webx"
       ],
       "limit": "ungrouped"
@@ -266,6 +272,8 @@
         "cache-a",
         "cache-b",
         "lb",
+        "lone",
+        "orph",
         "web1.example.com",
         "web2.example.com",
         "webx"
@@ -278,6 +286,8 @@
         "Upper",
         "cache-a",
         "cache-b",
+        "lone",
+        "orph",
         "web1.example.com",
         "web2.example.com",
         "webx"
@@ -293,6 +303,8 @@
         "db1",
         "db2",
         "lb",
+        "lone",
+        "orph",
         "webx"
       ],
       "limit": "all:!web"
@@ -378,6 +390,8 @@
         "10.0.0.5",
         "Upper",
         "lb",
+        "lone",
+        "orph",
         "webx"
       ],
       "limit": "ungr*"
@@ -391,6 +405,8 @@
         "db1",
         "db2",
         "lb",
+        "lone",
+        "orph",
         "web1.example.com",
         "web2.example.com",
         "webx"
@@ -406,6 +422,8 @@
         "db1",
         "db2",
         "lb",
+        "lone",
+        "orph",
         "web1.example.com",
         "web2.example.com",
         "webx"
@@ -472,6 +490,8 @@
         "db1",
         "db2",
         "lb",
+        "lone",
+        "orph",
         "web1.example.com",
         "web2.example.com",
         "webx"
@@ -492,6 +512,8 @@
         "cache-a",
         "cache-b",
         "lb",
+        "lone",
+        "orph",
         "web2.example.com",
         "webx"
       ],
@@ -518,6 +540,39 @@
         "webx"
       ],
       "limit": "~web:db"
+    },
+    {
+      "hosts": [
+        "orph"
+      ],
+      "limit": "orphans"
+    },
+    {
+      "hosts": [],
+      "limit": "ungrouped:&db"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "lb",
+        "lone",
+        "webx"
+      ],
+      "limit": "ungrouped:!orph"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "limit": "db:!ungrouped"
+    },
+    {
+      "hosts": [
+        "lone"
+      ],
+      "limit": "lone"
     },
     {
       "hosts": null,
@@ -561,6 +616,19 @@
     }
   ],
   "inventory": {
+    "children": {
+      "app": [
+        "web",
+        "cache"
+      ],
+      "datacenter": [
+        "app",
+        "db"
+      ],
+      "ungrouped": [
+        "orphans"
+      ]
+    },
     "groups": {
       "app": [
         "cache-a",
@@ -585,12 +653,20 @@
         "db2"
       ],
       "empty": [],
+      "orphans": [
+        "orph"
+      ],
       "prod": [
         "db1",
         "web1.example.com"
       ],
       "staging": [
         "web2.example.com"
+      ],
+      "ungrouped": [
+        "db2",
+        "lone",
+        "orph"
       ],
       "web": [
         "web1.example.com",
@@ -605,6 +681,8 @@
       "db1",
       "db2",
       "lb",
+      "lone",
+      "orph",
       "web1.example.com",
       "web2.example.com",
       "webx"

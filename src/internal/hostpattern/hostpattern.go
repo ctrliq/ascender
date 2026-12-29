@@ -25,12 +25,14 @@ import (
 	"github.com/ctrliq/ascender/internal/pystr"
 )
 
-// Inventory is what a limit is matched against: the host names, and each
-// group's hosts, those of its descendant groups included. The implicit
+// Inventory is what a limit is matched against: the host names, each
+// group's hosts, those of its descendant groups included, and each group's
+// child groups (only an explicit ungrouped's are needed). The implicit
 // groups all and ungrouped are added by Match.
 type Inventory struct {
-	Hosts  []string
-	Groups map[string][]string
+	Hosts    []string
+	Groups   map[string][]string
+	Children map[string][]string
 }
 
 // Limit is a parsed limit.
@@ -277,11 +279,17 @@ func (l *Limit) Match(inv *Inventory) (hosts map[string]bool, ok bool) {
 		}
 	}
 	groups["all"] = inv.Hosts
-	ungrouped := append([]string(nil), inv.Groups["ungrouped"]...)
+	// ungrouped holds the hosts in no other group. reconcile_inventory
+	// takes a host that is also in another group out of an explicit
+	// ungrouped, but the hosts of that group's child groups stay.
+	var ungrouped []string
 	for _, h := range inv.Hosts {
 		if !grouped[h] {
 			ungrouped = append(ungrouped, h)
 		}
+	}
+	for _, child := range inv.Children["ungrouped"] {
+		ungrouped = append(ungrouped, inv.Groups[child]...)
 	}
 	groups["ungrouped"] = ungrouped
 
