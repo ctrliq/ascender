@@ -100,6 +100,10 @@ func TestPatternNamingHostAndMore(t *testing.T) {
 		{Inventory{Hosts: []string{"all", "b", "c"}}, "all,b", nil},
 		{Inventory{Hosts: []string{"ungrouped", "b"}}, "ungrouped", nil},
 		{Inventory{Hosts: []string{"web*", "web1"}}, "web*", nil},
+		// In a slice without host &ghost, &ghost intersects with nothing.
+		{Inventory{Hosts: []string{"&ghost", "a", "b", "c"}}, "a,b,&ghost", nil},
+		// In a slice without host !x, !x excludes nothing.
+		{Inventory{Hosts: []string{"!x", "a", "b"}}, "a,b,!x", []string{"!x", "a", "b"}},
 		// Only the host itself: evaluated.
 		{Inventory{Hosts: []string{"a", "b", "c"}, Groups: map[string][]string{"g": {"b"}}}, "a,g", []string{"a", "b"}},
 		{Inventory{Hosts: []string{"web*", "x"}}, "web*", []string{"web*"}},

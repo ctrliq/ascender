@@ -421,8 +421,12 @@ func (l *Limit) match(inv *Inventory) (hosts map[string]bool, ok bool) {
 		// _evaluate_patterns takes a pattern that names a host as that
 		// host, whatever its prefix. A part of the inventory without the
 		// host matches the pattern as enumerate does, which must then
-		// find no other host.
+		// find no other host; and an & pattern there would intersect
+		// with what it finds, removing every host.
 		if hostSet[p.raw] {
+			if p.op == '&' {
+				return nil, false
+			}
 			for h := range that {
 				if h != p.raw {
 					return nil, false
