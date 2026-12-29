@@ -106,18 +106,20 @@ func TestPatternNamingHostAndMore(t *testing.T) {
 		{Inventory{Hosts: []string{"!x", "a", "b"}}, "a,b,!x", []string{"!x", "a", "b"}},
 		// Only the host itself: evaluated.
 		{Inventory{Hosts: []string{"a", "b", "c"}, Groups: map[string][]string{"g": {"b"}}}, "a,g", []string{"a", "b"}},
-		{Inventory{Hosts: []string{"web*", "x"}}, "web*", []string{"web*"}},
+		// A host named web* matches only itself here, but a play on
+		// hosts: web* would not (TestHostNamedLikePattern).
+		{Inventory{Hosts: []string{"web*", "x"}}, "web*", nil},
 		{Inventory{Hosts: []string{"a", "b", "c"}}, "all:&a", []string{"a"}},
 	} {
 		checkMatch(t, c.inv, c.limit, c.want)
 	}
 }
 
-// TestHostNamedLikeGroup: the play's pattern (hosts: all) is a host of
+// TestHostNamedLikePattern: the play's pattern (hosts: all) is a host of
 // that name in the slice that holds it (checked with ansible-core: limit
 // a,b on hosts a, all, b and c, all in group g, runs nothing), so a
 // limit on such an inventory is left to Ansible, whatever it names.
-func TestHostNamedLikeGroup(t *testing.T) {
+func TestHostNamedLikePattern(t *testing.T) {
 	for _, c := range []struct {
 		inv  Inventory
 		want []string // nil: unevaluable
@@ -127,6 +129,12 @@ func TestHostNamedLikeGroup(t *testing.T) {
 		{Inventory{Hosts: []string{"a", "web", "b"}, Groups: map[string][]string{"web": {"a"}, "h": {"web"}}}, nil},
 		// web_prod once force_valid_group_names renames web-prod.
 		{Inventory{Hosts: []string{"a", "web_prod", "b"}, Groups: map[string][]string{"web-prod": {"a"}}}, nil},
+		// hosts: web* is the host web* in the slice that holds it
+		// (checked with ansible-core: limit web1,web3 there runs nothing).
+		{Inventory{Hosts: []string{"a", "b", "web*", "web1"}}, nil},
+		{Inventory{Hosts: []string{"a", "b", "web?"}}, nil},
+		{Inventory{Hosts: []string{"a", "b", "web[1]"}}, nil},
+		{Inventory{Hosts: []string{"a", "b", "~w.*"}}, nil},
 		{Inventory{Hosts: []string{"a", "web1", "b"}, Groups: map[string][]string{"web": {"web1"}}}, []string{"a", "b"}},
 	} {
 		checkMatch(t, c.inv, "a,b", c.want)

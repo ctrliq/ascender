@@ -26,7 +26,8 @@
 // name pattern. A limit with such a pattern that would match other hosts
 // that way (all, a group renamed to the host's name, a host name that is
 // a glob) is unevaluable. So is any limit on an inventory with a host
-// named after a group: the play's pattern names it.
+// named after a group, or whose name is a glob or a regex: the play's
+// pattern names it.
 //
 // A localhost name (C.LOCALHOST) that matches nothing is the inventory's
 // host with one of those names, and is unevaluable when there are more;
@@ -289,10 +290,11 @@ func Parse(limit string) (l *Limit, ok bool) {
 // Match returns the names of the hosts the limit targets. ok is false
 // when the result is unknown: a regex gave up (pyre.MatchTimeout), or the
 // limit targets other hosts once the inventory's invalid group names are
-// renamed, or a host has a group's name (see the package comment).
+// renamed, or a host's name is a group's or a pattern (see the package
+// comment).
 func (l *Limit) Match(inv *Inventory) (hosts map[string]bool, ok bool) {
 	safe := safeGroupNames(inv)
-	if hostNamedLikeGroup(inv) || (safe != nil && hostNamedLikeGroup(safe)) {
+	if hostNamedLikePattern(inv) || (safe != nil && hostNamedLikePattern(safe)) {
 		return nil, false
 	}
 	hosts, ok = l.match(inv)
@@ -313,13 +315,15 @@ func (l *Limit) Match(inv *Inventory) (hosts map[string]bool, ok bool) {
 	return hosts, true
 }
 
-// hostNamedLikeGroup reports whether a host has the name of a group, all
-// and ungrouped included. The play's own pattern (hosts: all, hosts: web)
-// is then that host in the slice that holds it, and the group in the
-// others, so which hosts run depends on how the hosts are sliced.
-func hostNamedLikeGroup(inv *Inventory) bool {
+// hostNamedLikePattern reports whether a host has the name of a group,
+// all and ungrouped included, or a name that is a glob or a regex. The
+// play's own pattern (hosts: all, hosts: web, hosts: web*) is then that
+// host in the slice that holds it, and the group or the hosts it matches
+// in the others, so which hosts run depends on how the hosts are sliced.
+func hostNamedLikePattern(inv *Inventory) bool {
 	for _, h := range inv.Hosts {
-		if _, ok := inv.Groups[h]; ok || h == "all" || h == "ungrouped" {
+		if _, ok := inv.Groups[h]; ok || h == "all" || h == "ungrouped" ||
+			strings.ContainsAny(h, "*?[") || strings.HasPrefix(h, "~") {
 			return true
 		}
 	}
