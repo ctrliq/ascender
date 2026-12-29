@@ -76,24 +76,24 @@ func LimitMatchedHosts(ctx context.Context, q db.Querier, v *models.Inventory, l
 		if err := rows.Err(); err != nil {
 			return nil, false, err
 		}
-		// An explicit ungrouped keeps its child groups' hosts (see
+		// Each group's child groups: an explicit ungrouped keeps its
+		// children's hosts, and groups Ansible merges when it renames
+		// them pass their hosts up to each other's parents (see
 		// hostpattern.Inventory).
-		rows, err = q.Query(ctx, `SELECT c.name FROM main_group_parents gp
+		rows, err = q.Query(ctx, `SELECT p.name, c.name FROM main_group_parents gp
 				JOIN main_group p ON p.id = gp.to_group_id JOIN main_group c ON c.id = gp.from_group_id
-			WHERE p.inventory_id = $1 AND p.name = 'ungrouped'`, v.ID)
+			WHERE p.inventory_id = $1`, v.ID)
 		if err != nil {
 			return nil, false, err
 		}
+		inv.Children = map[string][]string{}
 		for rows.Next() {
-			var child string
-			if err := rows.Scan(&child); err != nil {
+			var parent, child string
+			if err := rows.Scan(&parent, &child); err != nil {
 				rows.Close()
 				return nil, false, err
 			}
-			if inv.Children == nil {
-				inv.Children = map[string][]string{}
-			}
-			inv.Children["ungrouped"] = append(inv.Children["ungrouped"], child)
+			inv.Children[parent] = append(inv.Children[parent], child)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {

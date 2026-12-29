@@ -222,3 +222,32 @@ func TestLimitMatchedHostsNestedGroups(t *testing.T) {
 		}
 	}
 }
+
+// Groups Ansible merges when it renames them (web-prod and web.prod into
+// web_prod) give their hosts to each other's parents: under
+// force_valid_group_names=always, top holds a to d. A limit whose hosts
+// that changes is left to Ansible; one it doesn't is evaluated.
+func TestLimitMatchedHostsMergedGroups(t *testing.T) {
+	r := &federatedRig{s: fedScratchServer(t)}
+	s := r.s
+	ctx := context.Background()
+	r.org = fedInsert(t, s, "main_organization", map[string]any{"name": "zz-merged-org"})
+	invID := r.inventory(t, "", []string{"a", "b", "c", "d", "e", "f"},
+		map[string][]string{"top": nil, "web-prod": {"a", "b"}, "web.prod": {"c", "d"}})
+	if _, err := s.DB.Pool.Exec(ctx, `INSERT INTO main_group_parents (from_group_id, to_group_id)
+		SELECT c.id, p.id FROM main_group c, main_group p
+		WHERE c.inventory_id = $1 AND p.inventory_id = $1 AND c.name = 'web-prod' AND p.name = 'top'`, invID); err != nil {
+		t.Fatal(err)
+	}
+	inv, err := models.GetInventory(ctx, s.Q(), invID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := LimitMatchedHosts(ctx, s.Q(), inv, "all:!top", false); err != nil || ok {
+		t.Errorf("all:!top: evaluated (%v), want it left to Ansible", err)
+	}
+	matched, ok, err := LimitMatchedHosts(ctx, s.Q(), inv, "e,f", false)
+	if err != nil || !ok || len(matched) != 2 || !matched["e"] || !matched["f"] {
+		t.Errorf("e,f: %v %v %v", matched, ok, err)
+	}
+}

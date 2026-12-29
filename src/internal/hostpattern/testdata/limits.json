@@ -1075,6 +1075,51 @@
       "limit": "db1,web_prod"
     },
     {
+      "hosts": [
+        "web1.example.com"
+      ],
+      "hosts_always": [
+        "db1",
+        "web1.example.com"
+      ],
+      "limit": "webparent"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "all:!webparent"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [
+        "db1"
+      ],
+      "limit": "webparent:&db"
+    },
+    {
       "hosts": null,
       "hosts_always": null,
       "limit": "web[0]"
@@ -1137,6 +1182,9 @@
       ],
       "ungrouped": [
         "orphans"
+      ],
+      "webparent": [
+        "web-prod"
       ]
     },
     "groups": {
@@ -1190,6 +1238,9 @@
       ],
       "web.prod": [
         "db1"
+      ],
+      "webparent": [
+        "web1.example.com"
       ]
     },
     "hosts": [

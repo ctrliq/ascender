@@ -39,8 +39,9 @@ import (
 
 // Inventory is what a limit is matched against: the host names, each
 // group's hosts, those of its descendant groups included, and each group's
-// child groups (only an explicit ungrouped's are needed). The implicit
-// groups all and ungrouped are added by Match.
+// child groups (for an explicit ungrouped, and for groups Ansible merges
+// when it renames them). The implicit groups all and ungrouped are added
+// by Match.
 type Inventory struct {
 	Hosts    []string
 	Groups   map[string][]string
@@ -303,29 +304,64 @@ func (l *Limit) Match(inv *Inventory) (hosts map[string]bool, ok bool) {
 }
 
 // safeGroupNames is the inventory with its groups renamed by
-// to_safe_group_name, groups that end up with one name merged (Ansible's
-// add_group returns the group already there); nil when no name changes.
+// to_safe_group_name; nil when no name changes. Groups that end up with
+// one name are one group (Ansible's add_group returns the group already
+// there), holding the hosts and child groups of each. Every group that
+// has one of them below it then holds them all, so the groups' hosts are
+// gathered again over the renamed groups' children.
 func safeGroupNames(inv *Inventory) *Inventory {
-	changed := false
+	changed, merged := false, false
+	names := map[string]bool{}
 	for name := range inv.Groups {
-		if safeGroupName(name) != name {
-			changed = true
-			break
-		}
+		safe := safeGroupName(name)
+		changed = changed || safe != name
+		merged = merged || names[safe]
+		names[safe] = true
 	}
 	if !changed {
 		return nil
 	}
-	out := &Inventory{Hosts: inv.Hosts, Groups: map[string][]string{}}
+	out := &Inventory{Hosts: inv.Hosts, Groups: map[string][]string{}, Children: map[string][]string{}}
 	for name, members := range inv.Groups {
 		safe := safeGroupName(name)
 		out.Groups[safe] = append(out.Groups[safe], members...)
 	}
-	if children := inv.Children["ungrouped"]; len(children) > 0 {
-		out.Children = map[string][]string{}
+	added := map[[2]string]bool{}
+	for parent, children := range inv.Children {
+		sp := safeGroupName(parent)
 		for _, c := range children {
-			out.Children["ungrouped"] = append(out.Children["ungrouped"], safeGroupName(c))
+			edge := [2]string{sp, safeGroupName(c)}
+			if !added[edge] {
+				added[edge] = true
+				out.Children[sp] = append(out.Children[sp], edge[1])
+			}
 		}
+	}
+	if merged {
+		groups := make(map[string][]string, len(out.Groups))
+		for name := range out.Groups {
+			hosts := map[string]bool{}
+			seen := map[string]bool{name: true}
+			for stack := []string{name}; len(stack) > 0; {
+				g := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				for _, h := range out.Groups[g] {
+					hosts[h] = true
+				}
+				for _, c := range out.Children[g] {
+					if !seen[c] {
+						seen[c] = true
+						stack = append(stack, c)
+					}
+				}
+			}
+			members := make([]string, 0, len(hosts))
+			for h := range hosts {
+				members = append(members, h)
+			}
+			groups[name] = members
+		}
+		out.Groups = groups
 	}
 	return out
 }

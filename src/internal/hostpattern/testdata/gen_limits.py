@@ -62,6 +62,9 @@ GROUPS = {
     # Invalid names: under always, web-prod and web.prod are one group
     # web_prod, and 1st is _st.
     'web-prod': [], 'web.prod': [], '1st': [],
+    # Under always, webparent also holds web.prod's hosts: its child is
+    # the merged web_prod.
+    'webparent': ['web-prod'],
 }
 
 LIMITS = [
@@ -77,7 +80,7 @@ LIMITS = [
     'cache-[a:b]', 'db[1:2]:22', '~[', '&db', '!prod:!db', 'db1:', ':db1', '~web:db',
     'orphans', 'ungrouped:&db', 'ungrouped:!orph', 'db:!ungrouped', 'lone',
     'web-prod', 'web_prod', 'web.prod', '1st', '_st', 'web_*', 'all:!web-prod', 'all:!web_prod', 'web-prod:&prod',
-    '~web.prod', 'web?prod', 'db1,web_prod',
+    '~web.prod', 'web?prod', 'db1,web_prod', 'webparent', 'all:!webparent', 'webparent:&db',
 ]
 
 UNEVALUABLE = [
