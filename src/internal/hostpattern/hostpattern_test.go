@@ -102,8 +102,9 @@ func TestPatternNamingHostAndMore(t *testing.T) {
 		{Inventory{Hosts: []string{"web*", "web1"}}, "web*", nil},
 		// In a slice without host &ghost, &ghost intersects with nothing.
 		{Inventory{Hosts: []string{"&ghost", "a", "b", "c"}}, "a,b,&ghost", nil},
-		// In a slice without host !x, !x excludes nothing.
-		{Inventory{Hosts: []string{"!x", "a", "b"}}, "a,b,!x", []string{"!x", "a", "b"}},
+		// A host named !x: a play on hosts: '!x' would differ by slice
+		// (TestHostNamedLikePattern).
+		{Inventory{Hosts: []string{"!x", "a", "b"}}, "a,b,!x", nil},
 		// Only the host itself: evaluated.
 		{Inventory{Hosts: []string{"a", "b", "c"}, Groups: map[string][]string{"g": {"b"}}}, "a,g", []string{"a", "b"}},
 		// A host named web* matches only itself here, but a play on
@@ -135,6 +136,10 @@ func TestHostNamedLikePattern(t *testing.T) {
 		{Inventory{Hosts: []string{"a", "b", "web?"}}, nil},
 		{Inventory{Hosts: []string{"a", "b", "web[1]"}}, nil},
 		{Inventory{Hosts: []string{"a", "b", "~w.*"}}, nil},
+		// hosts: '!x' is the host !x in the slice that holds it, and all
+		// hosts but x in the others.
+		{Inventory{Hosts: []string{"!x", "a", "b", "x", "z"}}, nil},
+		{Inventory{Hosts: []string{"&x", "a", "b"}}, nil},
 		{Inventory{Hosts: []string{"a", "web1", "b"}, Groups: map[string][]string{"web": {"web1"}}}, []string{"a", "b"}},
 	} {
 		checkMatch(t, c.inv, "a,b", c.want)
