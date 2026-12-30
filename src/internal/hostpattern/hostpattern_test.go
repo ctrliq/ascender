@@ -172,14 +172,42 @@ func TestLocalhostFallback(t *testing.T) {
 		{Inventory{Hosts: []string{"127.0.0.1", "a", "b", "c", "d"}, Groups: map[string][]string{"localhost": {"c"}}}, "a,b,localhost", nil},
 		// It holds every localhost-like host: a slice without them has
 		// none to fall back to.
-		{Inventory{Hosts: []string{"127.0.0.1", "a", "c"}, Groups: map[string][]string{"localhost": {"127.0.0.1", "c"}}}, "a,localhost", []string{"127.0.0.1", "a", "c"}},
 		{Inventory{Hosts: []string{"localhost", "a"}}, "all:!localhost", []string{"a"}},
-		{Inventory{Hosts: []string{"a", "b"}, Groups: map[string][]string{"localhost": {"a"}}}, "localhost", []string{"a"}},
+		// A group named localhost holding every localhost-like host
+		// agrees too, but a play on hosts: localhost would not
+		// (TestLocalhostPlay).
+		{Inventory{Hosts: []string{"127.0.0.1", "a", "c"}, Groups: map[string][]string{"localhost": {"127.0.0.1", "c"}}}, "a,localhost", nil},
+		{Inventory{Hosts: []string{"a", "b"}, Groups: map[string][]string{"localhost": {"a"}}}, "localhost", nil},
 		// Two localhost-like hosts: Ansible takes the first one added,
 		// which differs from slice to slice.
 		{Inventory{Hosts: []string{"127.0.0.1", "::1", "a"}}, "all:!localhost", nil},
 	} {
 		checkMatch(t, c.inv, c.limit, c.want)
+	}
+}
+
+// TestLocalhostPlay: a play on a localhost name falls back to a
+// localhost-like host in a slice where the name matches nothing (checked
+// with ansible-core: hosts: 127.0.0.1 with limit a,localhost on hosts a,
+// b, localhost and z, group 127.0.0.1={b}, runs nothing, but runs
+// localhost in the slice a, localhost; and hosts: localhost on hosts
+// 127.0.0.1, ::1 and a runs 127.0.0.1, but ::1 in the slice ::1, a).
+// Such an inventory is left to Ansible, whatever the limit names.
+func TestLocalhostPlay(t *testing.T) {
+	for _, c := range []struct {
+		inv  Inventory
+		want []string // nil: unevaluable
+	}{
+		{Inventory{Hosts: []string{"a", "b", "localhost", "z"}, Groups: map[string][]string{"127.0.0.1": {"b"}}}, nil},
+		{Inventory{Hosts: []string{"a", "b"}, Groups: map[string][]string{"::1": {"b"}}}, nil},
+		{Inventory{Hosts: []string{"127.0.0.1", "::1", "a"}}, nil},
+		{Inventory{Hosts: []string{"a", "localhost", "127.0.0.1"}}, nil},
+		// One localhost-like host and no such group: a play on a
+		// localhost name selects it in its slice, and the implicit
+		// localhost in the others, however the hosts are sliced.
+		{Inventory{Hosts: []string{"a", "127.0.0.1", "z"}}, []string{"a"}},
+	} {
+		checkMatch(t, c.inv, "a", c.want)
 	}
 }
 

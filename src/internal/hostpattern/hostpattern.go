@@ -27,7 +27,10 @@
 // that way (all, a group renamed to the host's name, a host name that is
 // a glob) is unevaluable. So is any limit on an inventory with a host
 // named after a group, or whose name is a glob or a regex or starts with
-// & or !: the play's pattern names it.
+// & or !: the play's pattern names it. And so is any limit on an
+// inventory with a group named localhost, 127.0.0.1 or ::1, or more than
+// one host with one of those names, where a play on that name falls back
+// to a different host from slice to slice.
 //
 // A localhost name (C.LOCALHOST) that matches nothing is the inventory's
 // host with one of those names, and is unevaluable when there are more;
@@ -290,11 +293,12 @@ func Parse(limit string) (l *Limit, ok bool) {
 // Match returns the names of the hosts the limit targets. ok is false
 // when the result is unknown: a regex gave up (pyre.MatchTimeout), or the
 // limit targets other hosts once the inventory's invalid group names are
-// renamed, or a host's name is a group's or a pattern (see the package
-// comment).
+// renamed, a host's name is a group's or a pattern, or a play on a
+// localhost name would differ by slice (see the package comment).
 func (l *Limit) Match(inv *Inventory) (hosts map[string]bool, ok bool) {
 	safe := safeGroupNames(inv)
-	if hostNamedLikePattern(inv) || (safe != nil && hostNamedLikePattern(safe)) {
+	if hostNamedLikePattern(inv) || (safe != nil && hostNamedLikePattern(safe)) ||
+		localhostVaries(inv) || (safe != nil && localhostVaries(safe)) {
 		return nil, false
 	}
 	hosts, ok = l.match(inv)
@@ -330,6 +334,26 @@ func hostNamedLikePattern(inv *Inventory) bool {
 		}
 	}
 	return false
+}
+
+// localhostVaries reports whether a play on a localhost name (hosts:
+// localhost, hosts: 127.0.0.1) can select a different host depending on
+// the slice: a group has one of those names (a slice without its hosts
+// falls back to the localhost-like host), or more than one host has
+// (Ansible falls back to the first one the slice holds).
+func localhostVaries(inv *Inventory) bool {
+	for name := range localhostNames {
+		if _, ok := inv.Groups[name]; ok {
+			return true
+		}
+	}
+	n := 0
+	for _, h := range inv.Hosts {
+		if localhostNames[h] {
+			n++
+		}
+	}
+	return n > 1
 }
 
 // safeGroupNames is the inventory with its groups renamed by
