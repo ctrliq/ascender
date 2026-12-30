@@ -1,0 +1,1542 @@
+{
+  "cases": [
+    {
+      "hosts": [
+        "db1"
+      ],
+      "hosts_always": [
+        "db1"
+      ],
+      "limit": "db1"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2"
+      ],
+      "limit": "db1,db2"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2"
+      ],
+      "limit": "db1, db2"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2"
+      ],
+      "limit": "db1,,db2,"
+    },
+    {
+      "hosts": [
+        "db1"
+      ],
+      "hosts_always": [
+        "db1"
+      ],
+      "limit": " db1 "
+    },
+    {
+      "hosts": [],
+      "hosts_always": [],
+      "limit": "nohost"
+    },
+    {
+      "hosts": [
+        "db1"
+      ],
+      "hosts_always": [
+        "db1"
+      ],
+      "limit": "nohost,db1"
+    },
+    {
+      "hosts": [
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "web"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2"
+      ],
+      "limit": "db"
+    },
+    {
+      "hosts": [
+        "cache-a",
+        "cache-b",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "cache-a",
+        "cache-b",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "app"
+    },
+    {
+      "hosts": [
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "datacenter"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [],
+      "limit": "empty"
+    },
+    {
+      "hosts": [
+        "db1",
+        "web1.example.com"
+      ],
+      "hosts_always": [
+        "db1",
+        "web1.example.com"
+      ],
+      "limit": "prod"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "all"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "*"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "lb",
+        "lone",
+        "orph",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "lb",
+        "lone",
+        "orph",
+        "webx"
+      ],
+      "limit": "ungrouped"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2"
+      ],
+      "limit": "db*"
+    },
+    {
+      "hosts": [
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "web?.example.com"
+    },
+    {
+      "hosts": [
+        "cache-a",
+        "cache-b"
+      ],
+      "hosts_always": [
+        "cache-a",
+        "cache-b"
+      ],
+      "limit": "cache-[ab]"
+    },
+    {
+      "hosts": [
+        "cache-b"
+      ],
+      "hosts_always": [
+        "cache-b"
+      ],
+      "limit": "cache-[!a]"
+    },
+    {
+      "hosts": [
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "*.example.com"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [],
+      "limit": "DB1"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [],
+      "limit": "upper"
+    },
+    {
+      "hosts": [
+        "Upper"
+      ],
+      "hosts_always": [
+        "Upper"
+      ],
+      "limit": "Upper"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2"
+      ],
+      "limit": "~db"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2"
+      ],
+      "limit": "~^db[0-9]$"
+    },
+    {
+      "hosts": [
+        "cache-a",
+        "cache-b"
+      ],
+      "hosts_always": [
+        "cache-a",
+        "cache-b"
+      ],
+      "limit": "~cache"
+    },
+    {
+      "hosts": [
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "~web\\d"
+    },
+    {
+      "hosts": [
+        "Upper"
+      ],
+      "hosts_always": [
+        "Upper"
+      ],
+      "limit": "~(?i)upper"
+    },
+    {
+      "hosts": [
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "~.*\\.com$"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "web:db"
+    },
+    {
+      "hosts": [
+        "web1.example.com"
+      ],
+      "hosts_always": [
+        "web1.example.com"
+      ],
+      "limit": "web:&prod"
+    },
+    {
+      "hosts": [
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "web2.example.com"
+      ],
+      "limit": "web:!prod"
+    },
+    {
+      "hosts": [
+        "cache-a",
+        "cache-b",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "cache-a",
+        "cache-b",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "datacenter:!db"
+    },
+    {
+      "hosts": [
+        "web1.example.com"
+      ],
+      "hosts_always": [
+        "web1.example.com"
+      ],
+      "limit": "app,&prod"
+    },
+    {
+      "hosts": [
+        "db1",
+        "web1.example.com"
+      ],
+      "hosts_always": [
+        "db1",
+        "web1.example.com"
+      ],
+      "limit": "&prod"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "!db"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "!db,!lb"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "webx"
+      ],
+      "limit": "all:!web"
+    },
+    {
+      "hosts": [
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "*:!ungrouped"
+    },
+    {
+      "hosts": [
+        "web1.example.com"
+      ],
+      "hosts_always": [
+        "web1.example.com"
+      ],
+      "limit": "web,db,&prod,!db1"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [],
+      "limit": "db:&nohost"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2"
+      ],
+      "limit": "db,lb:&prod"
+    },
+    {
+      "hosts": [
+        "10.0.0.5"
+      ],
+      "hosts_always": [
+        "10.0.0.5"
+      ],
+      "limit": "10.0.0.5"
+    },
+    {
+      "hosts": [
+        "10.0.0.5"
+      ],
+      "hosts_always": [
+        "10.0.0.5"
+      ],
+      "limit": "10.0.0.*"
+    },
+    {
+      "hosts": [
+        "web1.example.com"
+      ],
+      "hosts_always": [
+        "web1.example.com"
+      ],
+      "limit": "web1.example.com"
+    },
+    {
+      "hosts": [
+        "web1.example.com"
+      ],
+      "hosts_always": [
+        "web1.example.com"
+      ],
+      "limit": "web1.example.*"
+    },
+    {
+      "hosts": [
+        "db1",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "db1",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "prod:staging"
+    },
+    {
+      "hosts": [
+        "lb"
+      ],
+      "hosts_always": [
+        "lb"
+      ],
+      "limit": "ungrouped:&lb"
+    },
+    {
+      "hosts": [
+        "cache-b",
+        "db1",
+        "db2",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "hosts_always": [
+        "cache-b",
+        "db1",
+        "db2",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "limit": "datacenter,!cache-a"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "lb",
+        "lone",
+        "orph",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "lb",
+        "lone",
+        "orph",
+        "webx"
+      ],
+      "limit": "ungr*"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "al*"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "~^all$"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2"
+      ],
+      "limit": "db1 db2"
+    },
+    {
+      "hosts": [
+        "db1",
+        "lb"
+      ],
+      "hosts_always": [
+        "db1",
+        "lb"
+      ],
+      "limit": "db1\tlb"
+    },
+    {
+      "hosts": [
+        "db1"
+      ],
+      "hosts_always": [
+        "db1"
+      ],
+      "limit": " db1 "
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2",
+        "lb"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2",
+        "lb"
+      ],
+      "limit": "db1  db2:lb"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [],
+      "limit": "10.0.0.5:22"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "db1",
+        "db2"
+      ],
+      "limit": "10.0.0.*:db"
+    },
+    {
+      "hosts": [
+        "cache-a",
+        "cache-b"
+      ],
+      "hosts_always": [
+        "cache-a",
+        "cache-b"
+      ],
+      "limit": "cache-[a:b]"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [],
+      "limit": "db[1:2]:22"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "~["
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2"
+      ],
+      "limit": "&db"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "lb",
+        "lone",
+        "orph",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "lb",
+        "lone",
+        "orph",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "!prod:!db"
+    },
+    {
+      "hosts": [
+        "db1"
+      ],
+      "hosts_always": [
+        "db1"
+      ],
+      "limit": "db1:"
+    },
+    {
+      "hosts": [
+        "db1"
+      ],
+      "hosts_always": [
+        "db1"
+      ],
+      "limit": ":db1"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "~web:db"
+    },
+    {
+      "hosts": [
+        "orph"
+      ],
+      "hosts_always": [
+        "orph"
+      ],
+      "limit": "orphans"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [],
+      "limit": "ungrouped:&db"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "lb",
+        "lone",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "lb",
+        "lone",
+        "webx"
+      ],
+      "limit": "ungrouped:!orph"
+    },
+    {
+      "hosts": [
+        "db1",
+        "db2"
+      ],
+      "hosts_always": [
+        "db1",
+        "db2"
+      ],
+      "limit": "db:!ungrouped"
+    },
+    {
+      "hosts": [
+        "lone"
+      ],
+      "hosts_always": [
+        "lone"
+      ],
+      "limit": "lone"
+    },
+    {
+      "hosts": [
+        "web1.example.com"
+      ],
+      "hosts_always": [],
+      "limit": "web-prod"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [
+        "db1",
+        "web1.example.com"
+      ],
+      "limit": "web_prod"
+    },
+    {
+      "hosts": [
+        "db1"
+      ],
+      "hosts_always": [],
+      "limit": "web.prod"
+    },
+    {
+      "hosts": [
+        "cache-a"
+      ],
+      "hosts_always": [],
+      "limit": "1st"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [
+        "cache-a"
+      ],
+      "limit": "_st"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [
+        "db1",
+        "web1.example.com"
+      ],
+      "limit": "web_*"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "all:!web-prod"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web1.example.com",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "all:!web_prod"
+    },
+    {
+      "hosts": [
+        "web1.example.com"
+      ],
+      "hosts_always": [],
+      "limit": "web-prod:&prod"
+    },
+    {
+      "hosts": [
+        "db1",
+        "web1.example.com"
+      ],
+      "hosts_always": [
+        "db1",
+        "web1.example.com"
+      ],
+      "limit": "~web.prod"
+    },
+    {
+      "hosts": [
+        "db1",
+        "web1.example.com"
+      ],
+      "hosts_always": [
+        "db1",
+        "web1.example.com"
+      ],
+      "limit": "web?prod"
+    },
+    {
+      "hosts": [
+        "db1"
+      ],
+      "hosts_always": [
+        "db1",
+        "web1.example.com"
+      ],
+      "limit": "db1,web_prod"
+    },
+    {
+      "hosts": [
+        "web1.example.com"
+      ],
+      "hosts_always": [
+        "db1",
+        "web1.example.com"
+      ],
+      "limit": "webparent"
+    },
+    {
+      "hosts": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web2.example.com",
+        "webx"
+      ],
+      "hosts_always": [
+        "10.0.0.5",
+        "Upper",
+        "cache-a",
+        "cache-b",
+        "db2",
+        "lb",
+        "lone",
+        "orph",
+        "web2.example.com",
+        "webx"
+      ],
+      "limit": "all:!webparent"
+    },
+    {
+      "hosts": [],
+      "hosts_always": [
+        "db1"
+      ],
+      "limit": "webparent:&db"
+    },
+    {
+      "hosts": null,
+      "hosts_always": null,
+      "limit": "web[0]"
+    },
+    {
+      "hosts": null,
+      "hosts_always": null,
+      "limit": "web[0:1]"
+    },
+    {
+      "hosts": null,
+      "hosts_always": null,
+      "limit": "db[-1]"
+    },
+    {
+      "hosts": null,
+      "hosts_always": null,
+      "limit": "db[1-2]"
+    },
+    {
+      "hosts": null,
+      "hosts_always": null,
+      "limit": "@limitfile"
+    },
+    {
+      "hosts": null,
+      "hosts_always": null,
+      "limit": "db,web[1]"
+    },
+    {
+      "hosts": null,
+      "hosts_always": null,
+      "limit": "!@file"
+    },
+    {
+      "hosts": null,
+      "hosts_always": null,
+      "limit": "~[,db1"
+    },
+    {
+      "hosts": null,
+      "hosts_always": null,
+      "limit": "!"
+    },
+    {
+      "hosts": null,
+      "hosts_always": null,
+      "limit": "db,&"
+    }
+  ],
+  "inventory": {
+    "children": {
+      "app": [
+        "web",
+        "cache"
+      ],
+      "datacenter": [
+        "app",
+        "db"
+      ],
+      "ungrouped": [
+        "orphans"
+      ],
+      "webparent": [
+        "web-prod"
+      ]
+    },
+    "groups": {
+      "1st": [
+        "cache-a"
+      ],
+      "app": [
+        "cache-a",
+        "cache-b",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "cache": [
+        "cache-a",
+        "cache-b"
+      ],
+      "datacenter": [
+        "cache-a",
+        "cache-b",
+        "db1",
+        "db2",
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "db": [
+        "db1",
+        "db2"
+      ],
+      "empty": [],
+      "orphans": [
+        "orph"
+      ],
+      "prod": [
+        "db1",
+        "web1.example.com"
+      ],
+      "staging": [
+        "web2.example.com"
+      ],
+      "ungrouped": [
+        "db2",
+        "lone",
+        "orph"
+      ],
+      "web": [
+        "web1.example.com",
+        "web2.example.com"
+      ],
+      "web-prod": [
+        "web1.example.com"
+      ],
+      "web.prod": [
+        "db1"
+      ],
+      "webparent": [
+        "web1.example.com"
+      ]
+    },
+    "hosts": [
+      "10.0.0.5",
+      "Upper",
+      "cache-a",
+      "cache-b",
+      "db1",
+      "db2",
+      "lb",
+      "lone",
+      "orph",
+      "web1.example.com",
+      "web2.example.com",
+      "webx"
+    ]
+  },
+  "splits": [
+    {
+      "limit": "a",
+      "patterns": [
+        "a"
+      ]
+    },
+    {
+      "limit": "a,b",
+      "patterns": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "limit": " a , b ",
+      "patterns": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "limit": "a,,b",
+      "patterns": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "limit": ",",
+      "patterns": []
+    },
+    {
+      "limit": " ",
+      "patterns": []
+    },
+    {
+      "limit": "",
+      "patterns": []
+    },
+    {
+      "limit": "a:b",
+      "patterns": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "limit": "a:b:c",
+      "patterns": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "limit": "a b",
+      "patterns": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "limit": "a\tb\nc",
+      "patterns": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "limit": "a:&b:!c",
+      "patterns": [
+        "a",
+        "&b",
+        "!c"
+      ]
+    },
+    {
+      "limit": "a b:c",
+      "patterns": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "limit": "db1:22",
+      "patterns": [
+        "db1:22"
+      ]
+    },
+    {
+      "limit": "web[1:3]:22",
+      "patterns": [
+        "web[1:3]:22"
+      ]
+    },
+    {
+      "limit": "web[a:c]:22",
+      "patterns": [
+        "web[a:c]:22"
+      ]
+    },
+    {
+      "limit": "web[a:c]",
+      "patterns": [
+        "web[a:c]"
+      ]
+    },
+    {
+      "limit": "web[1:3]",
+      "patterns": [
+        "web[1:3]"
+      ]
+    },
+    {
+      "limit": "web[0]",
+      "patterns": [
+        "web[0]"
+      ]
+    },
+    {
+      "limit": "[a:b]:22",
+      "patterns": [
+        "[a:b]",
+        "22"
+      ]
+    },
+    {
+      "limit": "[::1]:22",
+      "patterns": [
+        "[::1]:22"
+      ]
+    },
+    {
+      "limit": "fe80::1",
+      "patterns": [
+        "fe80::1"
+      ]
+    },
+    {
+      "limit": "::1",
+      "patterns": [
+        "::1"
+      ]
+    },
+    {
+      "limit": "::",
+      "patterns": [
+        "::"
+      ]
+    },
+    {
+      "limit": "ab::x y",
+      "patterns": [
+        "ab::x y"
+      ]
+    },
+    {
+      "limit": "a::b",
+      "patterns": [
+        "a::b"
+      ]
+    },
+    {
+      "limit": "1:2:3:4:5:6:7:8",
+      "patterns": [
+        "1:2:3:4:5:6:7:8"
+      ]
+    },
+    {
+      "limit": "10.0.0.1",
+      "patterns": [
+        "10.0.0.1"
+      ]
+    },
+    {
+      "limit": "10.0.0.1:22",
+      "patterns": [
+        "10.0.0.1:22"
+      ]
+    },
+    {
+      "limit": "10.0.0.[1:5]",
+      "patterns": [
+        "10.0.0.[1:5]"
+      ]
+    },
+    {
+      "limit": "10.0.0.[1:5]:22",
+      "patterns": [
+        "10.0.0.[1:5]:22"
+      ]
+    },
+    {
+      "limit": "host.example.com:8080",
+      "patterns": [
+        "host.example.com:8080"
+      ]
+    },
+    {
+      "limit": "web_1:22",
+      "patterns": [
+        "web_1:22"
+      ]
+    },
+    {
+      "limit": "web-:22",
+      "patterns": [
+        "web-",
+        "22"
+      ]
+    },
+    {
+      "limit": "web*:22",
+      "patterns": [
+        "web*",
+        "22"
+      ]
+    },
+    {
+      "limit": "db1:22\n",
+      "patterns": [
+        "db1:22"
+      ]
+    },
+    {
+      "limit": "a:b\n",
+      "patterns": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "limit": "\u00fcn\u00ef:22",
+      "patterns": [
+        "\u00fcn\u00ef:22"
+      ]
+    },
+    {
+      "limit": "\u00fcn\u00ef:db",
+      "patterns": [
+        "\u00fcn\u00ef",
+        "db"
+      ]
+    },
+    {
+      "limit": "x:[1:2]",
+      "patterns": [
+        "x",
+        "[1:2]"
+      ]
+    },
+    {
+      "limit": "fe80::1%eth0",
+      "patterns": [
+        "fe80::1%eth0"
+      ]
+    },
+    {
+      "limit": "a:b:22",
+      "patterns": [
+        "a",
+        "b",
+        "22"
+      ]
+    },
+    {
+      "limit": ":22",
+      "patterns": [
+        "22"
+      ]
+    },
+    {
+      "limit": "a::",
+      "patterns": [
+        "a::"
+      ]
+    }
+  ]
+}

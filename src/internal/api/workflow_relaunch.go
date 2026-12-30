@@ -173,17 +173,11 @@ func (s *Server) workflowJobRelaunch(w http.ResponseWriter, r *http.Request) err
 		if err != nil {
 			return err
 		}
-		var kind string
-		if wj.InventoryID != nil {
-			if err := s.Q().QueryRow(ctx, `SELECT kind FROM main_inventory WHERE id = $1`, *wj.InventoryID).Scan(&kind); err != nil {
-				return err
-			}
-		}
-		var nodeCount int64
-		if err := s.Q().QueryRow(ctx, `SELECT count(*) FROM main_workflowjobnode WHERE workflow_job_id = $1`, wj.ID).Scan(&nodeCount); err != nil {
+		changed, err := s.sliceCountChanged(ctx, wj, jt)
+		if err != nil {
 			return err
 		}
-		if kind != "federated" && (wj.InventoryID == nil || s.effectiveSliceCount(ctx, jt, wj.InventoryID, jt.JobSliceCount) != nodeCount) {
+		if changed {
 			return parseErr("Cannot relaunch sliced workflow job after slice count has changed.")
 		}
 	}
@@ -296,6 +290,49 @@ func (s *Server) relaunchFromTemplate(ctx context.Context, userID int64, wj *mod
 		acc.Labels = p.Labels
 	}
 	return s.CreateWorkflowJobFromTemplate(ctx, &userID, t, acc, "relaunch", nil)
+}
+
+// sliceCountChanged is whether relaunching a sliced workflow job would make
+// a different number of slices than it has, which refuses the relaunch.
+// The relaunch launches the template with the run's prompts
+// (relaunchSlicedWorkflow), so the inventory, slice count and limit it
+// would use decide: the prompted ones, else the template's now. It is
+// refused without one, and when the run's inventory is gone: deleting a
+// prompted inventory also clears it from the launch config, and the
+// relaunch would quietly fall back to the template's.
+func (s *Server) sliceCountChanged(ctx context.Context, wj *models.WorkflowJob, jt *models.JobTemplate) (bool, error) {
+	inventory, sliceCount, limit := jt.InventoryID, jt.JobSliceCount, jt.Limit
+	lc, err := models.GetLaunchConfig(ctx, s.Q(), wj.ID)
+	if err != nil {
+		return false, err
+	}
+	if lc != nil {
+		p := lc.Prompts()
+		if p.InventoryID != nil {
+			inventory = p.InventoryID
+		}
+		if p.JobSliceCount != nil {
+			sliceCount = *p.JobSliceCount
+		}
+		if p.Limit != nil {
+			limit = *p.Limit
+		}
+	}
+	if wj.InventoryID == nil || inventory == nil {
+		return true, nil
+	}
+	var kind string
+	if err := s.Q().QueryRow(ctx, `SELECT kind FROM main_inventory WHERE id = $1`, *inventory).Scan(&kind); err != nil {
+		return false, err
+	}
+	if kind == "federated" {
+		return false, nil
+	}
+	var nodeCount int64
+	if err := s.Q().QueryRow(ctx, `SELECT count(*) FROM main_workflowjobnode WHERE workflow_job_id = $1`, wj.ID).Scan(&nodeCount); err != nil {
+		return false, err
+	}
+	return s.effectiveSliceCount(ctx, jt, inventory, sliceCount, limit) != nodeCount, nil
 }
 
 // relaunchSlicedWorkflow relaunches the job template of a sliced run.
