@@ -6,7 +6,11 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/ctrliq/ascender/internal/pyre"
 )
 
 // TestLimitsGolden checks every limit of testdata/limits.json (written by
@@ -208,6 +212,34 @@ func TestLocalhostPlay(t *testing.T) {
 		{Inventory{Hosts: []string{"a", "127.0.0.1", "z"}}, []string{"a"}},
 	} {
 		checkMatch(t, c.inv, "a", c.want)
+	}
+}
+
+// TestRegexTimeout: a regex that gives up on one name leaves the whole
+// limit to Ansible, even after it or an earlier pattern matched other
+// hosts, rather than counting only the hosts matched before it gave up.
+func TestRegexTimeout(t *testing.T) {
+	saved := pyre.MatchTimeout
+	pyre.MatchTimeout = 20 * time.Millisecond
+	t.Cleanup(func() { pyre.MatchTimeout = saved })
+	// (a+)+$ backtracks exponentially on a run of a's that ends otherwise.
+	bomb := strings.Repeat("a", 40) + "!"
+	for _, c := range []struct {
+		inv   Inventory
+		limit string
+		want  []string // nil: unevaluable
+	}{
+		{Inventory{Hosts: []string{"aa", "b"}}, "~(a+)+$", []string{"aa"}},
+		// The regex matches aa, then gives up on the next host.
+		{Inventory{Hosts: []string{"aa", bomb, "b"}}, "~(a+)+$", nil},
+		// An earlier pattern matched b.
+		{Inventory{Hosts: []string{"b", bomb}}, "b,~(a+)+$", nil},
+		{Inventory{Hosts: []string{"aa", "b", bomb}}, "all:!~(a+)+$", nil},
+		{Inventory{Hosts: []string{"aa", "b", bomb}}, "all:&~(a+)+$", nil},
+		// It gives up on a group's name.
+		{Inventory{Hosts: []string{"aa", "b"}, Groups: map[string][]string{"g": {"b"}, bomb: {"aa"}}}, "b,~(a+)+$", nil},
+	} {
+		checkMatch(t, c.inv, c.limit, c.want)
 	}
 }
 
