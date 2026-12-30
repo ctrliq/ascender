@@ -30,7 +30,9 @@
 // & or !: the play's pattern names it. And so is any limit on an
 // inventory with a group named localhost, 127.0.0.1 or ::1, or more than
 // one host with one of those names, where a play on that name falls back
-// to a different host from slice to slice.
+// to a different host from slice to slice. So is any limit on an
+// inventory where a group named ungrouped has a parent group, whose hosts
+// Ansible changes when it reconciles the inventory.
 //
 // A localhost name (C.LOCALHOST) that matches nothing is the inventory's
 // host with one of those names, and is unevaluable when there are more;
@@ -40,6 +42,7 @@ package hostpattern
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -293,12 +296,14 @@ func Parse(limit string) (l *Limit, ok bool) {
 // Match returns the names of the hosts the limit targets. ok is false
 // when the result is unknown: a regex gave up (pyre.MatchTimeout), or the
 // limit targets other hosts once the inventory's invalid group names are
-// renamed, a host's name is a group's or a pattern, or a play on a
-// localhost name would differ by slice (see the package comment).
+// renamed, a host's name is a group's or a pattern, a play on a
+// localhost name would differ by slice, or ungrouped has a parent group
+// (see the package comment).
 func (l *Limit) Match(inv *Inventory) (hosts map[string]bool, ok bool) {
 	safe := safeGroupNames(inv)
 	if hostNamedLikePattern(inv) || (safe != nil && hostNamedLikePattern(safe)) ||
-		localhostVaries(inv) || (safe != nil && localhostVaries(safe)) {
+		localhostVaries(inv) || (safe != nil && localhostVaries(safe)) ||
+		ungroupedHasParent(inv) {
 		return nil, false
 	}
 	hosts, ok = l.match(inv)
@@ -330,6 +335,19 @@ func hostNamedLikePattern(inv *Inventory) bool {
 		if _, ok := inv.Groups[h]; ok || h == "all" || h == "ungrouped" ||
 			strings.ContainsAny(h, "*?[") || strings.HasPrefix(h, "~") ||
 			strings.HasPrefix(h, "!") || strings.HasPrefix(h, "&") {
+			return true
+		}
+	}
+	return false
+}
+
+// ungroupedHasParent reports whether a group created with the name
+// ungrouped is the child of another group. reconcile_inventory takes the
+// hosts that are in another group out of it, and its parents' hosts then
+// no longer include them; the groups' flattened hosts do not show that.
+func ungroupedHasParent(inv *Inventory) bool {
+	for parent, children := range inv.Children {
+		if parent != "all" && slices.Contains(children, "ungrouped") {
 			return true
 		}
 	}

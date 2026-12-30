@@ -150,6 +150,23 @@ func TestHostNamedLikePattern(t *testing.T) {
 	}
 }
 
+// TestUngroupedWithParent: reconcile_inventory takes b out of ungrouped,
+// as it is in other, and top loses it too (checked with ansible-core:
+// top,a,d targets a and d, top alone nothing), which the flattened
+// groups do not show, so the limit is left to Ansible.
+func TestUngroupedWithParent(t *testing.T) {
+	inv := Inventory{
+		Hosts:    []string{"a", "b", "c", "d"},
+		Groups:   map[string][]string{"top": {"b"}, "ungrouped": {"b"}, "other": {"a", "b", "c", "d"}},
+		Children: map[string][]string{"top": {"ungrouped"}},
+	}
+	checkMatch(t, inv, "top,a,d", nil)
+	checkMatch(t, inv, "a", nil)
+	// ungrouped without a parent other than all is evaluated.
+	inv.Children = map[string][]string{"all": {"ungrouped"}}
+	checkMatch(t, inv, "ungrouped,a,d", []string{"a", "d"})
+}
+
 // TestLocalhostFallback: a localhost name that matches nothing is the
 // inventory's localhost-like host (checked with ansible-core: all:!localhost
 // runs a and b on hosts 127.0.0.1, a, b, and nothing on 127.0.0.1 alone).
