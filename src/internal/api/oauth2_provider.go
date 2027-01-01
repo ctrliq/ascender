@@ -529,6 +529,11 @@ type oauthRefresh struct {
 	userID        int64
 	appID         int64
 	revoked       *time.Time
+	// prevLifetimeSecs is the lifetime the token being refreshed was
+	// issued with (its expires minus its created, in seconds). A refresh
+	// carries it over, capped at maxTokenLifetime, so a token created
+	// with a shortened or extended expires_in keeps that lifetime.
+	prevLifetimeSecs int64
 }
 
 func (s *Server) validateRefreshGrant(ctx context.Context, q *oauthReq) *oauthErr {
@@ -550,11 +555,14 @@ func (s *Server) validateRefreshGrant(ctx context.Context, q *oauthReq) *oauthEr
 	if err != nil || rt.revoked != nil || rt.accessTokenID == nil {
 		return oauthError("invalid_grant", "")
 	}
-	var expires time.Time
+	var expires, created time.Time
 	var scope string
-	if err := s.Q().QueryRow(ctx, `SELECT expires, scope FROM main_oauth2accesstoken WHERE id = $1`, *rt.accessTokenID).Scan(&expires, &scope); err != nil {
+	if err := s.Q().QueryRow(ctx, `SELECT expires, scope, created FROM main_oauth2accesstoken WHERE id = $1`, *rt.accessTokenID).Scan(&expires, &scope, &created); err != nil {
 		return oauthError("invalid_grant", "")
 	}
+	// The refreshed token keeps the lifetime this one was issued with.
+	// Unix seconds, not a Duration: the default is a thousand years.
+	rt.prevLifetimeSecs = expires.Unix() - created.Unix()
 	if d := s.oauthSetting(ctx, "REFRESH_TOKEN_EXPIRE_SECONDS", 2628000); d > 0 && !expires.Add(time.Duration(d)*time.Second).After(time.Now()) {
 		return oauthError("invalid_grant", "")
 	}
@@ -598,6 +606,15 @@ func newTokenFamily() string {
 // handler, so it carries no default headers.
 func (s *Server) issueBearerToken(ctx context.Context, q *oauthReq, grant string) (*OMap, *oauthErr) {
 	expiresIn := s.accessTokenLifetime(ctx)
+	if q.rt != nil && q.rt.prevLifetimeSecs > 0 {
+		// A refresh carries over the lifetime the token was issued with
+		// (which may be an expires_in override from creation), bounded by
+		// the same hard cap as the global default.
+		expiresIn = q.rt.prevLifetimeSecs
+		if expiresIn > maxTokenLifetime {
+			expiresIn = maxTokenLifetime
+		}
+	}
 	scope := strings.Join(q.scopes, " ")
 	token := NewOMap().Set("access_token", models.GenerateToken(30)).Set("expires_in", expiresIn).Set("token_type", "Bearer").Set("scope", scope)
 	refresh := grant != "client_credentials"

@@ -109,6 +109,12 @@
                 "help_text": "Allowed scopes, further restricts user's permissions. Must be a simple space-separated string with allowed scopes ['read', 'write'].",
                 "filterable": true,
                 "default": "write"
+            },
+            "expires_in": {
+                "type": "integer",
+                "required": false,
+                "label": "Expires In",
+                "help_text": "Lifetime of the token in seconds. Omit, or send 0, to use the global ACCESS_TOKEN_EXPIRE_SECONDS setting."
             }
         }
     },

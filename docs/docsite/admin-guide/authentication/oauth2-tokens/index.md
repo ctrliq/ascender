@@ -109,7 +109,7 @@ Individual tokens are accessible via their primary keys: `/api/<version>/tokens/
 For an OAuth 2 token, the only fully editable fields are `scope` and `description`. The `application` field is non-editable on update, and all other fields are entirely non-editable, and are auto-populated during creation, as follows:
 
 - `user` field corresponds to the user the token is created for, and in this case, is also the user creating the token
-- `expires` is generated according to Ascender configuration setting `OAUTH2_PROVIDER`
+- `expires` is set from the Ascender configuration setting `OAUTH2_PROVIDER` (`ACCESS_TOKEN_EXPIRE_SECONDS`), unless the token was created with an `expires_in` value (the lifetime in seconds). Regular users can only shorten the lifetime below the global default; superusers can extend it, up to a 1000-year cap. When a token is refreshed through `/api/o/token/`, the new token keeps the lifetime the original was issued with.
 - `token` and `refresh_token` are auto-generated to be non-clashing random strings
 
 Both application tokens and personal access tokens are shown at the `/api/v2/tokens/` endpoint. The `application` field in the personal access tokens is always **null**. This is a good way to differentiate the two types of tokens.
@@ -386,7 +386,7 @@ Upon success, a response displays in JSON format containing the new (refreshed) 
 {"access_token": "NDInWxGJI4iZgqpsreujjbvzCfJqgR", "expires_in": 31536000000, "token_type": "Bearer", "scope": "read write", "refresh_token": "DqOrmz8bx3srlHkZNKmDpqA86bnQkT"}
 ```
 
-Essentially, the refresh operation replaces the existing token by deleting the original and then immediately creating a new token with the same scope and related application as the original one. Verify that new token is present and the old one is deleted in the `/api/v2/tokens/` endpoint.
+Essentially, the refresh operation replaces the existing token by deleting the original and then immediately creating a new token with the same scope, related application, and lifetime (including any `expires_in` chosen when the original was created, bounded by the 1000-year cap) as the original one. Verify that new token is present and the old one is deleted in the `/api/v2/tokens/` endpoint.
 
 ### Revoke an access token
 
